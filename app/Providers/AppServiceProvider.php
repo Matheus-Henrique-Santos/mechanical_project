@@ -38,10 +38,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-customers', fn (User $user): bool => $user->role->canManageCustomers());
         Gate::define('manage-catalog', fn (User $user): bool => $user->role->canManageCatalog());
         Gate::define('manage-stock', fn (User $user): bool => $user->role->canManageStock());
+        Gate::define('manage-quotes', fn (User $user): bool => $user->role->canManageQuotes());
 
         Route::pattern('invitation', '[0-9]+');
         Route::pattern('customer', '[0-9]+');
         Route::pattern('member', '[0-9]+');
+        Route::pattern('quote', '[0-9]+');
 
         // Users are not workshop-scoped (login needs them), so team routes bind
         // `{member}` to the current workshop explicitly: anyone else is a 404.

@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\Team\InvitationController;
 use App\Http\Controllers\Team\MemberController;
 use App\Http\Controllers\Team\TeamController;
@@ -44,6 +45,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/catalogo/pecas', [CatalogController::class, 'parts'])->name('catalog.parts');
 
     Route::view('/estoque', 'stock.index')->name('stock.index');
+
+    Route::middleware('can:manage-quotes')->prefix('orcamentos')->name('quotes.')->group(function () {
+        Route::get('/', [QuoteController::class, 'index'])->name('index');
+        Route::get('/{quote}', [QuoteController::class, 'show'])->name('show');
+        Route::get('/{quote}/pdf', [QuoteController::class, 'pdf'])->name('pdf');
+    });
 
     Route::get('/equipe', TeamController::class)->middleware('can:view-team')->name('team.index');
 

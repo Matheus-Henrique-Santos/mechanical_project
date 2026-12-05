@@ -1,0 +1,144 @@
+<?php
+
+use App\Enums\QuoteStatus;
+use App\Livewire\Quotes\QuoteEditor;
+use App\Livewire\Quotes\QuoteIndex;
+use App\Models\Customer;
+use App\Models\Part;
+use App\Models\Quote;
+use App\Models\Service;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\Workshop;
+use App\Quotes\QuoteBook;
+use App\Support\Money;
+use App\Support\Quantity;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    $this->workshop = Workshop::factory()->create(['name' => 'Oficina Pistão']);
+    $this->customer = Customer::factory()->for($this->workshop)->create(['name' => 'Bruna Freitas']);
+    $this->vehicle = Vehicle::factory()->for($this->customer)->create(['plate' => 'ABC1D23', 'brand' => 'Fiat', 'model' => 'Argo']);
+    $this->advisor = User::factory()->for($this->workshop)->advisor()->create();
+});
+
+function draftFor(Customer $customer, Vehicle $vehicle): Quote
+{
+    return app(QuoteBook::class)->open($customer, $vehicle, 7);
+}
+
+it('creates a draft by picking the customer and their only vehicle', function () {
+    $this->actingAs($this->advisor);
+
+    Livewire::test(QuoteIndex::class)
+        ->call('create')
+        ->set('customerSearch', 'bruna')
+        ->assertSee('Bruna Freitas')
+        ->call('chooseCustomer', $this->customer->id)
+        ->assertSet('vehicleId', $this->vehicle->id)
+        ->set('validDays', '10')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('quotes.show', Quote::sole()));
+
+    expect(Quote::sole())->number->toBe(1)->vehicle_id->toBe($this->vehicle->id);
+});
+
+it('lists quotes with total and status, filtered by situation', function () {
+    $this->actingAs($this->advisor);
+    $draft = draftFor($this->customer, $this->vehicle);
+    $sent = draftFor($this->customer, $this->vehicle);
+    app(QuoteBook::class)->addService($sent, Service::factory()->for($this->workshop)->create(['price' => Money::parse('250,00')]), Quantity::fromMilli(1000), Money::zero());
+    app(QuoteBook::class)->send($sent);
+
+    $this->get(route('quotes.index'))
+        ->assertOk()
+        ->assertSee(['000001', '000002', 'Bruna Freitas', 'ABC1D23', 'Rascunho', 'Enviado', 'R$ 250,00']);
+
+    Livewire::test(QuoteIndex::class)
+        ->set('status', 'draft')
+        ->assertSee('000001')
+        ->assertDontSee('000002');
+});
+
+it('adds catalog items, applies a discount and sends the quote', function () {
+    $this->actingAs($this->advisor);
+    $quote = draftFor($this->customer, $this->vehicle);
+    $service = Service::factory()->for($this->workshop)->create(['name' => 'Revisão de freios', 'price' => Money::parse('180,00')]);
+    $part = Part::factory()->for($this->workshop)->create(['sku' => 'PSL-90', 'name' => 'Pastilha', 'price' => Money::parse('89,90')]);
+
+    Livewire::test(QuoteEditor::class, ['quote' => $quote])
+        ->assertSee('Revisão de freios')
+        ->set('catalogId', (string) $service->id)
+        ->set('lineDiscount', '30,00')
+        ->call('addItem')
+        ->assertHasNoErrors()
+        ->set('kind', 'part')
+        ->set('catalogId', (string) $part->id)
+        ->set('quantity', '2')
+        ->call('addItem')
+        ->assertHasNoErrors()
+        ->assertSee(['Pastilha (PSL-90)', 'R$ 179,80', 'R$ 329,80'])
+        ->set('discount', '9,80')
+        ->call('applyDiscount')
+        ->assertHasNoErrors()
+        ->assertSee('R$ 320,00')
+        ->call('send')
+        ->assertSee('Orçamento marcado como enviado.')
+        ->assertDontSee('Adicionar item');
+
+    expect($quote->fresh()?->status)->toBe(QuoteStatus::Sent);
+});
+
+it('shows rule violations on the right field', function () {
+    $this->actingAs($this->advisor);
+    $quote = draftFor($this->customer, $this->vehicle);
+    $service = Service::factory()->for($this->workshop)->create(['price' => Money::parse('50,00')]);
+
+    Livewire::test(QuoteEditor::class, ['quote' => $quote])
+        ->call('addItem')
+        ->assertHasErrors('catalogId')
+        ->set('catalogId', (string) $service->id)
+        ->set('lineDiscount', '60,00')
+        ->call('addItem')
+        ->assertHasErrors('lineDiscount')
+        ->call('send')
+        ->assertSee('Adicione ao menos um item antes de enviar o orçamento.');
+});
+
+it('downloads the quote as a PDF', function () {
+    $this->actingAs($this->advisor);
+    $quote = draftFor($this->customer, $this->vehicle);
+    app(QuoteBook::class)->addService($quote, Service::factory()->for($this->workshop)->create(), Quantity::fromMilli(1000), Money::zero());
+
+    $response = $this->get(route('quotes.pdf', $quote));
+
+    $response->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf')
+        ->assertHeader('Content-Disposition', 'inline; filename="orcamento-000001.pdf"');
+
+    expect(substr((string) $response->getContent(), 0, 5))->toBe('%PDF-');
+});
+
+it('answers 404 for a quote of another workshop', function () {
+    $foreign = Quote::factory()->create();
+
+    $this->actingAs($this->advisor);
+
+    $this->get(route('quotes.show', $foreign))->assertNotFound();
+    $this->get(route('quotes.pdf', $foreign))->assertNotFound();
+});
+
+it('keeps mechanics out of quotes', function () {
+    $mechanic = User::factory()->for($this->workshop)->mechanic()->create();
+    $this->actingAs($this->advisor);
+    $quote = draftFor($this->customer, $this->vehicle);
+
+    $this->actingAs($mechanic);
+
+    $this->get(route('quotes.index'))->assertForbidden();
+    $this->get(route('quotes.show', $quote))->assertForbidden();
+    $this->get(route('quotes.pdf', $quote))->assertForbidden();
+    Livewire::test(QuoteIndex::class)->call('create')->assertForbidden();
+    Livewire::test(QuoteEditor::class, ['quote' => $quote])->call('send')->assertForbidden();
+});
