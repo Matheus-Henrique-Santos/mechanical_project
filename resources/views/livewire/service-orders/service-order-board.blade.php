@@ -1,0 +1,162 @@
+<div>
+    <x-page-header title="Ordens de serviço" description="O pátio da oficina: cada carro na etapa em que está, do check-in à entrega.">
+        <x-slot:actions>
+            @can('manage-service-orders')
+                <x-button wire:click="create">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
+                    Nova OS avulsa
+                </x-button>
+            @endcan
+        </x-slot:actions>
+    </x-page-header>
+
+    <x-flash :status="$notice" :error="$problem" />
+
+    <div class="mb-6 relative w-full max-w-md">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true"><path stroke-linecap="round" d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg>
+        <label for="order-search" class="sr-only">Buscar ordem de serviço</label>
+        <input id="order-search" type="search" wire:model.live.debounce.300ms="search" class="field-input pl-10" placeholder="Número, cliente ou placa">
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        @foreach ($columns as $column)
+            @php($status = $column['status'])
+            <section class="flex min-h-48 flex-col rounded-(--radius-card) bg-ink-100/60 p-3" aria-labelledby="column-{{ $status->value }}">
+                <header class="mb-3 flex items-center justify-between px-1">
+                    <h2 id="column-{{ $status->value }}" class="flex items-center gap-2 text-sm font-semibold text-ink-800">
+                        <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $status->badgeClasses() }}">{{ $status->label() }}</span>
+                    </h2>
+                    <span class="text-xs font-semibold text-ink-500 tabular-nums" aria-label="{{ $column['orders']->count() }} ordens">{{ $column['orders']->count() }}</span>
+                </header>
+
+                <ul class="flex flex-1 flex-col gap-3">
+                    @forelse ($column['orders'] as $order)
+                        <li wire:key="order-{{ $order->id }}" class="card p-4">
+                            <a href="{{ route('service-orders.show', $order) }}" class="group block">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="rounded-lg bg-brand-50 px-2 py-0.5 font-mono text-xs font-semibold text-brand-700">OS {{ $order->formattedNumber() }}</span>
+                                    <span class="font-mono text-xs font-semibold text-ink-700">{{ $order->vehicle->licensePlate()->formatted() }}</span>
+                                </div>
+                                <p class="mt-2 truncate font-semibold text-ink-900 group-hover:text-brand-700">{{ $order->vehicle->brand }} {{ $order->vehicle->model }}</p>
+                                <p class="truncate text-sm text-ink-500">{{ $order->customer->name }}</p>
+                            </a>
+
+                            <div class="mt-3 flex items-center justify-between gap-2 text-xs">
+                                @if ($order->mechanic)
+                                    <span class="inline-flex min-w-0 items-center gap-1.5 text-ink-600">
+                                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-ink-800 text-[0.65rem] font-semibold text-white" aria-hidden="true">{{ mb_strtoupper(mb_substr($order->mechanic->name, 0, 1)) }}</span>
+                                        <span class="truncate">{{ $order->mechanic->name }}</span>
+                                    </span>
+                                @else
+                                    <span class="text-accent-700">Sem mecânico</span>
+                                @endif
+                                @if ($order->pendingParts() > 0)
+                                    <span class="shrink-0 rounded-full bg-accent-50 px-2 py-0.5 font-semibold text-accent-700">{{ $order->pendingParts() }} peça(s) pendente(s)</span>
+                                @endif
+                            </div>
+
+                            @if ($moves[$order->id] !== [])
+                                <div class="mt-3 flex flex-wrap gap-2 border-t border-ink-200/70 pt-3">
+                                    @foreach ($moves[$order->id] as $target)
+                                        <button type="button"
+                                                wire:click="move({{ $order->id }}, '{{ $target->value }}')"
+                                                wire:loading.attr="disabled"
+                                                @if ($target === \App\Enums\ServiceOrderStatus::Delivered) wire:confirm="Entregar o veículo {{ $order->vehicle->licensePlate()->formatted() }} ao cliente?" @endif
+                                                @class([
+                                                    'rounded-xl px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-4 disabled:opacity-60',
+                                                    'bg-brand-600 text-white hover:bg-brand-700 focus-visible:ring-brand-200' => $loop->first,
+                                                    'border border-ink-200 bg-white text-ink-700 hover:bg-ink-50 focus-visible:ring-ink-200' => ! $loop->first,
+                                                ])>{{ $target->actionLabel() }}</button>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </li>
+                    @empty
+                        <li class="grid flex-1 place-items-center rounded-2xl border border-dashed border-ink-300/80 px-4 py-8 text-center text-sm text-ink-400">Nenhum carro aqui</li>
+                    @endforelse
+                </ul>
+            </section>
+        @endforeach
+    </div>
+
+    @if ($delivered->isNotEmpty())
+        <section class="card mt-8" aria-labelledby="delivered-title">
+            <h2 id="delivered-title" class="border-b border-ink-200/70 px-5 py-3.5 text-sm font-semibold text-ink-900">Entregues hoje</h2>
+            <ul class="divide-y divide-ink-200/70">
+                @foreach ($delivered as $order)
+                    <li wire:key="delivered-{{ $order->id }}">
+                        <a href="{{ route('service-orders.show', $order) }}" class="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition hover:bg-ink-50">
+                            <span class="font-mono text-xs font-semibold text-ink-500">OS {{ $order->formattedNumber() }}</span>
+                            <span class="font-mono text-xs font-semibold text-ink-700">{{ $order->vehicle->licensePlate()->formatted() }}</span>
+                            <span class="min-w-0 flex-1 truncate text-ink-800">{{ $order->customer->name }}</span>
+                            <span class="text-ink-500 tabular-nums">{{ $order->delivered_at?->format('H:i') }}</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
+    @if ($showModal)
+        <x-modal title="Nova OS avulsa">
+            <form wire:submit="save" class="space-y-5" novalidate>
+                <p class="text-sm text-ink-500">Para carros que chegaram sem orçamento. Quem já aprovou um orçamento ganha a OS direto dele.</p>
+
+                <div>
+                    <label for="order-customer" class="field-label">Cliente</label>
+                    @if ($customerId)
+                        <div class="flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm">
+                            <span class="font-semibold text-brand-800">{{ $customerSearch }}</span>
+                            <button type="button" wire:click="$set('customerId', null)" class="font-medium text-brand-700 hover:underline">Trocar</button>
+                        </div>
+                    @else
+                        <input id="order-customer" type="search" wire:model.live.debounce.300ms="customerSearch" class="field-input" placeholder="Nome, CPF/CNPJ ou placa" autofocus autocomplete="off" @error('customerId') aria-invalid="true" @enderror>
+                        @if ($customers->isNotEmpty())
+                            <ul class="mt-2 divide-y divide-ink-200/70 overflow-hidden rounded-xl border border-ink-200">
+                                @foreach ($customers as $customer)
+                                    <li wire:key="pick-{{ $customer->id }}">
+                                        <button type="button" wire:click="chooseCustomer({{ $customer->id }})" class="w-full px-4 py-2.5 text-left text-sm transition hover:bg-ink-50">
+                                            <span class="font-semibold text-ink-900">{{ $customer->name }}</span>
+                                            @if ($customer->formattedDocument()) <span class="text-ink-500">· {{ $customer->formattedDocument() }}</span> @endif
+                                        </button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @elseif (mb_strlen(trim($customerSearch)) >= 2)
+                            <p class="mt-2 text-sm text-ink-500">Nenhum cliente encontrado. <a href="{{ route('customers.index') }}" class="font-medium text-brand-700 hover:underline">Cadastrar cliente</a></p>
+                        @endif
+                    @endif
+                    @error('customerId') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+
+                @if ($customerId)
+                    <div>
+                        <label for="order-vehicle" class="field-label">Veículo</label>
+                        @if ($vehicles->isEmpty())
+                            <p class="text-sm text-ink-500">Este cliente ainda não tem veículo. <a href="{{ route('customers.show', $customerId) }}" class="font-medium text-brand-700 hover:underline">Cadastrar veículo</a></p>
+                        @else
+                            <select id="order-vehicle" wire:model="vehicleId" class="field-input" @error('vehicleId') aria-invalid="true" @enderror>
+                                <option value="">Escolha…</option>
+                                @foreach ($vehicles as $vehicle)
+                                    <option value="{{ $vehicle->id }}">{{ $vehicle->licensePlate()->formatted() }} · {{ $vehicle->brand }} {{ $vehicle->model }}</option>
+                                @endforeach
+                            </select>
+                        @endif
+                        @error('vehicleId') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                @endif
+
+                <div>
+                    <label for="order-complaint" class="field-label">Relato do cliente <span class="font-normal text-ink-400">(opcional)</span></label>
+                    <textarea id="order-complaint" rows="3" wire:model="complaint" class="field-input" placeholder="Ex.: barulho na suspensão ao passar em lombada" @error('complaint') aria-invalid="true" @enderror></textarea>
+                    @error('complaint') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <x-button variant="secondary" wire:click="closeModal">Cancelar</x-button>
+                    <x-button type="submit" wire:loading.attr="disabled" wire:target="save">Abrir OS</x-button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
+</div>

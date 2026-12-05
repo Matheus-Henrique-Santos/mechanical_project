@@ -8,6 +8,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\QuoteApprovalController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\ServiceOrderController;
 use App\Http\Controllers\Team\InvitationController;
 use App\Http\Controllers\Team\MemberController;
 use App\Http\Controllers\Team\TeamController;
@@ -53,6 +54,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/catalogo/pecas', [CatalogController::class, 'parts'])->name('catalog.parts');
 
     Route::view('/estoque', 'stock.index')->name('stock.index');
+
+    // Everyone works from the yard; mechanics only see the orders assigned to them.
+    Route::get('/ordens', [ServiceOrderController::class, 'index'])->name('service-orders.index');
+    Route::get('/ordens/{order}', [ServiceOrderController::class, 'show'])->name('service-orders.show');
 
     Route::middleware('can:manage-quotes')->prefix('orcamentos')->name('quotes.')->group(function () {
         Route::get('/', [QuoteController::class, 'index'])->name('index');

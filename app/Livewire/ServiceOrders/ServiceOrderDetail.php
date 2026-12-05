@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Livewire\ServiceOrders;
+
+use App\Enums\ServiceOrderStatus;
+use App\Exceptions\ServiceOrderRuleViolation;
+use App\Livewire\Concerns\ShowsFeedback;
+use App\Livewire\ServiceOrders\Concerns\MovesServiceOrders;
+use App\Models\Part;
+use App\Models\Service;
+use App\Models\ServiceOrder;
+use App\Models\User;
+use App\ServiceOrders\ServiceOrderDesk;
+use App\Support\Quantity;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/**
+ * One order: its lines and their stock situation, the mechanic in charge, the
+ * timeline and the status buttons. Every change goes through ServiceOrderDesk.
+ */
+class ServiceOrderDetail extends Component
+{
+    use MovesServiceOrders, ShowsFeedback;
+
+    #[Locked]
+    public ServiceOrder $order;
+
+    public string $mechanicId = '';
+
+    public string $kind = 'service';
+
+    public string $catalogId = '';
+
+    public string $quantity = '1';
+
+    public function mount(): void
+    {
+        Gate::authorize('view-service-order', $this->order);
+
+        $this->mechanicId = (string) ($this->order->mechanic_id ?? '');
+    }
+
+    public function updatedKind(): void
+    {
+        $this->reset('catalogId', 'quantity');
+        $this->resetErrorBag();
+    }
+
+    public function move(ServiceOrderDesk $desk, string $target): void
+    {
+        $this->moveOrder($desk, $this->order, $target);
+    }
+
+    public function assign(ServiceOrderDesk $desk): void
+    {
+        Gate::authorize('manage-service-orders');
+
+        $mechanic = null;
+
+        if ($this->mechanicId !== '') {
+            $mechanic = ctype_digit($this->mechanicId)
+                ? User::query()->where('workshop_id', $this->order->workshop_id)->find((int) $this->mechanicId)
+                : null;
+
+            if ($mechanic === null) {
+                $this->complain(ServiceOrderRuleViolation::invalidMechanic()->getMessage());
+
+                return;
+            }
+        }
+
+        $this->attempt(fn () => $desk->assign($this->order, $mechanic), $mechanic !== null ? "OS entregue a {$mechanic->name}." : 'OS sem mecânico responsável.');
+    }
+
+    public function addItem(ServiceOrderDesk $desk): void
+    {
+        Gate::authorize('manage-service-orders');
+
+        $quantity = Quantity::tryParse($this->quantity);
+
+        if ($this->catalogId === '' || ! ctype_digit($this->catalogId)) {
+            $this->addError('catalogId', $this->kind === 'part' ? 'Escolha a peça.' : 'Escolha o serviço.');
+
+            return;
+        }
+
+        if ($quantity === null) {
+            $this->addError('quantity', 'Informe a quantidade como 1 ou 2,5.');
+
+            return;
+        }
+
+        $this->attempt(function () use ($desk, $quantity): void {
+            if ($this->kind === 'part') {
+                $desk->addPart($this->order, Part::query()->findOrFail((int) $this->catalogId), $quantity);
+            } else {
+                $desk->addService($this->order, Service::query()->findOrFail((int) $this->catalogId), $quantity);
+            }
+        }, 'Item adicionado.');
+
+        $this->reset('catalogId', 'quantity');
+    }
+
+    public function removeItem(ServiceOrderDesk $desk, int $itemId): void
+    {
+        Gate::authorize('manage-service-orders');
+
+        $this->attempt(fn () => $desk->removeItem($this->order, $itemId), 'Item removido.');
+    }
+
+    public function render(): View
+    {
+        $this->order->loadMissing(['customer', 'vehicle', 'mechanic', 'items', 'quote']);
+
+        /** @var User $user */
+        $user = auth()->user();
+        $manages = $user->can('manage-service-orders');
+        $editable = $manages && $this->order->status === ServiceOrderStatus::Open;
+
+        return view('livewire.service-orders.service-order-detail', [
+            'totals' => $this->order->totals(),
+            'moves' => $this->movesFor($this->order),
+            'manages' => $manages,
+            'editable' => $editable,
+            'members' => $manages && $this->order->status !== ServiceOrderStatus::Delivered
+                ? User::query()->where('workshop_id', $this->order->workshop_id)->whereNull('deactivated_at')->orderBy('name')->get()
+                : collect(),
+            'options' => match (true) {
+                ! $editable => collect(),
+                $this->kind === 'part' => Part::query()->where('active', true)->orderBy('name')->get(),
+                default => Service::query()->where('active', true)->orderBy('name')->get(),
+            },
+        ]);
+    }
+
+    private function attempt(callable $change, string $success): void
+    {
+        try {
+            $change();
+        } catch (ServiceOrderRuleViolation $violation) {
+            $this->complain($violation->getMessage());
+
+            return;
+        }
+
+        $this->say($success);
+    }
+}

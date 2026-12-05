@@ -1,0 +1,187 @@
+<?php
+
+use App\Enums\ServiceOrderStatus;
+use App\Inventory\StockLedger;
+use App\Livewire\ServiceOrders\ServiceOrderBoard;
+use App\Livewire\ServiceOrders\ServiceOrderDetail;
+use App\Models\Customer;
+use App\Models\Part;
+use App\Models\Service;
+use App\Models\ServiceOrder;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\Workshop;
+use App\ServiceOrders\ServiceOrderDesk;
+use App\Support\Money;
+use App\Support\Quantity;
+use Illuminate\Support\Carbon;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    Carbon::setTestNow('2026-12-05 10:00');
+
+    $this->workshop = Workshop::factory()->create(['name' => 'Oficina Pistão']);
+    $this->advisor = User::factory()->for($this->workshop)->advisor()->create();
+    $this->mechanic = User::factory()->for($this->workshop)->mechanic()->create(['name' => 'Rafael Torres']);
+    $this->otherMechanic = User::factory()->for($this->workshop)->mechanic()->create(['name' => 'Caio Lima']);
+    $this->customer = Customer::factory()->for($this->workshop)->create(['name' => 'Bruna Freitas']);
+    $this->vehicle = Vehicle::factory()->for($this->customer)->create(['plate' => 'ABC1D23', 'brand' => 'Fiat', 'model' => 'Argo']);
+    $this->labour = Service::factory()->for($this->workshop)->create(['name' => 'Revisão 60 mil', 'price' => Money::parse('380,00')]);
+    $this->oil = Part::factory()->for($this->workshop)->create(['sku' => 'OLE-5W30', 'name' => 'Óleo 5W30', 'price' => Money::parse('45,00')]);
+
+    $this->actingAs($this->advisor);
+    $this->desk = app(ServiceOrderDesk::class);
+});
+
+function orderWithLabour(object $test, ?User $mechanic = null): ServiceOrder
+{
+    $order = $test->desk->openWalkIn($test->customer, $test->vehicle);
+    $test->desk->addService($order, $test->labour, Quantity::fromMilli(1000));
+
+    if ($mechanic !== null) {
+        $test->desk->assign($order, $mechanic);
+    }
+
+    return $order;
+}
+
+it('shows the yard by status with the mechanic in charge', function () {
+    $open = orderWithLabour($this, $this->mechanic);
+    $started = orderWithLabour($this);
+    $this->desk->moveTo($started, ServiceOrderStatus::InProgress);
+
+    $this->get(route('service-orders.index'))
+        ->assertOk()
+        ->assertSeeInOrder(['Aberta', 'OS 000001', 'Rafael Torres', 'Em execução', 'OS 000002', 'Sem mecânico', 'Aguardando peça', 'Pronta'])
+        ->assertSee(['ABC1D23', 'Fiat Argo', 'Bruna Freitas']);
+
+    expect($open->status)->toBe(ServiceOrderStatus::Open);
+});
+
+it('shows mechanics only their own orders', function () {
+    orderWithLabour($this, $this->mechanic);
+    orderWithLabour($this, $this->otherMechanic);
+
+    $this->actingAs($this->mechanic)
+        ->get(route('service-orders.index'))
+        ->assertOk()
+        ->assertSee('OS 000001')
+        ->assertDontSee('OS 000002')
+        ->assertDontSee('Nova OS avulsa');
+});
+
+it('hides other people\'s orders from mechanics and other workshops\' orders from everyone', function () {
+    $mine = orderWithLabour($this, $this->mechanic);
+    $theirs = orderWithLabour($this, $this->otherMechanic);
+
+    $this->actingAs($this->mechanic);
+    $this->get(route('service-orders.show', $mine))->assertOk()->assertSee('Revisão 60 mil');
+    $this->get(route('service-orders.show', $theirs))->assertNotFound();
+
+    $this->actingAs(User::factory()->for(Workshop::factory())->create());
+    $this->get(route('service-orders.show', $mine))->assertNotFound();
+});
+
+it('lets the assigned mechanic work the order but not deliver it', function () {
+    $order = orderWithLabour($this, $this->mechanic);
+    $this->actingAs($this->mechanic);
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->assertSee('Iniciar serviço')
+        ->call('move', $order->id, 'in_progress')
+        ->assertSet('notice', 'OS 000001: Em execução.')
+        ->call('move', $order->id, 'ready')
+        ->assertDontSee('Entregar ao cliente')
+        ->call('move', $order->id, 'delivered')
+        ->assertForbidden();
+
+    expect($order->fresh()?->status)->toBe(ServiceOrderStatus::Ready);
+});
+
+it('does not let a mechanic move someone else\'s order', function () {
+    $order = orderWithLabour($this, $this->otherMechanic);
+    $this->actingAs($this->mechanic);
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->call('move', $order->id, 'in_progress')
+        ->assertNotFound();
+
+    expect($order->fresh()?->status)->toBe(ServiceOrderStatus::Open);
+});
+
+it('says which part is missing when the work cannot start', function () {
+    $order = orderWithLabour($this);
+    $this->desk->addPart($order, $this->oil, Quantity::fromMilli(4000));
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $order])
+        ->call('move', 'in_progress')
+        ->assertSet('problem', fn (string $problem) => str_contains($problem, 'aguardando peça') && str_contains($problem, 'OLE-5W30'))
+        ->assertSee('Aguardando baixa');
+
+    app(StockLedger::class)->receive($this->oil, Quantity::fromMilli(10_000), Money::parse('20,00'));
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $order->fresh()])
+        ->call('move', 'in_progress')
+        ->assertSet('notice', 'OS 000001: Em execução.')
+        ->assertSee('Baixada do estoque');
+});
+
+it('checks in a walk-in car from the board', function () {
+    Livewire::test(ServiceOrderBoard::class)
+        ->call('create')
+        ->set('customerSearch', 'bruna')
+        ->assertSee('Bruna Freitas')
+        ->call('chooseCustomer', $this->customer->id)
+        ->assertSet('vehicleId', $this->vehicle->id)
+        ->set('complaint', 'Luz de injeção acesa')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('service-orders.show', ServiceOrder::sole()));
+
+    expect(ServiceOrder::sole())->complaint->toBe('Luz de injeção acesa')->opened_by->toBe($this->advisor->id);
+});
+
+it('keeps mechanics away from the front desk actions', function () {
+    $order = orderWithLabour($this, $this->mechanic);
+    $this->actingAs($this->mechanic);
+
+    Livewire::test(ServiceOrderBoard::class)->call('create')->assertForbidden();
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $order])
+        ->assertDontSee('Adicionar item')
+        ->call('removeItem', $order->items->first()?->id)
+        ->assertForbidden();
+});
+
+it('adds lines and assigns the mechanic from the order page', function () {
+    $order = $this->desk->openWalkIn($this->customer, $this->vehicle);
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $order])
+        ->set('kind', 'part')
+        ->set('catalogId', (string) $this->oil->id)
+        ->set('quantity', '4')
+        ->call('addItem')
+        ->assertSet('notice', 'Item adicionado.')
+        ->assertSee(['Óleo 5W30 (OLE-5W30)', 'R$ 180,00'])
+        ->set('mechanicId', (string) $this->mechanic->id)
+        ->call('assign')
+        ->assertSet('notice', 'OS entregue a Rafael Torres.');
+
+    expect($order->fresh()?->mechanic_id)->toBe($this->mechanic->id);
+});
+
+it('lists the cars handed back today', function () {
+    $order = orderWithLabour($this);
+    $this->desk->moveTo($order, ServiceOrderStatus::InProgress);
+    $this->desk->moveTo($order, ServiceOrderStatus::Ready);
+    Carbon::setTestNow('2026-12-05 16:45');
+    $this->desk->moveTo($order, ServiceOrderStatus::Delivered);
+
+    $this->get(route('service-orders.index'))
+        ->assertOk()
+        ->assertSeeInOrder(['Entregues hoje', 'OS 000001', '16:45']);
+
+    Carbon::setTestNow('2026-12-06 09:00');
+
+    $this->get(route('service-orders.index'))->assertDontSee('Entregues hoje');
+});

@@ -1,0 +1,181 @@
+<div>
+    <a href="{{ route('service-orders.index') }}" class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6" /></svg>
+        Ordens de serviço
+    </a>
+
+    <x-page-header :title="'OS '.$order->formattedNumber()" :description="$order->customer->name.' · '.$order->vehicle->licensePlate()->formatted().' · '.$order->vehicle->brand.' '.$order->vehicle->model">
+        <x-slot:actions>
+            <span class="rounded-full px-3 py-1 text-sm font-semibold {{ $order->status->badgeClasses() }}">{{ $order->status->label() }}</span>
+            @foreach ($moves as $target)
+                @if ($target === \App\Enums\ServiceOrderStatus::Delivered)
+                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled" wire:confirm="Entregar o veículo ao cliente? A OS não muda mais depois disso.">{{ $target->actionLabel() }}</x-button>
+                @else
+                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled">{{ $target->actionLabel() }}</x-button>
+                @endif
+            @endforeach
+        </x-slot:actions>
+    </x-page-header>
+
+    <x-flash :status="$notice" :error="$problem" />
+
+    <div class="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <div class="space-y-6">
+            @if ($order->complaint)
+                <section class="card p-5" aria-labelledby="complaint-title">
+                    <h2 id="complaint-title" class="text-xs font-medium tracking-wide text-ink-400 uppercase">Relato do cliente</h2>
+                    <p class="mt-1.5 text-sm whitespace-pre-line text-ink-800">{{ $order->complaint }}</p>
+                </section>
+            @endif
+
+            <section class="card overflow-x-auto" aria-labelledby="items-title">
+                <h2 id="items-title" class="border-b border-ink-200/70 px-5 py-3.5 text-sm font-semibold text-ink-900">Itens</h2>
+                @if ($order->items->isEmpty())
+                    <p class="px-5 py-10 text-center text-sm text-ink-500">Nenhum item ainda.{{ $editable ? ' Adicione peças e serviços do catálogo abaixo.' : '' }}</p>
+                @else
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-ink-50 text-xs font-semibold tracking-wide text-ink-500 uppercase">
+                            <tr>
+                                <th scope="col" class="px-5 py-2.5">Item</th>
+                                <th scope="col" class="px-3 py-2.5 text-right">Qtd.</th>
+                                <th scope="col" class="hidden px-3 py-2.5 text-right sm:table-cell">Unitário</th>
+                                <th scope="col" class="px-5 py-2.5 text-right">Total</th>
+                                @if ($editable)
+                                    <th scope="col" class="px-3 py-2.5"><span class="sr-only">Ações</span></th>
+                                @endif
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-ink-200/70">
+                            @foreach ($order->items as $item)
+                                <tr wire:key="item-{{ $item->id }}">
+                                    <td class="px-5 py-3">
+                                        <p class="font-medium text-ink-900">{{ $item->description }}</p>
+                                        <p class="text-xs text-ink-500">
+                                            {{ $item->kind->label() }}
+                                            @if ($item->kind === \App\Enums\QuoteItemKind::Part)
+                                                <span @class([
+                                                    'ml-1 rounded-full px-2 py-0.5 font-semibold',
+                                                    'bg-success-50 text-success-700' => $item->isIssued(),
+                                                    'bg-accent-50 text-accent-700' => ! $item->isIssued(),
+                                                ])>{{ $item->isIssued() ? 'Baixada do estoque' : 'Aguardando baixa' }}</span>
+                                            @endif
+                                        </p>
+                                    </td>
+                                    <td class="px-3 py-3 text-right tabular-nums">{{ $item->quantity->format() }}</td>
+                                    <td class="hidden px-3 py-3 text-right tabular-nums sm:table-cell">{{ $item->unit_price->format() }}</td>
+                                    <td class="px-5 py-3 text-right font-medium text-ink-900 tabular-nums">{{ $item->net()->format() }}</td>
+                                    @if ($editable)
+                                        <td class="px-3 py-3 text-right">
+                                            <button type="button" wire:click="removeItem({{ $item->id }})" class="rounded-lg p-1.5 text-ink-400 transition hover:bg-danger-50 hover:text-danger-700" aria-label="Remover {{ $item->description }}">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+                                            </button>
+                                        </td>
+                                    @endif
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </section>
+
+            @if ($editable)
+                <section class="card p-5" aria-labelledby="add-title">
+                    <h2 id="add-title" class="font-semibold text-ink-900">Adicionar item</h2>
+                    <form wire:submit="addItem" class="mt-4 grid gap-4 sm:grid-cols-[9rem_1fr_7rem_auto] sm:items-end" novalidate>
+                        <div>
+                            <label for="item-kind" class="field-label">Tipo</label>
+                            <select id="item-kind" wire:model.live="kind" class="field-input">
+                                <option value="service">Serviço</option>
+                                <option value="part">Peça</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="item-catalog" class="field-label">{{ $kind === 'part' ? 'Peça' : 'Serviço' }}</label>
+                            <select id="item-catalog" wire:model="catalogId" class="field-input" @error('catalogId') aria-invalid="true" @enderror>
+                                <option value="">Escolha…</option>
+                                @foreach ($options as $option)
+                                    <option value="{{ $option->id }}">{{ $option->name }}{{ $kind === 'part' ? ' ('.$option->sku.')' : '' }} · {{ $option->price->format() }}</option>
+                                @endforeach
+                            </select>
+                            @error('catalogId') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label for="item-quantity" class="field-label">Qtd.</label>
+                            <input id="item-quantity" type="text" inputmode="decimal" wire:model="quantity" class="field-input tabular-nums" @error('quantity') aria-invalid="true" @enderror>
+                            @error('quantity') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
+                        <x-button type="submit" wire:loading.attr="disabled" wire:target="addItem">Adicionar</x-button>
+                    </form>
+                </section>
+            @endif
+        </div>
+
+        <aside class="space-y-6">
+            <section class="card p-5 text-sm" aria-labelledby="mechanic-title">
+                <h2 id="mechanic-title" class="font-semibold text-ink-900">Mecânico responsável</h2>
+                @if ($members->isNotEmpty())
+                    <form wire:submit="assign" class="mt-4 space-y-3">
+                        <label for="order-mechanic" class="sr-only">Mecânico responsável</label>
+                        <select id="order-mechanic" wire:model="mechanicId" class="field-input">
+                            <option value="">Ninguém ainda</option>
+                            @foreach ($members as $member)
+                                <option value="{{ $member->id }}">{{ $member->name }} · {{ $member->role->label() }}</option>
+                            @endforeach
+                        </select>
+                        <x-button type="submit" variant="secondary" class="w-full" wire:loading.attr="disabled" wire:target="assign">Salvar responsável</x-button>
+                    </form>
+                @else
+                    <p class="mt-3 text-ink-800">{{ $order->mechanic?->name ?? 'Ninguém ainda' }}</p>
+                @endif
+            </section>
+
+            <section class="card p-5 text-sm" aria-labelledby="totals-title">
+                <h2 id="totals-title" class="font-semibold text-ink-900">Valores</h2>
+                <dl class="mt-4 space-y-2">
+                    <div class="flex justify-between"><dt class="text-ink-500">Peças</dt><dd class="tabular-nums">{{ $totals->parts->format() }}</dd></div>
+                    <div class="flex justify-between"><dt class="text-ink-500">Serviços</dt><dd class="tabular-nums">{{ $totals->services->format() }}</dd></div>
+                    @unless ($totals->discount->isZero())
+                        <div class="flex justify-between"><dt class="text-ink-500">Desconto</dt><dd class="tabular-nums">-{{ $totals->discount->format() }}</dd></div>
+                    @endunless
+                    <div class="flex justify-between border-t border-ink-200/70 pt-2 text-base font-semibold text-ink-900"><dt>Total</dt><dd class="tabular-nums">{{ $totals->total()->format() }}</dd></div>
+                </dl>
+            </section>
+
+            <section class="card p-5 text-sm" aria-labelledby="timeline-title">
+                <h2 id="timeline-title" class="font-semibold text-ink-900">Linha do tempo</h2>
+                <ol class="mt-4 space-y-3">
+                    @foreach ([
+                        ['Aberta', $order->created_at],
+                        ['Serviço iniciado', $order->started_at],
+                        ['Pronta', $order->ready_at],
+                        ['Entregue', $order->delivered_at],
+                    ] as [$label, $moment])
+                        <li class="flex items-center gap-3">
+                            <span @class(['size-2.5 shrink-0 rounded-full', 'bg-brand-600' => $moment, 'bg-ink-200' => ! $moment]) aria-hidden="true"></span>
+                            <span @class(['flex-1', 'text-ink-800' => $moment, 'text-ink-400' => ! $moment])>{{ $label }}</span>
+                            <span class="text-ink-500 tabular-nums">{{ $moment?->format('d/m H:i') ?? '—' }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+                <dl class="mt-5 space-y-3 border-t border-ink-200/70 pt-4">
+                    <div>
+                        <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Quilometragem na entrada</dt>
+                        <dd class="mt-0.5 text-ink-800 tabular-nums">{{ $order->mileage !== null ? number_format($order->mileage, 0, '', '.').' km' : 'Não informada' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Origem</dt>
+                        <dd class="mt-0.5 text-ink-800">
+                            @if ($order->quote && $manages)
+                                <a href="{{ route('quotes.show', $order->quote) }}" class="font-medium text-brand-700 hover:underline">Orçamento {{ $order->quote->formattedNumber() }}</a>
+                            @elseif ($order->quote)
+                                Orçamento {{ $order->quote->formattedNumber() }}
+                            @else
+                                Avulsa (sem orçamento)
+                            @endif
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+        </aside>
+    </div>
+</div>
