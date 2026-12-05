@@ -8,8 +8,11 @@ use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\Forms\CustomerForm;
 use App\Livewire\Forms\VehicleForm;
 use App\Models\Customer;
+use App\Models\ServiceOrderItem;
 use App\Models\Vehicle;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -138,11 +141,52 @@ class CustomerProfile extends Component
 
     public function render(): View
     {
+        $vehicles = $this->customer->vehicles()->orderBy('plate')->get();
+
         return view('livewire.customers.customer-profile', [
-            'vehicles' => $this->customer->vehicles()->orderBy('plate')->get(),
+            'vehicles' => $vehicles,
+            'warranties' => $this->activeWarranties($vehicles),
             'types' => CustomerType::options(),
             'canManage' => Gate::allows('manage-customers'),
         ]);
+    }
+
+    /**
+     * Service lines still under warranty, by vehicle id: one query, then the mileage
+     * limit checked against each car's current odometer.
+     *
+     * @param  EloquentCollection<int, Vehicle>  $vehicles
+     * @return array<int, list<ServiceOrderItem>>
+     */
+    private function activeWarranties(EloquentCollection $vehicles): array
+    {
+        if ($vehicles->isEmpty()) {
+            return [];
+        }
+
+        $today = Carbon::today();
+        $mileage = $vehicles->pluck('mileage', 'id')->all();
+        $warranties = [];
+
+        $items = ServiceOrderItem::query()
+            ->select('service_order_items.*', 'service_orders.vehicle_id', 'service_orders.number as order_number')
+            ->join('service_orders', 'service_orders.id', '=', 'service_order_items.service_order_id')
+            ->whereIn('service_orders.vehicle_id', $vehicles->modelKeys())
+            ->where(fn ($query) => $query->whereNotNull('service_order_items.warranty_until')->orWhereNotNull('service_order_items.warranty_until_km'))
+            ->where(fn ($query) => $query->whereNull('service_order_items.warranty_until')->orWhere('service_order_items.warranty_until', '>=', $today->toDateString()))
+            ->orderBy('service_order_items.warranty_until')
+            ->orderBy('service_order_items.id')
+            ->get();
+
+        foreach ($items as $item) {
+            $vehicleId = (int) $item->getAttribute('vehicle_id');
+
+            if ($item->warrantyActive($today, $mileage[$vehicleId] ?? null)) {
+                $warranties[$vehicleId][] = $item;
+            }
+        }
+
+        return $warranties;
     }
 
     /**

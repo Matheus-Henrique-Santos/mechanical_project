@@ -81,6 +81,20 @@
                                 @endif
                             </div>
 
+                            @if (isset($warranties[$vehicle->id]))
+                                <div class="mt-5">
+                                    <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Garantias vigentes</p>
+                                    <ul class="mt-2 space-y-1.5">
+                                        @foreach ($warranties[$vehicle->id] as $warranty)
+                                            <li class="flex items-start justify-between gap-3 rounded-xl bg-success-50 px-3 py-2 text-sm">
+                                                <span class="min-w-0 font-medium text-success-700">{{ $warranty->description }}</span>
+                                                <span class="shrink-0 text-right text-xs text-success-700">{{ $warranty->warrantyLimit() }}<br><span class="text-ink-500">OS {{ str_pad((string) $warranty->getAttribute('order_number'), 6, '0', STR_PAD_LEFT) }}</span></span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+
                             @if ($canManage)
                                 <div class="mt-5 flex flex-wrap gap-1 border-t border-ink-100 pt-4">
                                     <x-button variant="ghost" wire:click="openMileage({{ $vehicle->id }})">Atualizar km</x-button>
