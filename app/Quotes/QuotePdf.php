@@ -15,8 +15,6 @@ final class QuotePdf
 {
     public function render(Quote $quote): string
     {
-        $quote->loadMissing(['items', 'customer', 'vehicle', 'workshop']);
-
         $options = new Options;
         $options->setIsRemoteEnabled(false);
         $options->setIsPhpEnabled(false);
@@ -24,11 +22,26 @@ final class QuotePdf
         $options->setTempDir(sys_get_temp_dir());
 
         $pdf = new Dompdf($options);
-        $pdf->loadHtml(view('quotes.pdf', ['quote' => $quote, 'totals' => $quote->totals()])->render(), 'UTF-8');
+        $pdf->loadHtml($this->html($quote), 'UTF-8');
         $pdf->setPaper('A4');
         $pdf->render();
 
         return (string) $pdf->output();
+    }
+
+    /**
+     * The document as HTML. Once the customer answered, it carries the answer line by
+     * line and the approved total, so the printed copy matches what was agreed.
+     */
+    public function html(Quote $quote): string
+    {
+        $quote->loadMissing(['items', 'customer', 'vehicle', 'workshop']);
+
+        return view('quotes.pdf', [
+            'quote' => $quote,
+            'totals' => $quote->totals(),
+            'approved' => $quote->isAnswered() ? $quote->approvedTotals() : null,
+        ])->render();
     }
 
     public function filename(Quote $quote): string

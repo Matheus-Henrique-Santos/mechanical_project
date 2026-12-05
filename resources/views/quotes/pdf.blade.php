@@ -20,6 +20,11 @@
         table.totals tr.total td { font-size: 13px; font-weight: bold; border-top: 2px solid #254feb; padding-top: 6px; }
         .notes { margin-top: 18px; padding: 8px 10px; background: #f7f8fa; border-radius: 6px; }
         .footer { margin-top: 26px; font-size: 9px; color: #6b7385; }
+        tr.declined td { color: #9aa1b1; text-decoration: line-through; }
+        tr.declined td.answer { text-decoration: none; }
+        .yes { color: #166534; font-weight: bold; }
+        .no { color: #9f1239; font-weight: bold; }
+        .answer-box { margin-top: 18px; padding: 10px 12px; border: 1px solid #bfd4fe; background: #eff5ff; border-radius: 6px; }
     </style>
 </head>
 <body>
@@ -68,17 +73,23 @@
                 <th class="right">Unitário</th>
                 <th class="right">Desconto</th>
                 <th class="right">Total</th>
+                @if ($approved)
+                    <th>Resposta</th>
+                @endif
             </tr>
         </thead>
         <tbody>
             @foreach ($quote->items as $item)
-                <tr>
+                <tr @class(['declined' => $approved && $item->approved === false])>
                     <td>{{ $item->description }}</td>
                     <td>{{ $item->kind->label() }}</td>
                     <td class="right">{{ $item->quantity->format() }}</td>
                     <td class="right">{{ $item->unit_price->format() }}</td>
                     <td class="right">{{ $item->discount->isZero() ? '—' : $item->discount->format() }}</td>
                     <td class="right">{{ $item->net()->format() }}</td>
+                    @if ($approved)
+                        <td class="answer {{ $item->approved ? 'yes' : 'no' }}">{{ $item->approved ? 'Aprovado' : 'Recusado' }}</td>
+                    @endif
                 </tr>
             @endforeach
         </tbody>
@@ -92,6 +103,18 @@
         @endunless
         <tr class="total"><td>Total</td><td class="right">{{ $totals->total()->format() }}</td></tr>
     </table>
+
+    @if ($approved)
+        <div class="answer-box">
+            <span class="label">Resposta do cliente</span><br>
+            <strong>{{ $quote->isPartiallyApproved() ? 'Aprovado em parte' : $quote->status->label() }}</strong>
+            em {{ $quote->decided_at->format('d/m/Y') }} às {{ $quote->decided_at->format('H:i') }} pelo link enviado pela oficina.
+            @unless ($approved->total()->isZero())
+                <br>Total aprovado: <strong>{{ $approved->total()->format() }}</strong>
+                @unless ($approved->discount->isZero()) (com desconto de {{ $approved->discount->format() }}) @endunless
+            @endunless
+        </div>
+    @endif
 
     @if ($quote->notes)
         <div class="notes"><span class="label">Observações</span><br>{{ $quote->notes }}</div>
