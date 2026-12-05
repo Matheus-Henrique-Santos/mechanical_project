@@ -63,6 +63,15 @@ enum WorkshopRole: string
     }
 
     /**
+     * Opens service orders, assigns mechanics and hands cars back. Mechanics move
+     * the orders assigned to them through the work, but never deliver.
+     */
+    public function canManageServiceOrders(): bool
+    {
+        return $this !== self::Mechanic;
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function options(): array

@@ -1,0 +1,300 @@
+<?php
+
+namespace App\ServiceOrders;
+
+use App\Enums\QuoteItemKind;
+use App\Enums\QuoteStatus;
+use App\Enums\ServiceOrderStatus;
+use App\Exceptions\ServiceOrderRuleViolation;
+use App\Exceptions\StockRuleViolation;
+use App\Inventory\StockLedger;
+use App\Models\Customer;
+use App\Models\Part;
+use App\Models\Quote;
+use App\Models\QuoteItem;
+use App\Models\Service;
+use App\Models\ServiceOrder;
+use App\Models\ServiceOrderItem;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\Workshop;
+use App\Support\Money;
+use App\Support\Quantity;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The only writer of service orders.
+ *
+ * Numbers are handed out with the workshop row locked (sequential, no gaps), every
+ * change re-reads the order locked, and status changes follow
+ * ServiceOrderStatus::transitions(). Starting the work takes the parts off the shelf
+ * through the stock ledger, keyed by the order line, so a retry, a double click or
+ * going back to work after "ready" never takes the same parts twice.
+ */
+final class ServiceOrderDesk
+{
+    public function __construct(private readonly StockLedger $ledger) {}
+
+    /**
+     * Turns an approved quote into an order with the lines the customer approved, at
+     * the prices they approved. Opening it again returns the order already opened.
+     */
+    public function openFromQuote(Quote $quote, ?User $actor = null): ServiceOrder
+    {
+        $order = DB::transaction(function () use ($quote, $actor): ServiceOrder {
+            $locked = Quote::query()->whereKey($quote->id)->lockForUpdate()->firstOrFail();
+
+            $existing = ServiceOrder::query()->where('quote_id', $locked->id)->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            if ($locked->status !== QuoteStatus::Approved) {
+                throw ServiceOrderRuleViolation::quoteNotApproved();
+            }
+
+            $locked->load('items');
+
+            $order = $this->newOrder($locked->workshop_id, $locked->customer_id, $locked->vehicle_id, $locked->mileage, $actor, function (ServiceOrder $order) use ($locked): void {
+                $order->quote_id = $locked->id;
+                // The approved lines carry their share of the quote discount, never all of it.
+                $order->discount = $locked->approvedTotals()->discount;
+            });
+
+            $position = 0;
+
+            foreach ($locked->items->filter(fn (QuoteItem $item): bool => $item->approved === true) as $item) {
+                $order->items()->create([
+                    'quote_item_id' => $item->id,
+                    'kind' => $item->kind,
+                    'part_id' => $item->part_id,
+                    'service_id' => $item->service_id,
+                    'description' => $item->description,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'discount' => $item->discount,
+                    'position' => ++$position,
+                ]);
+            }
+
+            return $order;
+        });
+
+        return $order->load('items');
+    }
+
+    /** A car that came in without a quote: lines are added from the catalog while the order is open. */
+    public function openWalkIn(Customer $customer, Vehicle $vehicle, ?string $complaint = null, ?User $actor = null): ServiceOrder
+    {
+        if ($vehicle->customer_id !== $customer->id) {
+            throw ServiceOrderRuleViolation::vehicleOfAnotherCustomer();
+        }
+
+        $order = DB::transaction(fn (): ServiceOrder => $this->newOrder($customer->workshop_id, $customer->id, $vehicle->id, $vehicle->mileage, $actor, function (ServiceOrder $order) use ($complaint): void {
+            $order->complaint = $complaint !== null && trim($complaint) !== '' ? mb_substr(trim($complaint), 0, 2000) : null;
+        }));
+
+        return $order->load('items');
+    }
+
+    public function addPart(ServiceOrder $order, Part $part, Quantity $quantity): ServiceOrderItem
+    {
+        if (! $part->active) {
+            throw new ServiceOrderRuleViolation("\"{$part->name}\" está desativada no catálogo.");
+        }
+
+        if (! $part->unit->allowsFractions() && ! $quantity->isWhole()) {
+            throw new ServiceOrderRuleViolation("\"{$part->name}\" não aceita quantidade fracionada.");
+        }
+
+        return $this->addLine($order, QuoteItemKind::Part, $part->id, "{$part->name} ({$part->sku})", $quantity, $part->price);
+    }
+
+    public function addService(ServiceOrder $order, Service $service, Quantity $quantity): ServiceOrderItem
+    {
+        if (! $service->active) {
+            throw new ServiceOrderRuleViolation("\"{$service->name}\" está desativado no catálogo.");
+        }
+
+        return $this->addLine($order, QuoteItemKind::Service, $service->id, $service->name, $quantity, $service->price);
+    }
+
+    public function removeItem(ServiceOrder $order, int $itemId): void
+    {
+        $this->change($order, function (ServiceOrder $locked) use ($itemId): void {
+            $this->guardOpen($locked);
+
+            $locked->items()->whereKey($itemId)->firstOrFail()->delete();
+        });
+    }
+
+    /** Hands the order to a member of the team, or takes it back with null. */
+    public function assign(ServiceOrder $order, ?User $mechanic): void
+    {
+        $this->change($order, function (ServiceOrder $locked) use ($mechanic): void {
+            if ($locked->status === ServiceOrderStatus::Delivered) {
+                throw ServiceOrderRuleViolation::delivered();
+            }
+
+            if ($mechanic !== null && ($mechanic->workshop_id !== $locked->workshop_id || ! $mechanic->isActive())) {
+                throw ServiceOrderRuleViolation::invalidMechanic();
+            }
+
+            $locked->mechanic_id = $mechanic?->id;
+            $locked->save();
+        });
+    }
+
+    /**
+     * Moves the order along the yard. Starting (or resuming) the work issues every
+     * part line not issued yet; when the shelf is short the order waits for parts
+     * instead, and the shortages say what is missing.
+     */
+    public function moveTo(ServiceOrder $order, ServiceOrderStatus $target, ?User $actor = null): StatusChange
+    {
+        return $this->change($order, function (ServiceOrder $locked) use ($target, $actor): StatusChange {
+            if (! $locked->status->canMoveTo($target)) {
+                throw ServiceOrderRuleViolation::transition($locked->status, $target);
+            }
+
+            $shortages = [];
+            $now = Carbon::now();
+
+            switch ($target) {
+                case ServiceOrderStatus::InProgress:
+                    if ($locked->items->isEmpty()) {
+                        throw ServiceOrderRuleViolation::empty();
+                    }
+
+                    $shortages = $this->issueParts($locked, $actor);
+                    $locked->status = $shortages === [] ? ServiceOrderStatus::InProgress : ServiceOrderStatus::WaitingParts;
+                    $locked->started_at ??= $now;
+                    break;
+
+                case ServiceOrderStatus::Ready:
+                    if ($locked->pendingParts() > 0) {
+                        throw ServiceOrderRuleViolation::partsPending();
+                    }
+
+                    $locked->status = ServiceOrderStatus::Ready;
+                    $locked->ready_at = $now;
+                    break;
+
+                case ServiceOrderStatus::Delivered:
+                    $locked->status = ServiceOrderStatus::Delivered;
+                    $locked->delivered_at = $now;
+                    break;
+
+                default:
+                    $locked->status = $target;
+            }
+
+            $locked->save();
+
+            return new StatusChange($locked->status, $shortages);
+        });
+    }
+
+    /**
+     * @param  callable(ServiceOrder): void  $fill
+     */
+    private function newOrder(int $workshopId, int $customerId, int $vehicleId, ?int $mileage, ?User $actor, callable $fill): ServiceOrder
+    {
+        $workshop = Workshop::query()->whereKey($workshopId)->lockForUpdate()->firstOrFail();
+        $workshop->last_service_order_number++;
+        $workshop->save();
+
+        $order = new ServiceOrder([
+            'customer_id' => $customerId,
+            'vehicle_id' => $vehicleId,
+            'mileage' => $mileage,
+        ]);
+        $order->number = $workshop->last_service_order_number;
+        $order->opened_by = $actor?->id;
+        $fill($order);
+        $order->save();
+
+        return $order;
+    }
+
+    private function addLine(ServiceOrder $order, QuoteItemKind $kind, int $catalogId, string $description, Quantity $quantity, Money $unitPrice): ServiceOrderItem
+    {
+        if (! $quantity->isPositive()) {
+            throw new ServiceOrderRuleViolation('Informe uma quantidade maior que zero.');
+        }
+
+        return $this->change($order, function (ServiceOrder $locked) use ($kind, $catalogId, $description, $quantity, $unitPrice): ServiceOrderItem {
+            $this->guardOpen($locked);
+
+            return $locked->items()->create([
+                'kind' => $kind,
+                'part_id' => $kind === QuoteItemKind::Part ? $catalogId : null,
+                'service_id' => $kind === QuoteItemKind::Service ? $catalogId : null,
+                'description' => mb_substr($description, 0, 160),
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'discount' => Money::zero(),
+                'position' => (int) ServiceOrderItem::query()->where('service_order_id', $locked->id)->max('position') + 1,
+            ]);
+        });
+    }
+
+    /**
+     * @return list<string> what could not be issued
+     */
+    private function issueParts(ServiceOrder $order, ?User $actor): array
+    {
+        $shortages = [];
+
+        foreach ($order->items as $item) {
+            if ($item->kind !== QuoteItemKind::Part || $item->isIssued() || $item->part_id === null) {
+                continue;
+            }
+
+            $part = Part::query()->findOrFail($item->part_id);
+
+            try {
+                $movement = $this->ledger->issue($part, $item->quantity, "OS {$order->formattedNumber()}", $item->stockReference(), $actor);
+            } catch (StockRuleViolation $shortage) {
+                $shortages[] = $shortage->getMessage();
+
+                continue;
+            }
+
+            $item->stock_movement_id = $movement->id;
+            $item->save();
+        }
+
+        return $shortages;
+    }
+
+    private function guardOpen(ServiceOrder $order): void
+    {
+        if ($order->status !== ServiceOrderStatus::Open) {
+            throw ServiceOrderRuleViolation::notOpen();
+        }
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  callable(ServiceOrder): TResult  $change
+     * @return TResult
+     */
+    private function change(ServiceOrder $order, callable $change): mixed
+    {
+        $result = DB::transaction(function () use ($order, $change): mixed {
+            $locked = ServiceOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $locked->load('items');
+
+            return $change($locked);
+        });
+
+        // The caller's instance (a screen, a test) sees the change, lines included.
+        $order->refresh()->load('items');
+
+        return $result;
+    }
+}

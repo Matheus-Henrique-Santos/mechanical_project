@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Enums\ServiceOrderStatus;
+use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Tenancy\CurrentWorkshop;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -40,10 +43,32 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-stock', fn (User $user): bool => $user->role->canManageStock());
         Gate::define('manage-quotes', fn (User $user): bool => $user->role->canManageQuotes());
 
+        Gate::define('manage-service-orders', fn (User $user): bool => $user->role->canManageServiceOrders());
+
+        // A mechanic only knows about the orders assigned to them: anything else is a 404, not a 403.
+        Gate::define('view-service-order', function (User $user, ServiceOrder $order): Response {
+            if ($user->role->canManageServiceOrders() || $order->isAssignedTo($user)) {
+                return Response::allow();
+            }
+
+            return Response::denyAsNotFound();
+        });
+
+        // Mechanics move their own orders through the work; handing the car back is the front desk's.
+        Gate::define('move-service-order', function (User $user, ServiceOrder $order, ServiceOrderStatus $target): bool {
+            if ($user->role->canManageServiceOrders()) {
+                return true;
+            }
+
+            return $order->isAssignedTo($user) && $target !== ServiceOrderStatus::Delivered;
+        });
+
         Route::pattern('invitation', '[0-9]+');
         Route::pattern('customer', '[0-9]+');
         Route::pattern('member', '[0-9]+');
         Route::pattern('quote', '[0-9]+');
+        Route::pattern('order', '[0-9]+');
+        Route::model('order', ServiceOrder::class);
 
         // Users are not workshop-scoped (login needs them), so team routes bind
         // `{member}` to the current workshop explicitly: anyone else is a 404.

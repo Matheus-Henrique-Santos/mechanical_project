@@ -4,6 +4,7 @@ namespace App\Quotes;
 
 use App\Enums\QuoteItemKind;
 use App\Models\QuoteItem;
+use App\Models\ServiceOrderItem;
 use App\Support\Money;
 
 /**
@@ -20,7 +21,7 @@ final readonly class QuoteTotals
     ) {}
 
     /**
-     * @param  iterable<QuoteItem>  $items
+     * @param  iterable<QuoteItem|ServiceOrderItem>  $items
      */
     public static function of(iterable $items, Money $discount): self
     {
