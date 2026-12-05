@@ -22,7 +22,7 @@ class EnsureUserIsActive
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return to_route('login')->withErrors(['email' => 'Seu acesso a esta oficina foi desativado.']);
+            return to_route('login')->withErrors(['login' => 'Seu acesso a esta oficina foi desativado.']);
         }
 
         return $next($request);

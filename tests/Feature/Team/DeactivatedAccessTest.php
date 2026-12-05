@@ -14,7 +14,7 @@ it('does not let a deactivated member sign in, with the same message as wrong cr
     app(DeactivateMember::class)->handle($this->mechanic);
 
     $this->post(route('login.store'), ['email' => 'otto@example.com', 'password' => 'password'])
-        ->assertSessionHasErrors(['email' => 'E-mail ou senha incorretos.']);
+        ->assertSessionHasErrors(['login' => 'Usuário, e-mail ou senha incorretos.']);
 
     $this->assertGuest();
 });
@@ -26,7 +26,7 @@ it('ends the session of a member deactivated while signed in', function () {
 
     $this->get(route('dashboard'))
         ->assertRedirect(route('login'))
-        ->assertSessionHasErrors(['email' => 'Seu acesso a esta oficina foi desativado.']);
+        ->assertSessionHasErrors(['login' => 'Seu acesso a esta oficina foi desativado.']);
 
     $this->assertGuest();
 });

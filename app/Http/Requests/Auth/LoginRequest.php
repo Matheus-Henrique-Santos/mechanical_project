@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,12 +21,14 @@ class LoginRequest extends FormRequest
     }
 
     /**
+     * `login` takes the e-mail or the user name.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'remember' => ['sometimes', 'boolean'],
         ];
@@ -37,14 +40,13 @@ class LoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'email.required' => 'Informe o seu e-mail.',
-            'email.email' => 'Informe um e-mail válido.',
+            'login.required' => 'Informe o seu e-mail ou usuário.',
             'password.required' => 'Informe a sua senha.',
         ];
     }
 
     /**
-     * Attempt the login, throttled per e-mail + IP so one attacker cannot lock
+     * Attempt the login, throttled per login + IP so one attacker cannot lock
      * a user out from everywhere and one IP cannot brute force many accounts quietly.
      *
      * @throws ValidationException
@@ -57,31 +59,57 @@ class LoginRequest extends FormRequest
             event(new Lockout($this));
 
             throw ValidationException::withMessages([
-                'email' => 'Muitas tentativas. Tente novamente em '.RateLimiter::availableIn($key).' segundos.',
+                'login' => 'Muitas tentativas. Tente novamente em '.RateLimiter::availableIn($key).' segundos.',
             ]);
         }
 
         // Deactivated members are treated like unknown credentials: nothing tells an outsider the account exists.
-        $credentials = [...$this->only('email', 'password'), 'deactivated_at' => null];
+        $credentials = [...$this->credentials(), 'deactivated_at' => null];
 
         if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($key);
 
-            throw ValidationException::withMessages(['email' => 'E-mail ou senha incorretos.']);
+            throw ValidationException::withMessages(['login' => 'Usuário, e-mail ou senha incorretos.']);
         }
 
         RateLimiter::clear($key);
     }
 
+    /**
+     * An "@" means e-mail. Anything else is a user name, matched without regard to
+     * case: the stored spelling is looked up first so the attempt stays a plain
+     * equality on the column.
+     *
+     * @return array{email?: string, username?: string, password: string}
+     */
+    private function credentials(): array
+    {
+        $login = $this->string('login')->toString();
+        $password = $this->string('password')->toString();
+
+        if (str_contains($login, '@')) {
+            return ['email' => $login, 'password' => $password];
+        }
+
+        $username = User::query()->whereRaw('lower(username) = ?', [$login])->value('username');
+
+        return ['username' => is_string($username) ? $username : $login, 'password' => $password];
+    }
+
+    /**
+     * A form that still posts `email` is taken as the login.
+     */
     protected function prepareForValidation(): void
     {
-        if (is_string($this->input('email'))) {
-            $this->merge(['email' => mb_strtolower(trim($this->input('email')))]);
+        $login = $this->input('login', $this->input('email'));
+
+        if (is_string($login)) {
+            $this->merge(['login' => mb_strtolower(trim($login))]);
         }
     }
 
     private function throttleKey(): string
     {
-        return Str::transliterate($this->string('email')->lower()->toString().'|'.$this->ip());
+        return Str::transliterate($this->string('login')->toString().'|'.$this->ip());
     }
 }

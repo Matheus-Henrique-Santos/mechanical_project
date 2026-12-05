@@ -18,6 +18,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property int $workshop_id
  * @property WorkshopRole $role
  * @property string $name
+ * @property string|null $username sign-in alternative to the e-mail; unique without regard to case
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $deactivated_at

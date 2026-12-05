@@ -29,6 +29,13 @@ return [
     'env' => env('APP_ENV', 'production'),
 
     /*
+    | Creates the development login (Matheus / 123) when seeding outside the
+    | "local" environment, e.g. a shared staging box. Never honoured in production.
+    */
+
+    'dev_seed_user' => (bool) env('DEV_SEED_USER', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
