@@ -19,7 +19,8 @@ class ServiceFactory extends Factory
     {
         return [
             'workshop_id' => Workshop::factory(),
-            'name' => fake()->unique()->randomElement([
+            // The number keeps names unique; a unique base name would run out after nine.
+            'name' => fake()->randomElement([
                 'Alinhamento', 'Balanceamento', 'Troca de óleo', 'Revisão de freios', 'Diagnóstico eletrônico',
                 'Troca de embreagem', 'Higienização do ar-condicionado', 'Troca de correia dentada', 'Suspensão dianteira',
             ]).' '.fake()->unique()->numberBetween(1, 9999),
