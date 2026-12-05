@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
  * @property string|null $cnpj 14 normalized characters, see App\Support\Cnpj
  * @property string|null $phone digits only, with area code
  * @property int $last_quote_number last quote number handed out
+ * @property int $last_service_order_number last service order number handed out
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
