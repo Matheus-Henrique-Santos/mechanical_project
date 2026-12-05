@@ -172,6 +172,32 @@ it('adds lines and assigns the mechanic from the order page', function () {
     expect($order->fresh()?->mechanic_id)->toBe($this->mechanic->id);
 });
 
+it('limits the catalog picker and narrows it with the search', function () {
+    foreach (range(1, ServiceOrderDetail::CATALOG_OPTIONS + 5) as $n) {
+        Service::factory()->for($this->workshop)->create(['name' => sprintf('Serviço %02d', $n)]);
+    }
+
+    $order = $this->desk->openWalkIn($this->customer, $this->vehicle);
+
+    $page = Livewire::test(ServiceOrderDetail::class, ['order' => $order])
+        ->assertSee('Mostrando os 50 primeiros');
+
+    expect($page->viewData('options'))->toHaveCount(ServiceOrderDetail::CATALOG_OPTIONS + 1);
+
+    $page->set('catalogSearch', 'serviço 5')
+        ->assertDontSee('Mostrando os 50 primeiros')
+        ->assertSee('Serviço 55')
+        ->assertDontSee('Revisão 60 mil');
+
+    $page->set('kind', 'part')
+        ->assertSet('catalogSearch', '')
+        ->set('catalogSearch', 'ole-5')
+        ->assertSee('Óleo 5W30 (OLE-5W30)')
+        ->set('catalogId', (string) $this->oil->id)
+        ->call('addItem')
+        ->assertSet('notice', 'Item adicionado.');
+});
+
 it('lists the cars handed back today', function () {
     $order = orderWithLabour($this);
     $this->desk->moveTo($order, ServiceOrderStatus::InProgress);

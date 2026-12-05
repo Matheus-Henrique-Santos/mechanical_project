@@ -17,6 +17,7 @@ use App\Models\Workshop;
 use App\Tenancy\CurrentWorkshop;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
@@ -32,6 +33,9 @@ use Livewire\Component;
 class BaySchedule extends Component
 {
     use ShowsFeedback;
+
+    /** The order picker lists this many at most: the search narrows it down. */
+    public const ORDER_OPTIONS = 50;
 
     /** Any day of the week shown, "Y-m-d"; empty means this week. */
     #[Url(as: 'semana', except: '')]
@@ -50,6 +54,8 @@ class BaySchedule extends Component
     public string $endTime = '';
 
     public ?int $orderId = null;
+
+    public string $orderSearch = '';
 
     public string $notes = '';
 
@@ -75,7 +81,7 @@ class BaySchedule extends Component
         Gate::authorize('manage-schedule');
 
         $hours = $this->hours();
-        $this->reset('bookingId', 'orderId', 'notes');
+        $this->reset('bookingId', 'orderId', 'notes', 'orderSearch');
         $this->resetErrorBag();
         $this->bayId = $bayId;
         $this->date = $date !== null && $this->isDate($date) ? $date : $this->monday()->format('Y-m-d');
@@ -97,6 +103,7 @@ class BaySchedule extends Component
         $this->startTime = $booking->starts_at->format('H:i');
         $this->endTime = $booking->ends_at->format('H:i');
         $this->orderId = $booking->service_order_id;
+        $this->orderSearch = '';
         $this->notes = (string) $booking->notes;
         $this->showBooking = true;
     }
@@ -294,6 +301,8 @@ class BaySchedule extends Component
             ->orderBy('name')
             ->get();
 
+        [$orders, $moreOrders] = $this->showBooking ? $this->orderOptions() : [collect(), false];
+
         return view('livewire.agenda.bay-schedule', [
             'hours' => $hours,
             'monday' => $monday,
@@ -304,10 +313,38 @@ class BaySchedule extends Component
             'visible' => $bookings->mapWithKeys(fn (Booking $booking): array => [$booking->id => $this->canSee($booking, $user)]),
             'today' => CarbonImmutable::today(),
             'allBays' => $this->showBays ? Bay::query()->orderBy('name')->get() : collect(),
-            'orders' => $this->showBooking
-                ? ServiceOrder::query()->with('vehicle')->whereIn('status', ServiceOrderStatus::active())->orderByDesc('number')->get()
-                : collect(),
+            'orders' => $orders,
+            'moreOrders' => $moreOrders,
         ]);
+    }
+
+    /**
+     * Orders still in the yard, newest first, narrowed by number, customer or plate;
+     * the one already linked to the booking stays listed whatever the search.
+     *
+     * @return array{0: Collection<int, ServiceOrder>, 1: bool} the options and whether more were left out
+     */
+    private function orderOptions(): array
+    {
+        $found = ServiceOrder::query()->with('vehicle')
+            ->whereIn('status', ServiceOrderStatus::active())
+            ->search($this->orderSearch)
+            ->orderByDesc('number')
+            ->limit(self::ORDER_OPTIONS + 1)
+            ->get();
+
+        $more = $found->count() > self::ORDER_OPTIONS;
+        $orders = $found->take(self::ORDER_OPTIONS);
+
+        if ($this->orderId !== null && ! $orders->contains('id', $this->orderId)) {
+            $linked = ServiceOrder::query()->with('vehicle')->find($this->orderId);
+
+            if ($linked !== null) {
+                $orders->prepend($linked);
+            }
+        }
+
+        return [$orders, $more];
     }
 
     /** Mechanics only learn the details of the orders assigned to them. */

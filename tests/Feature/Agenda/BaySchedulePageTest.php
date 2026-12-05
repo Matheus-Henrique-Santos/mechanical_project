@@ -114,6 +114,38 @@ it('moves and cancels a booking', function () {
     expect(Booking::query()->count())->toBe(0);
 });
 
+it('limits the order picker, searches it and keeps the linked order listed', function () {
+    $desk = app(ServiceOrderDesk::class);
+    $customer = Customer::factory()->for($this->workshop)->create(['name' => 'Caio Lima']);
+    $other = Vehicle::factory()->for($customer)->create(['plate' => 'XYZ9A88']);
+    $wanted = $desk->openWalkIn($customer, $other);
+
+    foreach (range(1, BaySchedule::ORDER_OPTIONS) as $ignored) {
+        $desk->openWalkIn($this->order->customer, $this->order->vehicle);
+    }
+
+    $page = Livewire::test(BaySchedule::class)
+        ->call('newBooking', $this->lift->id, '2026-12-09')
+        ->assertSee('Mostrando as 50 mais recentes');
+
+    expect($page->viewData('orders'))->toHaveCount(BaySchedule::ORDER_OPTIONS)
+        ->and($page->viewData('orders')->pluck('id'))->not->toContain($this->order->id);
+
+    $page->set('orderSearch', 'xyz-9a88')
+        ->assertDontSee('Mostrando as 50 mais recentes');
+
+    expect($page->viewData('orders')->pluck('id')->all())->toBe([$wanted->id]);
+
+    // Editing a booking of an older order still lists it, whatever the search.
+    $booking = $this->agenda->book($this->lift, CarbonImmutable::parse('2026-12-09 14:00'), CarbonImmutable::parse('2026-12-09 15:00'), $this->order);
+
+    $page->call('editBooking', $booking->id)
+        ->assertSet('orderSearch', '');
+
+    expect($page->viewData('orders')->pluck('id'))->toContain($this->order->id)
+        ->and($page->viewData('orders'))->toHaveCount(BaySchedule::ORDER_OPTIONS + 1);
+});
+
 it('manages bays and refuses to strand their bookings', function () {
     $this->agenda->book($this->lift, CarbonImmutable::parse('2026-12-09 14:00'), CarbonImmutable::parse('2026-12-09 15:00'));
 

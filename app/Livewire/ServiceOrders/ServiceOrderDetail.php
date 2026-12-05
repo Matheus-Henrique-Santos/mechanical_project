@@ -27,6 +27,9 @@ class ServiceOrderDetail extends Component
 {
     use MovesServiceOrders, ShowsFeedback;
 
+    /** The catalog picker lists this many at most: the search narrows it down. */
+    public const CATALOG_OPTIONS = 50;
+
     #[Locked]
     public ServiceOrder $order;
 
@@ -35,6 +38,8 @@ class ServiceOrderDetail extends Component
     public string $kind = 'service';
 
     public string $catalogId = '';
+
+    public string $catalogSearch = '';
 
     public string $quantity = '1';
 
@@ -47,8 +52,13 @@ class ServiceOrderDetail extends Component
 
     public function updatedKind(): void
     {
-        $this->reset('catalogId', 'quantity');
+        $this->reset('catalogId', 'quantity', 'catalogSearch');
         $this->resetErrorBag();
+    }
+
+    public function updatedCatalogSearch(): void
+    {
+        $this->reset('catalogId');
     }
 
     public function move(ServiceOrderDesk $desk, string $target, bool $withBalance = false): void
@@ -110,7 +120,7 @@ class ServiceOrderDetail extends Component
             }
         }, 'Item adicionado.');
 
-        $this->reset('catalogId', 'quantity');
+        $this->reset('catalogId', 'quantity', 'catalogSearch');
     }
 
     public function removeItem(ServiceOrderDesk $desk, int $itemId): void
@@ -140,8 +150,8 @@ class ServiceOrderDetail extends Component
                 : collect(),
             'options' => match (true) {
                 ! $editable => collect(),
-                $this->kind === 'part' => Part::query()->where('active', true)->orderBy('name')->get(),
-                default => Service::query()->where('active', true)->orderBy('name')->get(),
+                $this->kind === 'part' => Part::query()->where('active', true)->search($this->catalogSearch)->orderBy('name')->limit(self::CATALOG_OPTIONS + 1)->get(),
+                default => Service::query()->where('active', true)->search($this->catalogSearch)->orderBy('name')->limit(self::CATALOG_OPTIONS + 1)->get(),
             },
         ]);
     }

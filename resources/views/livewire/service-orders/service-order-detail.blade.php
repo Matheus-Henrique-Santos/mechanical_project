@@ -93,12 +93,17 @@
                         </div>
                         <div>
                             <label for="item-catalog" class="field-label">{{ $kind === 'part' ? 'Peça' : 'Serviço' }}</label>
+                            <label for="item-catalog-search" class="sr-only">Buscar {{ $kind === 'part' ? 'peça por nome ou SKU' : 'serviço por nome' }}</label>
+                            <input id="item-catalog-search" type="search" wire:model.live.debounce.300ms="catalogSearch" placeholder="{{ $kind === 'part' ? 'Buscar por nome ou SKU' : 'Buscar por nome' }}" class="field-input mb-2" autocomplete="off">
                             <select id="item-catalog" wire:model="catalogId" class="field-input" @error('catalogId') aria-invalid="true" @enderror>
-                                <option value="">Escolha…</option>
-                                @foreach ($options as $option)
+                                <option value="">{{ $options->isEmpty() ? 'Nada encontrado' : 'Escolha…' }}</option>
+                                @foreach ($options->take(\App\Livewire\ServiceOrders\ServiceOrderDetail::CATALOG_OPTIONS) as $option)
                                     <option value="{{ $option->id }}">{{ $option->name }}{{ $kind === 'part' ? ' ('.$option->sku.')' : '' }} · {{ $option->price->format() }}</option>
                                 @endforeach
                             </select>
+                            @if ($options->count() > \App\Livewire\ServiceOrders\ServiceOrderDetail::CATALOG_OPTIONS)
+                                <p class="mt-1 text-xs text-ink-500">Mostrando os {{ \App\Livewire\ServiceOrders\ServiceOrderDetail::CATALOG_OPTIONS }} primeiros: busque para achar os demais.</p>
+                            @endif
                             @error('catalogId') <p class="field-error">{{ $message }}</p> @enderror
                         </div>
                         <div>
