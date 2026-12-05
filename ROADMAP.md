@@ -17,4 +17,4 @@ O porquê da reescrita está em [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md).
 - [x] 12. Painel e relatórios: faturamento, ticket médio, serviços mais vendidos, produtividade por mecânico e margem de peças
 - [x] 13. Auditoria *append-only* de quem alterou o quê
 - [x] 14. API REST v1 (Sanctum) documentada em OpenAPI
-- [ ] 15. Docker Compose e README final
+- [x] 15. Docker Compose, scripts de 1 comando (Windows e WSL), login de desenvolvimento e README final

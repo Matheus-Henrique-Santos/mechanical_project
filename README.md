@@ -6,8 +6,24 @@ Gestão de oficinas mecânicas: clientes e veículos, orçamento aprovado pelo c
 acompanha o carro no pátio e baixa as peças do estoque, agenda dos boxes, recebimentos com caixa do dia e relatórios — cada oficina com os seus
 dados isolados.
 
-> Projeto em reconstrução sobre Laravel 13 a partir de um protótipo de 2025 ([diagnóstico](docs/DIAGNOSTICO.md)).
-> O que já existe e o que vem a seguir está no [ROADMAP](ROADMAP.md).
+Reconstruído sobre Laravel 13 a partir de um protótipo de 2025 ([diagnóstico](docs/DIAGNOSTICO.md)); os 15 itens do
+[ROADMAP](ROADMAP.md) estão entregues.
+
+```mermaid
+flowchart LR
+    C[Cliente e veículo] --> Q[Orçamento<br/>QuoteBook]
+    Q -- link assinado --> A{Cliente responde<br/>item a item}
+    A -- aprovado --> OS[Ordem de serviço<br/>ServiceOrderDesk]
+    OS -- iniciar --> E[(Estoque<br/>StockLedger)]
+    OS -. box .-> B[Agenda<br/>BayAgenda]
+    OS -- receber --> P[Recebimentos<br/>Cashier]
+    P -- quitada --> D[Entrega]
+    D --> G[Garantia e lembrete<br/>de revisão]
+    G -- reminders:send --> M[E-mail ao cliente]
+```
+
+Cada caixa com nome de classe é o **único escritor** daquele dado: telas, API e comandos passam por ela, e o
+PostgreSQL reforça as regras que não podem falhar (razões *append-only*, sem reserva sobreposta, numeração por oficina).
 
 ## Stack
 
@@ -17,7 +33,8 @@ dados isolados.
 | Interface | Blade + Livewire, Tailwind CSS 4 (Vite) |
 | Banco | PostgreSQL 16 |
 | Qualidade | Pest 4, Larastan (nível 6), Pint |
-| CI | GitHub Actions: estilo, análise estática, testes em PHP 8.3 e 8.4 contra PostgreSQL, build do front-end |
+| Execução | Docker: uma imagem (Apache + PHP 8.4) nos papéis app, fila e agendador; Compose com PostgreSQL 16 e Mailpit |
+| CI | GitHub Actions: estilo, análise estática, testes em PHP 8.3 e 8.4 contra PostgreSQL, build do front-end e *smoke test* da stack Docker (login e API) |
 
 ## Decisões de projeto
 
@@ -39,26 +56,55 @@ dados isolados.
 - **API para integrações, com o mínimo de poder.** O proprietário cria tokens em `/equipe/tokens` (Sanctum) com permissões explícitas — `customers:read`, `vehicles:read`, `orders:read`, `quotes:read`, `quotes:write`, nunca `*` — e validade de 30, 90 ou 365 dias; o segredo aparece uma vez e só o hash fica no banco. O token enxerga só a oficina de quem o emitiu (outra oficina é 404) e morre quando esse proprietário é rebaixado ou desativado (e o *guard* confere isso de novo a cada chamada). Sessão do navegador não autentica a API. Busca de veículo e de OS por placa em qualquer formato; orçamento criado pela API passa pelo mesmo `QuoteBook` da tela, tudo ou nada — item recusado não deixa orçamento nem consome número. 60 requisições por minuto por token; erros sempre em JSON. Contrato em [`docs/openapi.json`](docs/openapi.json), com teste que compara rotas, métodos e permissões ao documento.
 - **Regra de negócio fora da tela.** Componentes Livewire cuidam de estado de tela; cálculo e escrita ficam em classes de domínio testadas isoladamente.
 - **Eloquent estrito fora de produção.** Lazy loading, atributos inexistentes e campos descartados em silêncio quebram o teste em vez de virarem bug em produção.
-- **Autenticação própria e enxuta.** Form Requests, senha com letras e números (máx. 72 bytes, limite do bcrypt), sessão regenerada no login e invalidada no logout, bloqueio por e-mail + IP após 5 tentativas e limite de cadastros por visitante.
+- **Autenticação própria e enxuta.** Entrada por e-mail ou nome de usuário (único sem diferenciar maiúsculas), Form Requests, senha com letras e números (máx. 72 bytes, limite do bcrypt), sessão regenerada no login e invalidada no logout, bloqueio por login + IP após 5 tentativas e limite de cadastros por visitante.
+- **Dados de demonstração só fora de produção.** O *seeder* monta uma oficina de exemplo (catálogo, estoque inicial lançado pelo `StockLedger`, clientes, veículos e boxes) e o login de desenvolvimento `Matheus` / `123`, que é criado direto, sem passar pela regra de senha do cadastro — só em `APP_ENV=local` ou com `DEV_SEED_USER=true`, nunca em produção. Rodar de novo não duplica nada.
 - **Datas no fuso da oficina.** "Hoje" e "este mês" seguem `America/Sao_Paulo`.
 
-## Como rodar
+## Rodar localmente
 
-Requisitos: PHP 8.3+, Composer, Node 22+ e PostgreSQL.
+O caminho mais curto é o Docker: um comando sobe o app, a fila, o agendador, o PostgreSQL e o Mailpit, migra o banco
+e cria a oficina de demonstração.
+
+**Windows** (PowerShell, com o [Docker Desktop](https://www.docker.com/products/docker-desktop/) usando o backend WSL2):
+
+```powershell
+git clone https://github.com/Matheus-Henrique-Santos/mechanical_project.git torque
+cd torque
+powershell -ExecutionPolicy Bypass -File .\dev.ps1
+```
+
+**WSL ou Linux** (Docker Desktop com integração WSL2 ou Docker Engine com o plugin Compose):
 
 ```bash
 git clone https://github.com/Matheus-Henrique-Santos/mechanical_project.git torque
 cd torque
+./dev.sh
+```
+
+Ao terminar, o script mostra:
+
+- App: <http://localhost:8000> — login **`Matheus`** / **`123`** (proprietário da *Auto Center Demonstração*) ou `demo@torque.test` / `password`
+- E-mails enviados (convites, respostas de orçamento, lembretes): <http://localhost:8025>
+- Parar: `docker compose down` (apagar o banco: `docker compose down -v`)
+
+As portas ficam presas a `127.0.0.1`; para mudar, use `APP_PORT` e `MAILPIT_PORT` (ex.: `APP_PORT=8030 ./dev.sh`).
+
+**Sem Docker** — requisitos: PHP 8.3+ (com `pdo_pgsql`), Composer, Node 22+ e PostgreSQL 16:
+
+```bash
 cp .env.example .env            # ajuste DB_* para o seu PostgreSQL
 composer setup                  # instala dependências, gera a chave, migra e compila o front-end
-php artisan db:seed             # opcional: login demo@torque.test / password
+php artisan db:seed             # oficina demo + login Matheus / 123 (APP_ENV=local)
 composer dev                    # servidor + Vite em http://localhost:8000
 ```
+
+E-mails vão para a fila e os lembretes de revisão saem pelo agendador: em outros terminais, `php artisan queue:work`
+e `php artisan schedule:work` (no Docker os dois já sobem sozinhos).
 
 ## API
 
 ```bash
-php artisan api:token dono@oficina.test --ability=orders:read --ability=vehicles:read --plain   # ou pela tela /equipe/tokens
+php artisan api:token demo@torque.test --ability=orders:read --ability=vehicles:read --plain   # ou pela tela /equipe/tokens
 curl -H "Authorization: Bearer 12|tq_..." "http://localhost:8000/api/v1/service-orders?plate=ABC1D23"
 curl -H "Authorization: Bearer 12|tq_..." -H "Content-Type: application/json" -X POST http://localhost:8000/api/v1/quotes \
   -d '{"customer_id":1,"vehicle_id":1,"items":[{"type":"service","id":3,"quantity":1},{"type":"part","id":7,"quantity":"3.5"}]}'
