@@ -1,36 +1,23 @@
 @props([
-    'type' => 'text',
-    'error' => null,
-    'placeholder' => null,
+    'name',
     'label',
-    'divClass' => '',
-    'inputClass' => '',
-    'subdomain' => false,
+    'type' => 'text',
+    'value' => null,
 ])
-@php
-$id = $error.'-'.rand(0,99999);
 
-$errorClass = 'mc-form-text peer border-l-4 border-red-500';
-$successClass = 'mc-form-text peer disabled:text-gray-500';
+@php($invalid = $errors->has($name))
 
-@endphp
-<div x-data class="relative {{ $divClass }}">
-    <label>
-            <input
-                type="{{$type}}"
-                id="{{ $id }}"
-                {{ $attributes->wire('model') }}
-                placeholder="{{ $label }}"
-                autocomplete="off"
-                @error($error)
-                    {{ $attributes->merge(['class' => $errorClass]) }}
-                @else
-                    {{ $attributes->merge(['class' => $successClass]) }}
-                @enderror
-            />
-        <span class="mc-form-label-basic text-sm">{{ $label }}</span>
-        @error($error)
-            <small class="mc-form-error pl-2 text-sm">{{ $message }}</small>
-        @enderror
-    </label>
+<div>
+    <label for="{{ $name }}" class="field-label">{{ $label }}</label>
+    <input
+        id="{{ $name }}"
+        name="{{ $name }}"
+        type="{{ $type }}"
+        @if ($type !== 'password') value="{{ old($name, $value) }}" @endif
+        @if ($invalid) aria-invalid="true" aria-describedby="{{ $name }}-error" @endif
+        {{ $attributes->class('field-input') }}
+    >
+    @error($name)
+        <p id="{{ $name }}-error" class="field-error">{{ $message }}</p>
+    @enderror
 </div>

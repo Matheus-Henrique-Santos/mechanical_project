@@ -1,66 +1,55 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Torque
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+[![CI](https://github.com/Matheus-Henrique-Santos/mechanical_project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Matheus-Henrique-Santos/mechanical_project/actions/workflows/ci.yml)
 
-## About Laravel
+Gestão de oficinas mecânicas: clientes e veículos, orçamento aprovado pelo cliente por link, ordem de serviço que
+acompanha o carro no pátio e baixa as peças do estoque, agenda dos boxes e relatórios — cada oficina com os seus
+dados isolados.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+> Projeto em reconstrução sobre Laravel 13 a partir de um protótipo de 2025 ([diagnóstico](docs/DIAGNOSTICO.md)).
+> O que já existe e o que vem a seguir está no [ROADMAP](ROADMAP.md).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Camada | Escolha |
+| --- | --- |
+| Back-end | PHP 8.3+, Laravel 13 |
+| Interface | Blade + Livewire, Tailwind CSS 4 (Vite) |
+| Banco | PostgreSQL 16 |
+| Qualidade | Pest 4, Larastan (nível 6), Pint |
+| CI | GitHub Actions: estilo, análise estática, testes em PHP 8.3 e 8.4 contra PostgreSQL, build do front-end |
 
-## Learning Laravel
+## Decisões de projeto
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- **Dinheiro em centavos inteiros.** Preços, custos e totais nunca passam por `float`.
+- **Regra de negócio fora da tela.** Componentes Livewire cuidam de estado de tela; cálculo e escrita ficam em classes de domínio testadas isoladamente.
+- **Eloquent estrito fora de produção.** Lazy loading, atributos inexistentes e campos descartados em silêncio quebram o teste em vez de virarem bug em produção.
+- **Autenticação própria e enxuta.** Form Requests, senha com letras e números (máx. 72 bytes, limite do bcrypt), sessão regenerada no login e invalidada no logout, bloqueio por e-mail + IP após 5 tentativas e limite de cadastros por visitante.
+- **Datas no fuso da oficina.** "Hoje" e "este mês" seguem `America/Sao_Paulo`.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## Como rodar
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Requisitos: PHP 8.3+, Composer, Node 22+ e PostgreSQL.
 
-## Laravel Sponsors
+```bash
+git clone https://github.com/Matheus-Henrique-Santos/mechanical_project.git torque
+cd torque
+cp .env.example .env            # ajuste DB_* para o seu PostgreSQL
+composer setup                  # instala dependências, gera a chave, migra e compila o front-end
+php artisan db:seed             # opcional: login demo@torque.test / password
+composer dev                    # servidor + Vite em http://localhost:8000
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Qualidade
 
-### Premium Partners
+```bash
+composer test         # Pest
+composer analyse      # Larastan nível 6
+composer lint:check   # Pint
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+Os testes rodam em SQLite em memória por padrão; no CI rodam contra PostgreSQL 16.
 
-## Contributing
+## Licença
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT

@@ -1,7 +1,7 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\AuthServiceLogViewerProvider::class,
-    App\Providers\TenancyServiceProvider::class,
+    AppServiceProvider::class,
 ];

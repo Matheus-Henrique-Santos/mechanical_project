@@ -1,26 +1,24 @@
 @props([
-    'color' => 'primary',
-    'outline' => false,
-    'size' => 'sm',
-    'icon' => null
+    'variant' => 'primary',
+    'href' => null,
+    'type' => 'button',
 ])
 
 @php
-    $outline = $outline ? 'outline' : 'solid';
+    $base = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-60';
 
-    $classIconPadding = $size !== 'lg' ? 'pl-2 pr-1.5' : '';
-    $classIcon = $icon ? "mc-button-{$size}-icon" : '';
+    $variants = [
+        'primary' => 'bg-brand-600 text-white shadow-sm hover:bg-brand-700 focus-visible:ring-brand-200',
+        'secondary' => 'border border-ink-200 bg-white text-ink-800 hover:bg-ink-50 focus-visible:ring-ink-200',
+        'danger' => 'bg-danger-600 text-white shadow-sm hover:bg-danger-700 focus-visible:ring-danger-100',
+        'ghost' => 'text-ink-600 hover:bg-ink-100 hover:text-ink-900 focus-visible:ring-ink-200',
+    ];
 
-    $class = "mc-button-{$outline}-{$color} mc-button-{$size} mc-button-{$size}-text {$classIcon} {$classIconPadding}  disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed"
+    $classes = $base.' '.($variants[$variant] ?? $variants['primary']);
 @endphp
 
-<button  {{$attributes->merge(['class' => $class])}}>
-        <span>
-            {{$slot}}
-        </span>
-    @if(isset($icon))
-        <span class="material-icons-round text-lg leading-none px-0.5">
-                {{ $icon }}
-        </span>
-    @endif
-</button>
+@if ($href)
+    <a href="{{ $href }}" {{ $attributes->class($classes) }}>{{ $slot }}</a>
+@else
+    <button type="{{ $type }}" {{ $attributes->class($classes) }}>{{ $slot }}</button>
+@endif
