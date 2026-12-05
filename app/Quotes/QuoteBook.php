@@ -106,6 +106,58 @@ final class QuoteBook
         });
     }
 
+    /**
+     * Records the customer's answer, line by line. Every line must be answered; the
+     * quote becomes approved when at least one line is, rejected otherwise, and
+     * keeps when and from where it was answered. Answering an answered quote again
+     * changes nothing (a double click, a reloaded form): returns false.
+     *
+     * @param  array<int, bool>  $answers  approved or not, by item id
+     */
+    public function answer(Quote $quote, array $answers, ?string $ip, ?string $userAgent): bool
+    {
+        $answered = DB::transaction(function () use ($quote, $answers, $ip, $userAgent): bool {
+            $locked = Quote::query()->whereKey($quote->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->isAnswered()) {
+                return false;
+            }
+
+            if ($locked->status !== QuoteStatus::Sent) {
+                throw QuoteRuleViolation::notAwaitingAnswer();
+            }
+
+            if ($locked->effectiveStatus() === QuoteStatus::Expired) {
+                throw QuoteRuleViolation::expired();
+            }
+
+            $locked->load('items');
+
+            foreach ($locked->items as $item) {
+                if (! array_key_exists($item->id, $answers)) {
+                    throw QuoteRuleViolation::unansweredItems();
+                }
+            }
+
+            foreach ($locked->items as $item) {
+                $item->approved = $answers[$item->id];
+                $item->save();
+            }
+
+            $locked->status = $locked->items->contains(fn (QuoteItem $item): bool => $item->approved === true) ? QuoteStatus::Approved : QuoteStatus::Rejected;
+            $locked->decided_at = Carbon::now();
+            $locked->decided_ip = $ip;
+            $locked->decided_user_agent = $userAgent !== null ? mb_substr($userAgent, 0, 255) : null;
+            $locked->save();
+
+            return true;
+        });
+
+        $quote->refresh()->load('items');
+
+        return $answered;
+    }
+
     private function addLine(Quote $quote, QuoteItemKind $kind, int $catalogId, string $description, Quantity $quantity, Money $unitPrice, Money $discount): QuoteItem
     {
         if (! $quantity->isPositive()) {

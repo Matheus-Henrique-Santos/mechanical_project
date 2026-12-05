@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Money $unit_price
  * @property Money $discount
  * @property int $position
+ * @property bool|null $approved the customer's answer; null until the quote is answered
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -56,6 +57,7 @@ class QuoteItem extends Model
             'quantity' => AsQuantity::class,
             'unit_price' => AsMoney::class,
             'discount' => AsMoney::class,
+            'approved' => 'boolean',
         ];
     }
 }

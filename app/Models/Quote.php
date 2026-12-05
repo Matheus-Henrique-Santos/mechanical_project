@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * A priced proposal for one vehicle. Written through App\Quotes\QuoteBook, which
@@ -32,6 +33,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property int|null $created_by
  * @property Carbon|null $sent_at
+ * @property Carbon|null $decided_at when the customer answered through the signed link
+ * @property string|null $decided_ip
+ * @property string|null $decided_user_agent
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Customer $customer
@@ -76,6 +80,19 @@ class Quote extends Model
         return $this->status === QuoteStatus::Draft;
     }
 
+    /** Answered by the customer: approved (fully or in part) or rejected. */
+    public function isAnswered(): bool
+    {
+        return $this->decided_at !== null;
+    }
+
+    /** Approved, but with at least one line the customer turned down. Needs the items loaded. */
+    public function isPartiallyApproved(): bool
+    {
+        return $this->status === QuoteStatus::Approved
+            && $this->items->contains(fn (QuoteItem $item): bool => $item->approved === false);
+    }
+
     /** What the screens show: a sent quote past its validity reads as expired. */
     public function effectiveStatus(?Carbon $today = null): QuoteStatus
     {
@@ -98,6 +115,38 @@ class Quote extends Model
     public function totals(): QuoteTotals
     {
         return QuoteTotals::of($this->items, $this->discount);
+    }
+
+    /**
+     * What the customer approved: the approved lines, with the quote discount scaled
+     * down to their share of the subtotal (half up), so turning down a line never
+     * keeps the whole discount. Needs the items loaded.
+     */
+    public function approvedTotals(): QuoteTotals
+    {
+        $approved = $this->items->filter(fn (QuoteItem $item): bool => $item->approved === true);
+
+        $full = $this->totals();
+        $subtotal = QuoteTotals::of($approved, Money::zero())->subtotal();
+
+        $discount = $full->subtotal()->isZero()
+            ? Money::zero()
+            : Money::fromCents(intdiv($full->discount->cents * $subtotal->cents * 2 + $full->subtotal()->cents, $full->subtotal()->cents * 2));
+
+        return QuoteTotals::of($approved, $discount);
+    }
+
+    /**
+     * The link the customer opens to answer, signed and valid until the end of the
+     * quote's last valid day. Anyone holding it sees this quote and nothing else.
+     */
+    public function approvalUrl(): string
+    {
+        return URL::temporarySignedRoute(
+            'quotes.approval.show',
+            $this->valid_until->copy()->endOfDay(),
+            ['quote' => $this->id],
+        );
     }
 
     /**
@@ -137,6 +186,7 @@ class Quote extends Model
             'mileage' => 'integer',
             'number' => 'integer',
             'sent_at' => 'datetime',
+            'decided_at' => 'datetime',
         ];
     }
 }

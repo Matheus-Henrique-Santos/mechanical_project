@@ -41,4 +41,19 @@ class QuoteRuleViolation extends DomainException
     {
         return new self("\"{$description}\" não aceita quantidade fracionada.");
     }
+
+    public static function notAwaitingAnswer(): self
+    {
+        return new self('Este orçamento não está aguardando resposta.');
+    }
+
+    public static function expired(): self
+    {
+        return new self('Este orçamento venceu. Peça à oficina um orçamento atualizado.');
+    }
+
+    public static function unansweredItems(): self
+    {
+        return new self('Responda todos os itens: aprovar ou recusar.');
+    }
 }
