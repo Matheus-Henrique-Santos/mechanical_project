@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
 use App\Payments\Cashier;
+use App\Quotes\QuoteTotals;
 use App\Support\Money;
 use App\Support\Quantity;
 use Illuminate\Support\Carbon;
@@ -134,8 +135,18 @@ final class ServiceOrderDesk
         $this->change($order, function (ServiceOrder $locked) use ($itemId): void {
             $this->guardOpen($locked);
 
-            $locked->items()->whereKey($itemId)->firstOrFail()->delete();
+            $item = $locked->items()->whereKey($itemId)->firstOrFail();
+            $before = self::quotedSubtotal($locked);
+
+            $item->delete();
             $locked->load('items');
+
+            // The order discount is the share the approved quote lines carry: removing one
+            // of them takes its share away too, so what is left is never discounted twice.
+            if ($item->quote_item_id !== null) {
+                $locked->discount = self::proportionalDiscount($locked->discount, $before, self::quotedSubtotal($locked));
+                $locked->save();
+            }
 
             // A deposit already taken must still be covered by what is left on the order.
             $paid = $this->cashier->paid($locked);
@@ -294,6 +305,26 @@ final class ServiceOrderDesk
         }
 
         return $shortages;
+    }
+
+    /** Lines that came from the quote, after their own discounts. */
+    private static function quotedSubtotal(ServiceOrder $order): Money
+    {
+        return QuoteTotals::of($order->items->filter(fn (ServiceOrderItem $item): bool => $item->quote_item_id !== null), Money::zero())->subtotal();
+    }
+
+    /** discount × after ÷ before, rounded half up; nothing left means nothing off. */
+    private static function proportionalDiscount(Money $discount, Money $before, Money $after): Money
+    {
+        if ($discount->isZero() || $before->cents <= 0 || $after->cents <= 0) {
+            return Money::zero();
+        }
+
+        if ($after->cents >= $before->cents) {
+            return $discount;
+        }
+
+        return Money::fromCents(intdiv($discount->cents * $after->cents * 2 + $before->cents, $before->cents * 2));
     }
 
     private function guardOpen(ServiceOrder $order): void

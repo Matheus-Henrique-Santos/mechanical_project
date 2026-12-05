@@ -137,6 +137,39 @@ it('only changes lines while the order is open', function () {
         ->and($order->items)->toHaveCount(2);
 });
 
+it('shrinks the quote discount with the lines removed from the order', function () {
+    $order = $this->desk->openFromQuote(answeredQuote($this));
+    [$labour, $pads] = [$order->items[0], $order->items[1]];
+
+    // 25,90 off 320,00; without the pads (170,00) it is 25,90 × 150 / 320 = 12,14 (half up).
+    $this->desk->removeItem($order, $pads->id);
+
+    expect($order->discount->cents)->toBe(1214)
+        ->and($order->totals()->total()->cents)->toBe(15000 - 1214);
+
+    // Lines added at the counter carry no share of it: adding or removing them leaves it alone.
+    $extra = $this->desk->addPart($order, $this->pads, Quantity::fromMilli(1000));
+    $this->desk->removeItem($order, $extra->id);
+
+    expect($order->discount->cents)->toBe(1214);
+
+    $this->desk->removeItem($order, $labour->id);
+
+    expect($order->discount->cents)->toBe(0)
+        ->and($order->totals()->total()->cents)->toBe(0);
+});
+
+it('keeps walk-in orders without a discount when lines are removed', function () {
+    $order = $this->desk->openWalkIn($this->customer, $this->vehicle);
+    $line = $this->desk->addService($order, $this->labour, Quantity::fromMilli(1000));
+    $this->desk->addPart($order, $this->pads, Quantity::fromMilli(1000));
+
+    $this->desk->removeItem($order, $line->id);
+
+    expect($order->discount->cents)->toBe(0)
+        ->and($order->totals()->total()->cents)->toBe(9000);
+});
+
 it('refuses transitions outside the yard flow', function () {
     $order = $this->desk->openFromQuote(answeredQuote($this));
 
