@@ -65,7 +65,9 @@ final class BayAgenda
             $locked->forceFill(['active' => false])->save();
         });
 
-        $bay->active = false;
+        // Keep the caller's instance in step with the row, as if it had been saved itself.
+        $bay->setAttribute('active', false);
+        $bay->syncOriginalAttribute('active');
     }
 
     public function reactivateBay(Bay $bay): void
