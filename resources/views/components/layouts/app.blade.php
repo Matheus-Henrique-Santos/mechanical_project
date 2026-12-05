@@ -30,6 +30,10 @@
             $navigation[] = ['label' => 'Caixa', 'route' => 'payments.cash', 'icon' => 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z'];
         }
 
+        if (auth()->user()->can('view-audit-log')) {
+            $navigation[] = ['label' => 'Auditoria', 'route' => 'audit.index', 'icon' => 'M9 12l2 2 4-4m5.6-4.1A12 12 0 0112 3a12 12 0 01-8.6 2.9A12 12 0 003 9c0 5.6 3.8 10.3 9 11.6 5.2-1.3 9-6 9-11.6 0-1-.1-2.1-.4-3.1z'];
+        }
+
         if (auth()->user()->can('view-team')) {
             $navigation[] = ['label' => 'Equipe', 'route' => 'team.index', 'icon' => 'M17 20h5v-2a4 4 0 00-5-3.9M9 20H4v-2a4 4 0 015-3.9m8-6.1a3 3 0 11-6 0 3 3 0 016 0zM7 9a2 2 0 11-4 0 2 2 0 014 0zm14 0a2 2 0 11-4 0 2 2 0 014 0z'];
         }

@@ -78,6 +78,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/{quote}/pdf', [QuoteController::class, 'pdf'])->name('pdf');
     });
 
+    // Who changed what: the owner's view of the activity log.
+    Route::view('/auditoria', 'audit.index')->middleware('can:view-audit-log')->name('audit.index');
+
     Route::get('/equipe', TeamController::class)->middleware('can:view-team')->name('team.index');
 
     Route::middleware('can:manage-team')->prefix('equipe')->name('team.')->group(function () {

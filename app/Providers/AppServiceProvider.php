@@ -45,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('manage-schedule', fn (User $user): bool => $user->role->canManageSchedule());
         Gate::define('manage-workshop', fn (User $user): bool => $user->role->canManageWorkshop());
+        Gate::define('view-audit-log', fn (User $user): bool => $user->role->canViewAuditLog());
 
         Gate::define('receive-payments', fn (User $user): bool => $user->role->canReceivePayments());
         Gate::define('deliver-with-balance', fn (User $user): bool => $user->role->canDeliverWithBalance());

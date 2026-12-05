@@ -89,6 +89,12 @@ enum WorkshopRole: string
         return $this === self::Owner;
     }
 
+    /** Reads the activity log: who changed what, and when. */
+    public function canViewAuditLog(): bool
+    {
+        return $this === self::Owner;
+    }
+
     /** Changes how the workshop itself runs: opening hours and working days. */
     public function canManageWorkshop(): bool
     {
