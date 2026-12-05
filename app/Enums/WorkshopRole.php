@@ -50,6 +50,12 @@ enum WorkshopRole: string
         return $this !== self::Mechanic;
     }
 
+    /** Receives purchases, takes parts off the shelf by hand and adjusts counts. Mechanics only see balances. */
+    public function canManageStock(): bool
+    {
+        return $this !== self::Mechanic;
+    }
+
     /**
      * @return array<string, string>
      */
