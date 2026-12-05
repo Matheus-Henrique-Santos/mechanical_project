@@ -47,7 +47,7 @@ test('registers a customer, refusing an invalid CPF first', async ({ page }) => 
     const form = page.getByRole('dialog');
     await form.getByLabel('Nome').fill(CUSTOMER);
     await form.getByLabel('CPF').fill('111.111.111-11');
-    await form.getByLabel('Telefone').fill('(11) 91234-5678');
+    await form.getByLabel('Telefone').fill('(11) 98765-4321');
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(form.locator('[aria-invalid="true"]').first()).toBeVisible();
     await shot(page, '04-customer-invalid-cpf');
