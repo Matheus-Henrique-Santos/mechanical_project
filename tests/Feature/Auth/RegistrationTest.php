@@ -1,13 +1,20 @@
 <?php
 
+use App\Actions\RegisterWorkshop;
+use App\Enums\WorkshopRole;
 use App\Models\User;
+use App\Models\Workshop;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 
 function registration(array $overrides = []): array
 {
     return array_merge([
+        'workshop_name' => 'Auto Center Lima',
+        'cnpj' => '',
+        'phone' => '',
         'name' => 'Ana Lima',
         'email' => 'ana@example.com',
         'password' => 'senha-forte-123',
@@ -20,6 +27,84 @@ it('renders the sign up page', function () {
         ->assertOk()
         ->assertViewIs('auth.register')
         ->assertSee(route('register.store'), escape: false);
+});
+
+it('creates the workshop and its owner, then signs the owner in', function () {
+    $this->post(route('register.store'), registration(['workshop_name' => '  Auto Center Lima ']))
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHasNoErrors();
+
+    $workshop = Workshop::sole();
+    $owner = User::sole();
+
+    expect($workshop->name)->toBe('Auto Center Lima')
+        ->and($workshop->slug)->toBe('auto-center-lima')
+        ->and($workshop->cnpj)->toBeNull()
+        ->and($workshop->phone)->toBeNull()
+        ->and($owner->workshop_id)->toBe($workshop->id)
+        ->and($owner->role)->toBe(WorkshopRole::Owner);
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Auto Center Lima')
+        ->assertSee('Proprietário');
+});
+
+it('stores CNPJ and phone normalized', function () {
+    $this->post(route('register.store'), registration(['cnpj' => '11.222.333/0001-81', 'phone' => '(11) 98765-4321']))
+        ->assertSessionHasNoErrors();
+
+    expect(Workshop::sole())
+        ->cnpj->toBe('11222333000181')
+        ->phone->toBe('11987654321')
+        ->formattedCnpj()->toBe('11.222.333/0001-81');
+});
+
+it('accepts the alphanumeric CNPJ format', function () {
+    $this->post(route('register.store'), registration(['cnpj' => '12.abc.345/01de-35']))
+        ->assertSessionHasNoErrors();
+
+    expect(Workshop::sole()->cnpj)->toBe('12ABC34501DE35');
+});
+
+it('rejects a CNPJ that is already registered, however it is typed', function () {
+    Workshop::factory()->create(['cnpj' => '11222333000181']);
+
+    $this->post(route('register.store'), registration(['cnpj' => '11.222.333/0001-81']))
+        ->assertSessionHasErrors(['cnpj' => 'Já existe uma oficina cadastrada com este CNPJ.']);
+
+    expect(User::count())->toBe(0)->and(Workshop::count())->toBe(1);
+});
+
+it('gives workshops with the same name distinct slugs', function () {
+    Workshop::factory()->create(['name' => 'Auto Center Lima']);
+
+    $this->post(route('register.store'), registration())->assertSessionHasNoErrors();
+
+    expect(Workshop::pluck('slug')->sort()->values()->all())->toBe(['auto-center-lima', 'auto-center-lima-2']);
+});
+
+it('ignores a workshop or role smuggled into the form', function () {
+    $victim = Workshop::factory()->create();
+
+    $this->post(route('register.store'), registration(['workshop_id' => $victim->id, 'role' => WorkshopRole::Mechanic->value]))
+        ->assertSessionHasNoErrors();
+
+    expect(User::sole())
+        ->workshop_id->not->toBe($victim->id)
+        ->role->toBe(WorkshopRole::Owner)
+        ->and($victim->users()->count())->toBe(0);
+});
+
+it('does not leave a workshop behind when the owner cannot be created', function () {
+    User::factory()->create(['email' => 'ana@example.com']);
+    $before = Workshop::count();
+
+    // Bypasses the form validation on purpose: the transaction is the last line of defence.
+    expect(fn () => app(RegisterWorkshop::class)->handle('Oficina Fantasma', null, null, 'Ana', 'ana@example.com', 'senha-forte-123'))
+        ->toThrow(UniqueConstraintViolationException::class);
+
+    expect(Workshop::count())->toBe($before);
 });
 
 it('creates the account with a hashed password and signs the user in', function () {
@@ -56,9 +141,12 @@ it('rejects invalid sign ups without creating anything', function (array $overri
         ->assertRedirect(route('register'))
         ->assertSessionHasErrors($field);
 
-    expect(User::count())->toBe(0);
+    expect(User::count())->toBe(0)->and(Workshop::count())->toBe(0);
     $this->assertGuest();
 })->with([
+    'missing workshop name' => [['workshop_name' => ''], 'workshop_name'],
+    'invalid CNPJ' => [['cnpj' => '11.222.333/0001-00'], 'cnpj'],
+    'phone without area code' => [['phone' => '98765-4321'], 'phone'],
     'missing name' => [['name' => ''], 'name'],
     'blank name' => [['name' => '   '], 'name'],
     'invalid e-mail' => [['email' => 'ana@'], 'email'],

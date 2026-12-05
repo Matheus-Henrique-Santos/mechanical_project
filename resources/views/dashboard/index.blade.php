@@ -1,7 +1,7 @@
 <x-layouts.app title="Visão geral">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-sm font-medium text-ink-500 first-letter:uppercase">{{ $month }}</p>
+            <p class="text-sm font-medium text-ink-500"><span class="first-letter:uppercase">{{ $workshop->name }}</span> · <span class="inline-block first-letter:uppercase">{{ $month }}</span></p>
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink-900">Olá, {{ str($user->name)->before(' ') }}</h1>
         </div>
     </div>

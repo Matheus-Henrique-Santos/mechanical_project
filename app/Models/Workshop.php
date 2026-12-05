@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Models;
+
+use App\Support\Cnpj;
+use Database\Factories\WorkshopFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+
+/**
+ * An auto repair shop: the tenant. Every piece of business data belongs to one.
+ *
+ * @property int $id
+ * @property string $name
+ * @property string $slug
+ * @property string|null $cnpj 14 normalized characters, see App\Support\Cnpj
+ * @property string|null $phone digits only, with area code
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ */
+class Workshop extends Model
+{
+    /** @use HasFactory<WorkshopFactory> */
+    use HasFactory;
+
+    protected $fillable = ['name', 'cnpj', 'phone'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Workshop $workshop): void {
+            if (empty($workshop->getAttributes()['slug'] ?? null)) {
+                $workshop->slug = static::uniqueSlugFor($workshop->name);
+            }
+        });
+    }
+
+    /**
+     * @return HasMany<User, $this>
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function formattedCnpj(): ?string
+    {
+        return $this->cnpj === null ? null : Cnpj::tryFrom($this->cnpj)?->formatted();
+    }
+
+    /**
+     * Slugs identify a workshop in URLs and logs, so two shops with the same name get
+     * "auto-center", "auto-center-2"... The unique index is the last line of defence.
+     */
+    public static function uniqueSlugFor(string $name): string
+    {
+        $base = Str::limit(Str::slug($name) ?: 'oficina', 120, '');
+        $slug = $base;
+
+        for ($suffix = 2; static::query()->where('slug', $slug)->exists(); $suffix++) {
+            $slug = "{$base}-{$suffix}";
+        }
+
+        return $slug;
+    }
+}

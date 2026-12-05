@@ -21,6 +21,8 @@ dados isolados.
 
 ## Decisões de projeto
 
+- **Uma oficina, um *tenant* — e o isolamento falha fechado.** Banco único com `workshop_id` em todo dado de negócio. O trait `BelongsToWorkshop` aplica um escopo global que, sem oficina no contexto (job ou comando que esqueceu `CurrentWorkshop::runAs()`), devolve **nada** em vez de tudo; preenche `workshop_id` na criação, recusa gravar para outra oficina e nunca deixa um registro (ou usuário) mudar de oficina. Abrir o dado de outra oficina pela URL responde 404.
+- **Cadastro atômico.** A oficina e o proprietário nascem na mesma transação; `workshop_id` e papel nunca vêm do formulário. CNPJ opcional (muitas oficinas são MEI), validado nos formatos numérico e alfanumérico (2026) e guardado normalizado.
 - **Dinheiro em centavos inteiros.** Preços, custos e totais nunca passam por `float`.
 - **Regra de negócio fora da tela.** Componentes Livewire cuidam de estado de tela; cálculo e escrita ficam em classes de domínio testadas isoladamente.
 - **Eloquent estrito fora de produção.** Lazy loading, atributos inexistentes e campos descartados em silêncio quebram o teste em vez de virarem bug em produção.

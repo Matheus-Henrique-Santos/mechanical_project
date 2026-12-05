@@ -3,7 +3,7 @@
 Cada item é entregue com testes, CI verde e critérios de aceite definidos antes do código.
 O porquê da reescrita está em [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md).
 
-- [ ] 1. Modernização: Laravel 13, PostgreSQL, Pest/Pint/Larastan, CI; cadastro da oficina com o proprietário e isolamento *fail-closed* por oficina
+- [x] 1. Modernização: Laravel 13, PostgreSQL, Pest/Pint/Larastan, CI; cadastro da oficina com o proprietário e isolamento *fail-closed* por oficina
 - [ ] 2. Equipe: convites, papéis (proprietário, consultor técnico, mecânico) e Policies
 - [ ] 3. Clientes (CPF/CNPJ) e veículos (placa antiga e Mercosul, quilometragem, histórico por placa)
 - [ ] 4. Catálogo: serviços de mão de obra (preço e tempo padrão) e peças (SKU, custo e preço em centavos, estoque mínimo)

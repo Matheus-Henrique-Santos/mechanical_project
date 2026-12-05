@@ -40,8 +40,9 @@
             </nav>
 
             <div class="rounded-2xl bg-ink-50 p-3">
-                <p class="truncate text-sm font-semibold text-ink-900">{{ auth()->user()->name }}</p>
-                <p class="truncate text-xs text-ink-500">{{ auth()->user()->email }}</p>
+                <p class="truncate text-xs font-semibold tracking-wide text-brand-700 uppercase">{{ auth()->user()->workshop->name }}</p>
+                <p class="mt-1 truncate text-sm font-semibold text-ink-900">{{ auth()->user()->name }}</p>
+                <p class="truncate text-xs text-ink-500">{{ auth()->user()->role->label() }} · {{ auth()->user()->email }}</p>
                 <form method="POST" action="{{ route('logout') }}" class="mt-3">
                     @csrf
                     <x-button type="submit" variant="secondary" class="w-full">Sair</x-button>

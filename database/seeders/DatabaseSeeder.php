@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Actions\RegisterWorkshop;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -12,9 +13,17 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::query()->firstOrCreate(
-            ['email' => 'demo@torque.test'],
-            ['name' => 'Conta Demo', 'password' => 'password'],
+        if (User::query()->where('email', 'demo@torque.test')->exists()) {
+            return;
+        }
+
+        app(RegisterWorkshop::class)->handle(
+            workshopName: 'Auto Center Demonstração',
+            cnpj: null,
+            phone: '11987654321',
+            ownerName: 'Conta Demo',
+            email: 'demo@torque.test',
+            password: 'password',
         );
     }
 }
