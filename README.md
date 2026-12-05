@@ -36,6 +36,7 @@ dados isolados.
 - **Garantia e revisão a partir da entrega.** Cada serviço do catálogo pode ter garantia (dias e/ou km) e intervalo de revisão (meses e/ou km), o que vier primeiro. Na entrega, dentro da mesma transação, a garantia de cada linha é congelada com os termos daquele dia (mudar o catálogo depois não mexe no que já foi dado) e o lembrete de revisão é criado com índice único por OS e serviço — entregar de novo não duplica, e refazer o serviço conclui o lembrete da visita anterior. O comando diário `reminders:send` marca os vencidos pela data ou pelo hodômetro atual do carro e avisa o cliente por e-mail uma vez por alvo: a linha em `reminder_notifications` é reservada com `insertOrIgnore` antes do envio (fila, após o commit), então rodar duas vezes ou em dois servidores não manda duas mensagens; adiar cria um alvo novo e um único aviso novo. Em `/lembretes`, proprietário e consultor veem o que vence nos próximos 30 dias (ou 1.000 km) e concluem, adiam ou dispensam; a ficha do cliente mostra as garantias vigentes de cada veículo.
 - **Painel em consultas agregadas.** `/painel` mostra o período escolhido (mês atual, anterior ou intervalo de até um ano, no fuso da oficina): recebido (estornos descontados), OS entregues, ticket médio, serviços mais vendidos, produtividade por mecânico (OS entregues e tempo padrão) e margem de peças a custo médio da baixa no estoque. São 5 consultas fixas, seja qual for o volume (teste conta as queries), com o mesmo arredondamento do domínio (quantidade × preço meio para cima). Gráficos em SVG desenhados no servidor, com tabela equivalente para leitores de tela; o mecânico vê só a própria produtividade, sem valores.
 - **Auditoria que não se reescreve.** Clientes, veículos, peças, serviços, orçamentos, ordens de serviço, recebimentos e membros da equipe gravam cada criação, alteração e exclusão em `activity_log`, na mesma transação da mudança: quem (nome guardado como retrato), o quê e só os campos alterados, antes e depois. Senhas, tokens e campos ocultos nunca entram; CPF/CNPJ aparece como "alterado (valor oculto)" — o histórico não vira cópia de dado pessoal. O model recusa UPDATE/DELETE e um *trigger* no PostgreSQL também. `/auditoria` é só do proprietário, com filtros por pessoa, tipo de registro e período.
+- **API para integrações, com o mínimo de poder.** O proprietário cria tokens em `/equipe/tokens` (Sanctum) com permissões explícitas — `customers:read`, `vehicles:read`, `orders:read`, `quotes:read`, `quotes:write`, nunca `*` — e validade de 30, 90 ou 365 dias; o segredo aparece uma vez e só o hash fica no banco. O token enxerga só a oficina de quem o emitiu (outra oficina é 404) e morre quando esse proprietário é rebaixado ou desativado (e o *guard* confere isso de novo a cada chamada). Sessão do navegador não autentica a API. Busca de veículo e de OS por placa em qualquer formato; orçamento criado pela API passa pelo mesmo `QuoteBook` da tela, tudo ou nada — item recusado não deixa orçamento nem consome número. 60 requisições por minuto por token; erros sempre em JSON. Contrato em [`docs/openapi.json`](docs/openapi.json), com teste que compara rotas, métodos e permissões ao documento.
 - **Regra de negócio fora da tela.** Componentes Livewire cuidam de estado de tela; cálculo e escrita ficam em classes de domínio testadas isoladamente.
 - **Eloquent estrito fora de produção.** Lazy loading, atributos inexistentes e campos descartados em silêncio quebram o teste em vez de virarem bug em produção.
 - **Autenticação própria e enxuta.** Form Requests, senha com letras e números (máx. 72 bytes, limite do bcrypt), sessão regenerada no login e invalidada no logout, bloqueio por e-mail + IP após 5 tentativas e limite de cadastros por visitante.
@@ -53,6 +54,23 @@ composer setup                  # instala dependências, gera a chave, migra e c
 php artisan db:seed             # opcional: login demo@torque.test / password
 composer dev                    # servidor + Vite em http://localhost:8000
 ```
+
+## API
+
+```bash
+php artisan api:token dono@oficina.test --ability=orders:read --ability=vehicles:read --plain   # ou pela tela /equipe/tokens
+curl -H "Authorization: Bearer tq_..." "http://localhost:8000/api/v1/service-orders?plate=ABC1D23"
+curl -H "Authorization: Bearer tq_..." -H "Content-Type: application/json" -X POST http://localhost:8000/api/v1/quotes \
+  -d '{"customer_id":1,"vehicle_id":1,"items":[{"type":"service","id":3,"quantity":1},{"type":"part","id":7,"quantity":"3.5"}]}'
+```
+
+| Método e caminho | Permissão |
+| --- | --- |
+| `GET /api/v1/customers`, `GET /api/v1/customers/{id}` | `customers:read` |
+| `GET /api/v1/vehicles?plate=`, `GET /api/v1/vehicles/{id}` | `vehicles:read` |
+| `GET /api/v1/service-orders?status=&plate=`, `GET /api/v1/service-orders/{id}` | `orders:read` |
+| `GET /api/v1/quotes/{id}` | `quotes:read` |
+| `POST /api/v1/quotes` (rascunho) | `quotes:write` |
 
 ## Qualidade
 

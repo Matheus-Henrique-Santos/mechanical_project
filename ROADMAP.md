@@ -16,5 +16,5 @@ O porquê da reescrita está em [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md).
 - [x] 11. Revisões e garantia: lembretes por data e quilometragem, gerados por agendamento idempotente
 - [x] 12. Painel e relatórios: faturamento, ticket médio, serviços mais vendidos, produtividade por mecânico e margem de peças
 - [x] 13. Auditoria *append-only* de quem alterou o quê
-- [ ] 14. API REST v1 (Sanctum) documentada em OpenAPI
+- [x] 14. API REST v1 (Sanctum) documentada em OpenAPI
 - [ ] 15. Docker Compose e README final
