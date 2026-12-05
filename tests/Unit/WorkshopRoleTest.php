@@ -11,6 +11,12 @@ it('lets only owners manage the team', function (WorkshopRole $role, bool $view,
     'mechanic' => [WorkshopRole::Mechanic, false, false],
 ]);
 
+it('lets mechanics read customers but not change them', function () {
+    expect(WorkshopRole::Owner->canManageCustomers())->toBeTrue()
+        ->and(WorkshopRole::Advisor->canManageCustomers())->toBeTrue()
+        ->and(WorkshopRole::Mechanic->canManageCustomers())->toBeFalse();
+});
+
 it('exposes labelled options for forms', function () {
     expect(WorkshopRole::options())->toBe([
         'owner' => 'Proprietário',

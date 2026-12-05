@@ -1,0 +1,174 @@
+<div>
+    <a href="{{ route('customers.index') }}" class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6" /></svg>
+        Clientes
+    </a>
+
+    <x-page-header :title="$customer->name" :description="$customer->type->label()">
+        @if ($canManage)
+            <x-slot:actions>
+                <x-button variant="secondary" wire:click="editCustomer">Editar cliente</x-button>
+                <x-button wire:click="addVehicle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
+                    Novo veículo
+                </x-button>
+            </x-slot:actions>
+        @endif
+    </x-page-header>
+
+    <x-flash :status="$notice" :error="$problem" />
+
+    <div class="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <section class="card h-fit p-5" aria-labelledby="contact-title">
+            <h2 id="contact-title" class="text-sm font-semibold text-ink-900">Contato</h2>
+            <dl class="mt-4 space-y-3 text-sm">
+                <div>
+                    <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">{{ $customer->type->documentLabel() }}</dt>
+                    <dd class="mt-0.5 text-ink-800 tabular-nums">{{ $customer->formattedDocument() ?? 'Não informado' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Telefone</dt>
+                    <dd class="mt-0.5 text-ink-800 tabular-nums">{{ $customer->formattedPhone() ?? 'Não informado' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">E-mail</dt>
+                    <dd class="mt-0.5 break-all text-ink-800">{{ $customer->email ?? 'Não informado' }}</dd>
+                </div>
+                @if ($customer->notes)
+                    <div>
+                        <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Observações</dt>
+                        <dd class="mt-0.5 whitespace-pre-line text-ink-800">{{ $customer->notes }}</dd>
+                    </div>
+                @endif
+            </dl>
+        </section>
+
+        <section aria-labelledby="vehicles-title">
+            <h2 id="vehicles-title" class="sr-only">Veículos</h2>
+
+            @if ($vehicles->isEmpty())
+                <div class="card flex flex-col items-center px-6 py-12 text-center">
+                    <p class="font-semibold text-ink-900">Nenhum veículo cadastrado</p>
+                    <p class="mt-1 text-sm text-ink-500">Cadastre o carro do cliente para abrir orçamentos e ordens de serviço.</p>
+                </div>
+            @else
+                <ul class="grid gap-4 sm:grid-cols-2">
+                    @foreach ($vehicles as $vehicle)
+                        <li wire:key="vehicle-{{ $vehicle->id }}" class="card flex flex-col p-5">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="truncate font-semibold text-ink-900">{{ $vehicle->brand }} {{ $vehicle->model }}</p>
+                                    <p class="text-sm text-ink-500">{{ collect([$vehicle->model_year, $vehicle->color])->filter()->implode(' · ') ?: 'Ano e cor não informados' }}</p>
+                                </div>
+                                {{-- Plate drawn like the real one: white with a blue top band for Mercosul. --}}
+                                <span @class([
+                                    'shrink-0 overflow-hidden rounded-lg border-2 border-ink-800 bg-white text-center font-mono text-sm font-bold tracking-widest text-ink-900',
+                                ]) data-plate="{{ $vehicle->plate }}">
+                                    @if ($vehicle->licensePlate()->isMercosul())
+                                        <span class="block bg-brand-700 px-2 text-[0.55rem] leading-3 font-semibold tracking-[0.2em] text-white">BRASIL</span>
+                                    @endif
+                                    <span class="block px-2 py-0.5">{{ $vehicle->licensePlate()->formatted() }}</span>
+                                </span>
+                            </div>
+
+                            <div class="mt-5">
+                                <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Quilometragem</p>
+                                <p class="mt-0.5 text-xl font-semibold text-ink-900 tabular-nums">
+                                    {{ $vehicle->mileage !== null ? number_format($vehicle->mileage, 0, ',', '.').' km' : '—' }}
+                                </p>
+                                @if ($vehicle->mileage_recorded_at)
+                                    <p class="mt-1 text-xs text-ink-500">Registrada em {{ $vehicle->mileage_recorded_at->timezone(config('app.timezone'))->format('d/m/Y') }}</p>
+                                @endif
+                            </div>
+
+                            @if ($canManage)
+                                <div class="mt-5 flex flex-wrap gap-1 border-t border-ink-100 pt-4">
+                                    <x-button variant="ghost" wire:click="openMileage({{ $vehicle->id }})">Atualizar km</x-button>
+                                    <x-button variant="ghost" wire:click="editVehicle({{ $vehicle->id }})">Editar</x-button>
+                                </div>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    </div>
+
+    @if ($modal === 'customer')
+        <x-modal title="Editar cliente">
+            @include('livewire.customers.partials.customer-fields', ['form' => 'customerForm', 'submit' => 'saveCustomer'])
+        </x-modal>
+    @elseif ($modal === 'vehicle')
+        <x-modal :title="$vehicleForm->vehicle ? 'Editar veículo' : 'Novo veículo'">
+            <form wire:submit="saveVehicle" class="space-y-5" novalidate>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <label for="vehicle-plate" class="field-label">Placa</label>
+                        <input id="vehicle-plate" type="text" wire:model="vehicleForm.plate" class="field-input font-mono uppercase tracking-wider" placeholder="ABC1D23" maxlength="8" autofocus @error('vehicleForm.plate') aria-invalid="true" @enderror>
+                        @error('vehicleForm.plate') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="vehicle-year" class="field-label">Ano do modelo</label>
+                        <input id="vehicle-year" type="number" wire:model="vehicleForm.modelYear" class="field-input tabular-nums" placeholder="2020" @error('vehicleForm.modelYear') aria-invalid="true" @enderror>
+                        @error('vehicleForm.modelYear') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="vehicle-brand" class="field-label">Marca</label>
+                        <input id="vehicle-brand" type="text" wire:model="vehicleForm.brand" class="field-input" placeholder="Volkswagen" @error('vehicleForm.brand') aria-invalid="true" @enderror>
+                        @error('vehicleForm.brand') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="vehicle-model" class="field-label">Modelo</label>
+                        <input id="vehicle-model" type="text" wire:model="vehicleForm.model" class="field-input" placeholder="Gol 1.6" @error('vehicleForm.model') aria-invalid="true" @enderror>
+                        @error('vehicleForm.model') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label for="vehicle-color" class="field-label">Cor <span class="font-normal text-ink-400">(opcional)</span></label>
+                        <input id="vehicle-color" type="text" wire:model="vehicleForm.color" class="field-input" @error('vehicleForm.color') aria-invalid="true" @enderror>
+                        @error('vehicleForm.color') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    @if (! $vehicleForm->vehicle)
+                        <div>
+                            <label for="vehicle-mileage" class="field-label">Quilometragem atual</label>
+                            <input id="vehicle-mileage" type="number" min="0" wire:model="vehicleForm.mileage" class="field-input tabular-nums" @error('vehicleForm.mileage') aria-invalid="true" @enderror>
+                            @error('vehicleForm.mileage') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <x-button variant="secondary" wire:click="closeModal">Cancelar</x-button>
+                    <x-button type="submit" wire:loading.attr="disabled" wire:target="saveVehicle">Salvar</x-button>
+                </div>
+            </form>
+        </x-modal>
+    @elseif ($modal === 'mileage')
+        <x-modal title="Atualizar quilometragem">
+            <form wire:submit="saveMileage" class="space-y-5" novalidate>
+                <div>
+                    <label for="mileage" class="field-label">Quilometragem no hodômetro</label>
+                    <div class="relative">
+                        <input id="mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" autofocus @error('mileage') aria-invalid="true" @enderror>
+                        <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-ink-400">km</span>
+                    </div>
+                    @error('mileage') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+
+                @if ($mileageWarning)
+                    <div role="alert" class="rounded-xl border border-accent-100 bg-accent-50 p-4 text-sm text-accent-700">
+                        <p>{{ $mileageWarning }}</p>
+                        <label class="mt-3 flex items-center gap-2 font-medium">
+                            <input type="checkbox" wire:model="confirmDecrease" class="size-4 rounded border-accent-500 text-accent-600 focus:ring-accent-100">
+                            Confirmo a quilometragem menor
+                        </label>
+                    </div>
+                @endif
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <x-button variant="secondary" wire:click="closeModal">Cancelar</x-button>
+                    <x-button type="submit" wire:loading.attr="disabled" wire:target="saveMileage">Salvar</x-button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
+</div>

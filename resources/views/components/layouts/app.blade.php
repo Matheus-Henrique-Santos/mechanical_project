@@ -14,6 +14,7 @@
     @php
         $navigation = [
             ['label' => 'Visão geral', 'route' => 'dashboard', 'icon' => 'M3 12l9-9 9 9M5 10v10h4v-6h6v6h4V10'],
+            ['label' => 'Clientes', 'route' => 'customers.*', 'href' => 'customers.index', 'icon' => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'],
         ];
 
         if (auth()->user()->can('view-team')) {
@@ -28,7 +29,7 @@
             <nav class="mt-10 flex-1 space-y-1" aria-label="Principal">
                 @foreach ($navigation as $item)
                     @php($active = request()->routeIs($item['route']))
-                    <a href="{{ route($item['route']) }}"
+                    <a href="{{ route($item['href'] ?? $item['route']) }}"
                        @if ($active) aria-current="page" @endif
                        @class([
                            'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
@@ -65,7 +66,7 @@
             <nav class="flex gap-1 overflow-x-auto border-b border-ink-200/70 bg-white px-4 py-2 lg:hidden" aria-label="Principal (celular)">
                 @foreach ($navigation as $item)
                     @php($active = request()->routeIs($item['route']))
-                    <a href="{{ route($item['route']) }}"
+                    <a href="{{ route($item['href'] ?? $item['route']) }}"
                        @if ($active) aria-current="page" @endif
                        @class([
                            'shrink-0 rounded-full px-3 py-1.5 text-sm font-medium transition',

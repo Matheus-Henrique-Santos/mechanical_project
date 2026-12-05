@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AcceptInvitationController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Team\InvitationController;
 use App\Http\Controllers\Team\MemberController;
@@ -33,6 +34,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/sair', [SessionController::class, 'destroy'])->name('logout');
 
     Route::get('/painel', DashboardController::class)->name('dashboard');
+
+    Route::get('/clientes', [CustomerController::class, 'index'])->name('customers.index');
+    Route::get('/clientes/{customer}', [CustomerController::class, 'show'])->name('customers.show');
 
     Route::get('/equipe', TeamController::class)->middleware('can:view-team')->name('team.index');
 

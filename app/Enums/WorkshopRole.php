@@ -38,6 +38,12 @@ enum WorkshopRole: string
         return $this === self::Owner;
     }
 
+    /** Registers and edits customers and their vehicles. Mechanics look them up, read-only. */
+    public function canManageCustomers(): bool
+    {
+        return $this !== self::Mechanic;
+    }
+
     /**
      * @return array<string, string>
      */
