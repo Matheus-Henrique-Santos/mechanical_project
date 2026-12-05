@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AcceptInvitationController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Team\InvitationController;
@@ -37,6 +38,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/clientes', [CustomerController::class, 'index'])->name('customers.index');
     Route::get('/clientes/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+
+    Route::redirect('/catalogo', '/catalogo/servicos');
+    Route::get('/catalogo/servicos', [CatalogController::class, 'services'])->name('catalog.services');
+    Route::get('/catalogo/pecas', [CatalogController::class, 'parts'])->name('catalog.parts');
 
     Route::get('/equipe', TeamController::class)->middleware('can:view-team')->name('team.index');
 

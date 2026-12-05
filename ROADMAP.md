@@ -6,7 +6,7 @@ O porquê da reescrita está em [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md).
 - [x] 1. Modernização: Laravel 13, PostgreSQL, Pest/Pint/Larastan, CI; cadastro da oficina com o proprietário e isolamento *fail-closed* por oficina
 - [x] 2. Equipe: convites, papéis (proprietário, consultor técnico, mecânico) e Policies
 - [x] 3. Clientes (CPF/CNPJ) e veículos (placa antiga e Mercosul, quilometragem, histórico por placa)
-- [ ] 4. Catálogo: serviços de mão de obra (preço e tempo padrão) e peças (SKU, custo e preço em centavos, estoque mínimo)
+- [x] 4. Catálogo: serviços de mão de obra (preço e tempo padrão) e peças (SKU, custo e preço em centavos, estoque mínimo)
 - [ ] 5. Estoque: razão de movimentações *append-only*, custo médio, alerta abaixo do mínimo
 - [ ] 6. Orçamentos: itens de peça e serviço, descontos, validade, totais em centavos e PDF
 - [ ] 7. Aprovação do cliente por link assinado, item a item, com registro de quando e de onde

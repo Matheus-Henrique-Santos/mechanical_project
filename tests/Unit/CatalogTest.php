@@ -5,13 +5,13 @@ use App\Models\Part;
 use App\Models\Service;
 use App\Support\Money;
 
-function part(string $cost, string $price, PartUnit $unit = PartUnit::Piece, string $minimum = '0'): Part
+function catalogPart(string $cost, string $price, PartUnit $unit = PartUnit::Piece, string $minimum = '0'): Part
 {
     return new Part(['cost' => Money::parse($cost), 'price' => Money::parse($price), 'unit' => $unit, 'minimum_stock' => $minimum]);
 }
 
 it('computes the margin over the selling price', function (string $cost, string $price, int $marginCents, ?float $percent) {
-    $part = part($cost, $price);
+    $part = catalogPart($cost, $price);
 
     expect($part->margin()->cents)->toBe($marginCents)
         ->and($part->marginPercent())->toBe($percent);
@@ -32,7 +32,7 @@ it('normalizes SKUs the way they are printed on the box', function (string $type
 ]);
 
 it('formats the minimum stock with its unit', function (PartUnit $unit, string $minimum, string $formatted) {
-    expect(part('1', '2', $unit, $minimum)->formattedMinimumStock())->toBe($formatted);
+    expect(catalogPart('1', '2', $unit, $minimum)->formattedMinimumStock())->toBe($formatted);
 })->with([
     [PartUnit::Piece, '4', '4 un'],
     [PartUnit::Litre, '2.5', '2,5 l'],
