@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Exceptions\MileageWentBackwards;
 use App\Support\LicensePlate;
 use App\Tenancy\BelongsToWorkshop;
@@ -31,7 +32,7 @@ use InvalidArgumentException;
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
-    use BelongsToWorkshop, HasFactory;
+    use Auditable, BelongsToWorkshop, HasFactory;
 
     protected $fillable = ['brand', 'model', 'model_year', 'color'];
 
@@ -79,6 +80,19 @@ class Vehicle extends Model
 
         $this->mileage = $mileage;
         $this->mileage_recorded_at = now();
+    }
+
+    public function auditLabel(): string
+    {
+        return "{$this->brand} {$this->model} ({$this->plate})";
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function auditExclude(): array
+    {
+        return ['plate_key', 'mileage_recorded_at'];
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Enums\QuoteItemKind;
 use App\Enums\ServiceOrderStatus;
@@ -47,7 +48,7 @@ use Illuminate\Support\Carbon;
  */
 class ServiceOrder extends Model
 {
-    use BelongsToWorkshop;
+    use Auditable, BelongsToWorkshop;
 
     protected $fillable = ['customer_id', 'vehicle_id', 'quote_id', 'mileage', 'complaint'];
 
@@ -161,6 +162,11 @@ class ServiceOrder extends Model
             $query->orWhereHas('customer', fn (Builder $customers) => $customers->whereLike('name', "%{$term}%"))
                 ->orWhereHas('vehicle', fn (Builder $vehicles) => $vehicles->whereLike('plate', "%{$compact}%")->orWhereLike('plate_key', "%{$compact}%"));
         });
+    }
+
+    public function auditLabel(): string
+    {
+        return 'OS '.$this->formattedNumber();
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Enums\PartUnit;
 use App\Inventory\StockLevel;
@@ -33,7 +34,7 @@ use Illuminate\Support\Carbon;
 class Part extends Model
 {
     /** @use HasFactory<PartFactory> */
-    use BelongsToWorkshop, HasFactory;
+    use Auditable, BelongsToWorkshop, HasFactory;
 
     protected $fillable = ['sku', 'name', 'cost', 'price', 'unit', 'minimum_stock', 'active'];
 
@@ -139,6 +140,11 @@ class Part extends Model
         $query->where(fn (Builder $query) => $query
             ->whereLike('parts.name', "%{$term}%")
             ->orWhereLike('parts.sku', self::normalizeSku($term).'%'));
+    }
+
+    public function auditLabel(): string
+    {
+        return "{$this->sku} — {$this->name}";
     }
 
     /**

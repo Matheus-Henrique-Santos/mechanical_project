@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Support\Money;
 use App\Tenancy\BelongsToWorkshop;
@@ -30,7 +31,7 @@ use Illuminate\Support\Carbon;
 class Service extends Model
 {
     /** @use HasFactory<ServiceFactory> */
-    use BelongsToWorkshop, HasFactory;
+    use Auditable, BelongsToWorkshop, HasFactory;
 
     protected $fillable = ['name', 'price', 'standard_minutes', 'active', 'warranty_days', 'warranty_km', 'revision_months', 'revision_km'];
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Enums\QuoteStatus;
 use App\Quotes\QuoteTotals;
@@ -45,7 +46,7 @@ use Illuminate\Support\Facades\URL;
 class Quote extends Model
 {
     /** @use HasFactory<QuoteFactory> */
-    use BelongsToWorkshop, HasFactory;
+    use Auditable, BelongsToWorkshop, HasFactory;
 
     protected $fillable = ['customer_id', 'vehicle_id', 'mileage', 'valid_until', 'notes'];
 
@@ -172,6 +173,11 @@ class Quote extends Model
             $query->orWhereHas('customer', fn (Builder $customers) => $customers->whereLike('name', "%{$term}%"))
                 ->orWhereHas('vehicle', fn (Builder $vehicles) => $vehicles->whereLike('plate', "%{$compact}%")->orWhereLike('plate_key', "%{$compact}%"));
         });
+    }
+
+    public function auditLabel(): string
+    {
+        return 'Orçamento '.$this->formattedNumber();
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Enums\WorkshopRole;
 use App\Tenancy\Exceptions\TenancyViolation;
 use Database\Factories\UserFactory;
@@ -27,7 +28,7 @@ use Illuminate\Support\Carbon;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use Auditable, HasFactory, Notifiable;
 
     /** workshop_id and role are never taken from user input: they are set by the code that creates the user. */
     protected $fillable = ['name', 'email', 'password'];

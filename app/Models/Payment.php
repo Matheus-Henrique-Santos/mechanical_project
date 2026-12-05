@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Enums\PaymentMethod;
 use App\Support\Money;
@@ -33,7 +34,7 @@ use LogicException;
  */
 class Payment extends Model
 {
-    use BelongsToWorkshop;
+    use Auditable, BelongsToWorkshop;
 
     public $timestamps = false;
 
@@ -86,6 +87,11 @@ class Payment extends Model
     public function receiptNumber(): string
     {
         return 'R-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+    }
+
+    public function auditLabel(): string
+    {
+        return ($this->amount->cents < 0 ? 'Estorno de ' : '').($this->amount->cents < 0 ? $this->amount->negate() : $this->amount)->format().' ('.$this->method->label().')';
     }
 
     /**

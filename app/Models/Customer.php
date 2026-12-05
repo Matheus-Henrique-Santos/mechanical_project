@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Enums\CustomerType;
 use App\Support\Cnpj;
 use App\Support\Cpf;
@@ -28,7 +29,7 @@ use Illuminate\Support\Carbon;
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
-    use BelongsToWorkshop, HasFactory;
+    use Auditable, BelongsToWorkshop, HasFactory;
 
     protected $fillable = ['type', 'name', 'document', 'phone', 'email', 'notes'];
 
@@ -89,6 +90,16 @@ class Customer extends Model
                         ->orWhereLike('plate_key', "%{$compact}%")));
             }
         });
+    }
+
+    /**
+     * CPF/CNPJ is personal data: the log says it changed, never its value.
+     *
+     * @return list<string>
+     */
+    public function auditRedact(): array
+    {
+        return ['document'];
     }
 
     /**
