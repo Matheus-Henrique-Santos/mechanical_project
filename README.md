@@ -59,8 +59,8 @@ composer dev                    # servidor + Vite em http://localhost:8000
 
 ```bash
 php artisan api:token dono@oficina.test --ability=orders:read --ability=vehicles:read --plain   # ou pela tela /equipe/tokens
-curl -H "Authorization: Bearer tq_..." "http://localhost:8000/api/v1/service-orders?plate=ABC1D23"
-curl -H "Authorization: Bearer tq_..." -H "Content-Type: application/json" -X POST http://localhost:8000/api/v1/quotes \
+curl -H "Authorization: Bearer 12|tq_..." "http://localhost:8000/api/v1/service-orders?plate=ABC1D23"
+curl -H "Authorization: Bearer 12|tq_..." -H "Content-Type: application/json" -X POST http://localhost:8000/api/v1/quotes \
   -d '{"customer_id":1,"vehicle_id":1,"items":[{"type":"service","id":3,"quantity":1},{"type":"part","id":7,"quantity":"3.5"}]}'
 ```
 

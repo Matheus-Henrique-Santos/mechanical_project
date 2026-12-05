@@ -31,7 +31,8 @@ it('lets an owner issue a token and shows the secret only once', function () {
     $plain = session('plainTextToken');
     $token = PersonalAccessToken::query()->sole();
 
-    expect($plain)->toStartWith('tq_')
+    // Sanctum puts the token id before the secret: "12|tq_...".
+    expect(explode('|', $plain)[1])->toStartWith('tq_')
         ->and($token->name)->toBe('Site de agendamento')
         ->and($token->abilities)->toBe(['vehicles:read', 'orders:read'])
         ->and($token->expires_at?->toDateString())->toBe('2027-03-05')
