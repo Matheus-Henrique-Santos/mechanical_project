@@ -40,6 +40,9 @@ it('lets an owner issue a token and shows the secret only once', function () {
         // Only the hash is stored.
         ->and($token->token)->not->toContain(explode('|', $plain)[1]);
 
+    // The page right after creating shows the secret; any later visit does not.
+    $this->get(route('team.tokens.index'))->assertOk()->assertSee($plain);
+
     $this->get(route('team.tokens.index'))
         ->assertOk()
         ->assertSee('Site de agendamento')
