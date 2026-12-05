@@ -19,6 +19,15 @@ function devUser(): ?User
 }
 
 /**
+ * Back to the testing environment before posting forms: outside it the CSRF
+ * middleware is live and every test POST would be a 419.
+ */
+function signInAsTesting(): void
+{
+    app()->detectEnvironment(fn () => 'testing');
+}
+
+/**
  * @return array<string, int>
  */
 function demoCounts(Workshop $workshop): array
@@ -45,6 +54,7 @@ it('creates the development login in the local environment as owner of the demo 
         ->and($user->workshop->name)->toBe('Auto Center Demonstração')
         ->and($user->isActive())->toBeTrue();
 
+    signInAsTesting();
     $this->post(route('login.store'), ['login' => 'Matheus', 'password' => '123'])
         ->assertRedirect(route('dashboard'));
 
@@ -106,6 +116,7 @@ it('restores the development password and reactivates the login when seeded agai
 
     $this->seed(DevUserSeeder::class);
 
+    signInAsTesting();
     $this->post(route('login.store'), ['login' => 'matheus', 'password' => '123'])
         ->assertRedirect(route('dashboard'));
 });
