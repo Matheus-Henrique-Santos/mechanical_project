@@ -56,6 +56,12 @@ enum WorkshopRole: string
         return $this !== self::Mechanic;
     }
 
+    /** Prices jobs for customers. Mechanics work from approved service orders instead. */
+    public function canManageQuotes(): bool
+    {
+        return $this !== self::Mechanic;
+    }
+
     /**
      * @return array<string, string>
      */

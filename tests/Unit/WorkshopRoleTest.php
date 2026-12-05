@@ -29,6 +29,12 @@ it('lets mechanics see balances but not move stock by hand', function () {
         ->and(WorkshopRole::Mechanic->canManageStock())->toBeFalse();
 });
 
+it('keeps quotes with owners and advisors', function () {
+    expect(WorkshopRole::Owner->canManageQuotes())->toBeTrue()
+        ->and(WorkshopRole::Advisor->canManageQuotes())->toBeTrue()
+        ->and(WorkshopRole::Mechanic->canManageQuotes())->toBeFalse();
+});
+
 it('exposes labelled options for forms', function () {
     expect(WorkshopRole::options())->toBe([
         'owner' => 'Proprietário',
