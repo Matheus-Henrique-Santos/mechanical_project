@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Payments;
+
+use App\Enums\PaymentMethod;
+use App\Exceptions\PaymentRuleViolation;
+use App\Models\Payment;
+use App\Models\ServiceOrder;
+use App\Models\User;
+use App\Support\Money;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The only writer of payments.
+ *
+ * Every write locks the service order row first, so two people at the counter can
+ * never receive more than the order is worth between them. What is still owed is
+ * never stored: it is the order total minus the sum of its payments, refunds
+ * included.
+ */
+final class Cashier
+{
+    public function receive(ServiceOrder $order, PaymentMethod $method, Money $amount, int $installments = 1, ?User $actor = null): Payment
+    {
+        if ($amount->cents <= 0) {
+            throw PaymentRuleViolation::nonPositive();
+        }
+
+        if ($installments < 1 || $installments > PaymentMethod::MAX_INSTALLMENTS || ($installments > 1 && ! $method->allowsInstallments())) {
+            throw PaymentRuleViolation::installments();
+        }
+
+        return DB::transaction(function () use ($order, $method, $amount, $installments, $actor): Payment {
+            $locked = $this->lock($order->id);
+            $balance = $this->balanceOf($locked);
+
+            if ($amount->cents > $balance->cents) {
+                throw PaymentRuleViolation::aboveBalance(Money::fromCents(max(0, $balance->cents)));
+            }
+
+            return Payment::query()->create([
+                'service_order_id' => $locked->id,
+                'method' => $method,
+                'amount' => $amount,
+                'installments' => $installments,
+                'received_by' => $actor?->id,
+                'received_at' => Carbon::now(),
+            ]);
+        });
+    }
+
+    /** Gives back the whole payment: a negative row in the same method, with the reason. */
+    public function refund(Payment $payment, string $reason, ?User $actor = null): Payment
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw PaymentRuleViolation::reasonRequired();
+        }
+
+        return DB::transaction(function () use ($payment, $reason, $actor): Payment {
+            $this->lock($payment->service_order_id);
+
+            $original = Payment::query()->whereKey($payment->id)->firstOrFail();
+
+            if ($original->isRefund() || Payment::query()->where('refund_of_id', $original->id)->exists()) {
+                throw PaymentRuleViolation::notRefundable();
+            }
+
+            return Payment::query()->create([
+                'service_order_id' => $original->service_order_id,
+                'method' => $original->method,
+                'amount' => $original->amount->negate(),
+                'installments' => 1,
+                'refund_of_id' => $original->id,
+                'reason' => mb_substr($reason, 0, 200),
+                'received_by' => $actor?->id,
+                'received_at' => Carbon::now(),
+            ]);
+        });
+    }
+
+    /** Received so far, refunds taken off. */
+    public function paid(ServiceOrder $order): Money
+    {
+        return Money::fromCents((int) Payment::query()->where('service_order_id', $order->id)->sum('amount'));
+    }
+
+    /** Still owed: the order total minus what was paid. Needs the items loaded (or loads them). */
+    public function balanceOf(ServiceOrder $order): Money
+    {
+        $order->loadMissing('items');
+
+        return $order->totals()->total()->subtract($this->paid($order));
+    }
+
+    private function lock(int $orderId): ServiceOrder
+    {
+        return ServiceOrder::query()->whereKey($orderId)->lockForUpdate()->firstOrFail();
+    }
+}

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PaymentMethod;
 use App\Enums\ServiceOrderStatus;
 use App\Inventory\StockLedger;
 use App\Livewire\ServiceOrders\ServiceOrderBoard;
@@ -11,6 +12,7 @@ use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
+use App\Payments\Cashier;
 use App\ServiceOrders\ServiceOrderDesk;
 use App\Support\Money;
 use App\Support\Quantity;
@@ -175,6 +177,7 @@ it('lists the cars handed back today', function () {
     $this->desk->moveTo($order, ServiceOrderStatus::InProgress);
     $this->desk->moveTo($order, ServiceOrderStatus::Ready);
     Carbon::setTestNow('2026-12-05 16:45');
+    app(Cashier::class)->receive($order, PaymentMethod::Cash, $order->totals()->total());
     $this->desk->moveTo($order, ServiceOrderStatus::Delivered);
 
     $this->get(route('service-orders.index'))

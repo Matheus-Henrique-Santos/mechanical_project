@@ -124,7 +124,7 @@ it('links bookings to open service orders only', function () {
 
     $desk->addService($order, Service::factory()->for($this->workshop)->create(), Quantity::fromMilli(1000));
     foreach ([ServiceOrderStatus::InProgress, ServiceOrderStatus::Ready, ServiceOrderStatus::Delivered] as $status) {
-        $desk->moveTo($order, $status);
+        $desk->moveTo($order, $status, withBalance: true);
     }
 
     expect(fn () => $this->agenda->book($this->lift, agendaAt('10:00'), agendaAt('11:00'), $order->fresh()))

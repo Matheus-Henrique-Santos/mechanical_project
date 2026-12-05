@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PaymentMethod;
 use App\Enums\QuoteItemKind;
 use App\Enums\ServiceOrderStatus;
 use App\Enums\StockMovementType;
@@ -14,6 +15,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
+use App\Payments\Cashier;
 use App\Quotes\QuoteBook;
 use App\ServiceOrders\ServiceOrderDesk;
 use App\Support\Money;
@@ -208,6 +210,7 @@ it('delivers ready orders and then keeps them as they are', function () {
     $this->desk->moveTo($order, ServiceOrderStatus::Ready);
 
     Carbon::setTestNow('2026-12-05 17:30');
+    app(Cashier::class)->receive($order, PaymentMethod::Pix, $order->totals()->total());
     $this->desk->moveTo($order, ServiceOrderStatus::Delivered);
 
     expect($order)

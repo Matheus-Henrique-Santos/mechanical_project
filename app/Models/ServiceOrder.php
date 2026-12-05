@@ -43,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property-read Quote|null $quote
  * @property-read User|null $mechanic
  * @property-read Collection<int, ServiceOrderItem> $items
+ * @property-read Collection<int, Payment> $payments
  */
 class ServiceOrder extends Model
 {
@@ -90,6 +91,16 @@ class ServiceOrder extends Model
     public function items(): HasMany
     {
         return $this->hasMany(ServiceOrderItem::class)->orderBy('position');
+    }
+
+    /**
+     * Money received and refunds, oldest first. Written by App\Payments\Cashier.
+     *
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderBy('id');
     }
 
     /** "000042": what is printed on the order and said in the yard. */

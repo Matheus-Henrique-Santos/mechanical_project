@@ -18,6 +18,7 @@ use App\Models\ServiceOrderItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
+use App\Payments\Cashier;
 use App\Support\Money;
 use App\Support\Quantity;
 use Illuminate\Support\Carbon;
@@ -30,11 +31,15 @@ use Illuminate\Support\Facades\DB;
  * change re-reads the order locked, and status changes follow
  * ServiceOrderStatus::transitions(). Starting the work takes the parts off the shelf
  * through the stock ledger, keyed by the order line, so a retry, a double click or
- * going back to work after "ready" never takes the same parts twice.
+ * going back to work after "ready" never takes the same parts twice. The car is
+ * only handed back paid in full, unless the caller explicitly lets it go with a balance.
  */
 final class ServiceOrderDesk
 {
-    public function __construct(private readonly StockLedger $ledger) {}
+    public function __construct(
+        private readonly StockLedger $ledger,
+        private readonly Cashier $cashier,
+    ) {}
 
     /**
      * Turns an approved quote into an order with the lines the customer approved, at
@@ -127,6 +132,14 @@ final class ServiceOrderDesk
             $this->guardOpen($locked);
 
             $locked->items()->whereKey($itemId)->firstOrFail()->delete();
+            $locked->load('items');
+
+            // A deposit already taken must still be covered by what is left on the order.
+            $paid = $this->cashier->paid($locked);
+
+            if ($locked->totals()->total()->cents < $paid->cents) {
+                throw ServiceOrderRuleViolation::belowPaid($paid);
+            }
         });
     }
 
@@ -150,11 +163,13 @@ final class ServiceOrderDesk
     /**
      * Moves the order along the yard. Starting (or resuming) the work issues every
      * part line not issued yet; when the shelf is short the order waits for parts
-     * instead, and the shortages say what is missing.
+     * instead, and the shortages say what is missing. Delivering needs the order paid
+     * in full; $withBalance hands the car back with money still owed (the caller
+     * checks who may do that).
      */
-    public function moveTo(ServiceOrder $order, ServiceOrderStatus $target, ?User $actor = null): StatusChange
+    public function moveTo(ServiceOrder $order, ServiceOrderStatus $target, ?User $actor = null, bool $withBalance = false): StatusChange
     {
-        return $this->change($order, function (ServiceOrder $locked) use ($target, $actor): StatusChange {
+        return $this->change($order, function (ServiceOrder $locked) use ($target, $actor, $withBalance): StatusChange {
             if (! $locked->status->canMoveTo($target)) {
                 throw ServiceOrderRuleViolation::transition($locked->status, $target);
             }
@@ -183,6 +198,12 @@ final class ServiceOrderDesk
                     break;
 
                 case ServiceOrderStatus::Delivered:
+                    $balance = $this->cashier->balanceOf($locked);
+
+                    if ($balance->cents > 0 && ! $withBalance) {
+                        throw ServiceOrderRuleViolation::unpaid($balance);
+                    }
+
                     $locked->status = ServiceOrderStatus::Delivered;
                     $locked->delivered_at = $now;
                     break;
