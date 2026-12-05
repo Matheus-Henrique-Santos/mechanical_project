@@ -14,7 +14,7 @@ O porquê da reescrita está em [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md).
 - [x] 9. Agenda da oficina: boxes e elevadores sem reserva sobreposta (garantida no banco)
 - [x] 10. Recebimentos: formas de pagamento, parcelas, recibo e caixa do dia
 - [x] 11. Revisões e garantia: lembretes por data e quilometragem, gerados por agendamento idempotente
-- [ ] 12. Painel e relatórios: faturamento, ticket médio, serviços mais vendidos, produtividade por mecânico e margem de peças
+- [x] 12. Painel e relatórios: faturamento, ticket médio, serviços mais vendidos, produtividade por mecânico e margem de peças
 - [ ] 13. Auditoria *append-only* de quem alterou o quê
 - [ ] 14. API REST v1 (Sanctum) documentada em OpenAPI
 - [ ] 15. Docker Compose e README final
