@@ -2,16 +2,19 @@
 
 namespace App\Livewire\Quotes;
 
+use App\Enums\QuoteStatus;
 use App\Exceptions\QuoteRuleViolation;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Models\Part;
 use App\Models\Quote;
 use App\Models\Service;
+use App\Notifications\QuoteApprovalRequested;
 use App\Quotes\QuoteBook;
 use App\Support\Money;
 use App\Support\Quantity;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -126,9 +129,43 @@ class QuoteEditor extends Component
         $this->attempt(fn () => $book->send($this->quote), 'Orçamento marcado como enviado. Os valores não mudam mais.');
     }
 
+    /** E-mails the customer the signed link to answer; only while the quote waits for an answer. */
+    public function emailLink(): void
+    {
+        Gate::authorize('manage-quotes');
+
+        $this->quote->loadMissing(['customer', 'vehicle', 'workshop']);
+
+        if ($this->quote->effectiveStatus() !== QuoteStatus::Sent) {
+            $this->complain('Este orçamento não está aguardando resposta do cliente.');
+
+            return;
+        }
+
+        if ($this->quote->customer->email === null) {
+            $this->complain('O cliente não tem e-mail cadastrado.');
+
+            return;
+        }
+
+        Notification::route('mail', $this->quote->customer->email)->notify(new QuoteApprovalRequested(
+            workshopName: $this->quote->workshop->name,
+            quoteNumber: $this->quote->formattedNumber(),
+            vehicle: trim($this->quote->vehicle->brand.' '.$this->quote->vehicle->model.' '.$this->quote->vehicle->licensePlate()->formatted()),
+            total: $this->quote->totals()->total()->format(),
+            validUntil: $this->quote->valid_until->format('d/m/Y'),
+            approvalUrl: $this->quote->approvalUrl(),
+        ));
+
+        $this->say("Link enviado para {$this->quote->customer->email}.");
+    }
+
     public function render(): View
     {
         $this->quote->loadMissing(['customer', 'vehicle', 'items']);
+
+        $status = $this->quote->effectiveStatus();
+        $approvalUrl = $status === QuoteStatus::Sent ? $this->quote->approvalUrl() : null;
 
         $options = collect();
 
@@ -140,8 +177,13 @@ class QuoteEditor extends Component
 
         return view('livewire.quotes.quote-editor', [
             'totals' => $this->quote->totals(),
-            'status' => $this->quote->effectiveStatus(),
+            'approvedTotals' => $this->quote->isAnswered() ? $this->quote->approvedTotals() : null,
+            'status' => $status,
             'options' => $options,
+            'approvalUrl' => $approvalUrl,
+            'whatsappUrl' => $approvalUrl !== null && $this->quote->customer->phone !== null
+                ? 'https://wa.me/55'.$this->quote->customer->phone.'?text='.rawurlencode("Olá! Segue o orçamento {$this->quote->formattedNumber()} do seu {$this->quote->vehicle->brand} {$this->quote->vehicle->model}. Confira e aprove os itens por aqui: {$approvalUrl}")
+                : null,
         ]);
     }
 

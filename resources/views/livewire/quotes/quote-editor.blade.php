@@ -6,7 +6,7 @@
 
     <x-page-header :title="'Orçamento '.$quote->formattedNumber()" :description="$quote->customer->name.' · '.$quote->vehicle->licensePlate()->formatted().' · '.$quote->vehicle->brand.' '.$quote->vehicle->model">
         <x-slot:actions>
-            <span class="rounded-full px-3 py-1 text-sm font-semibold {{ $status->badgeClasses() }}">{{ $status->label() }}</span>
+            <span class="rounded-full px-3 py-1 text-sm font-semibold {{ $status->badgeClasses() }}">{{ $quote->isPartiallyApproved() ? 'Aprovado em parte' : $status->label() }}</span>
             <x-button variant="secondary" :href="route('quotes.pdf', $quote)" target="_blank">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V8l-6-6H6a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                 PDF
@@ -44,7 +44,16 @@
                                 <tr wire:key="item-{{ $item->id }}">
                                     <td class="px-5 py-3">
                                         <p class="font-medium text-ink-900">{{ $item->description }}</p>
-                                        <p class="text-xs text-ink-500">{{ $item->kind->label() }}</p>
+                                        <p class="text-xs text-ink-500">
+                                            {{ $item->kind->label() }}
+                                            @if ($item->approved !== null)
+                                                <span @class([
+                                                    'ml-1 rounded-full px-2 py-0.5 font-semibold',
+                                                    'bg-success-50 text-success-700' => $item->approved,
+                                                    'bg-danger-50 text-danger-700' => ! $item->approved,
+                                                ])>{{ $item->approved ? 'Aprovado' : 'Recusado' }}</span>
+                                            @endif
+                                        </p>
                                     </td>
                                     <td class="px-3 py-3 text-right tabular-nums">{{ $item->quantity->format() }}</td>
                                     <td class="hidden px-3 py-3 text-right tabular-nums sm:table-cell">{{ $item->unit_price->format() }}</td>
@@ -143,6 +152,63 @@
                     @error('discount') <p class="field-error">{{ $message }}</p> @enderror
                 @endif
             </section>
+
+            @if ($approvalUrl)
+                <section class="card p-5 text-sm" aria-labelledby="approval-title" x-data="{ copied: false }">
+                    <h2 id="approval-title" class="font-semibold text-ink-900">Aprovação do cliente</h2>
+                    <p class="mt-1 text-ink-500">O cliente abre o link, aprova ou recusa item a item e a oficina recebe a resposta por e-mail. Vale até {{ $quote->valid_until->format('d/m/Y') }}.</p>
+
+                    <label for="approval-url" class="field-label mt-4">Link do orçamento</label>
+                    <div class="flex gap-2">
+                        <input id="approval-url" type="text" readonly value="{{ $approvalUrl }}" class="field-input min-w-0 flex-1 bg-ink-50 text-xs text-ink-600" x-ref="url" x-on:focus="$el.select()">
+                        <x-button variant="secondary" class="shrink-0" x-on:click="navigator.clipboard.writeText($refs.url.value).then(() => { copied = true; setTimeout(() => copied = false, 2000) })">
+                            <span x-show="! copied">Copiar</span>
+                            <span x-show="copied" x-cloak>Copiado!</span>
+                        </x-button>
+                    </div>
+
+                    <div class="mt-3 grid gap-2">
+                        @if ($whatsappUrl)
+                            <x-button variant="secondary" :href="$whatsappUrl" target="_blank" rel="noopener">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.4-4 8-9 8a9.9 9.9 0 01-4.3-.9L3 20l1.4-3.7A7.4 7.4 0 013 12c0-4.4 4-8 9-8s9 3.6 9 8z" /></svg>
+                                Enviar pelo WhatsApp
+                            </x-button>
+                        @endif
+                        @if ($quote->customer->email)
+                            <x-button variant="secondary" wire:click="emailLink" wire:loading.attr="disabled" wire:target="emailLink">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.9 5.3a2 2 0 002.2 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                                Enviar por e-mail
+                            </x-button>
+                        @endif
+                    </div>
+                </section>
+            @endif
+
+            @if ($approvedTotals)
+                <section class="card p-5 text-sm" aria-labelledby="answer-title">
+                    <h2 id="answer-title" class="font-semibold text-ink-900">Resposta do cliente</h2>
+                    <dl class="mt-4 space-y-3">
+                        <div class="flex justify-between text-base font-semibold text-ink-900">
+                            <dt>Total aprovado</dt><dd class="tabular-nums">{{ $approvedTotals->total()->format() }}</dd>
+                        </div>
+                        @unless ($approvedTotals->discount->isZero())
+                            <div class="flex justify-between text-xs"><dt class="text-ink-400">desconto proporcional aos itens aprovados</dt><dd class="text-ink-400 tabular-nums">-{{ $approvedTotals->discount->format() }}</dd></div>
+                        @endunless
+                        <div>
+                            <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Respondido em</dt>
+                            <dd class="mt-0.5 text-ink-800">{{ $quote->decided_at?->format('d/m/Y H:i') }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Endereço IP</dt>
+                            <dd class="mt-0.5 font-mono text-xs text-ink-800">{{ $quote->decided_ip ?? 'Não registrado' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Navegador</dt>
+                            <dd class="mt-0.5 text-xs break-words text-ink-800">{{ $quote->decided_user_agent ?? 'Não registrado' }}</dd>
+                        </div>
+                    </dl>
+                </section>
+            @endif
 
             <section class="card p-5 text-sm" aria-labelledby="details-title">
                 <h2 id="details-title" class="font-semibold text-ink-900">Detalhes</h2>
