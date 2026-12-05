@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Api\WorkshopTokens;
 use App\Enums\ServiceOrderStatus;
 use App\Models\ServiceOrder;
 use App\Models\User;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -50,6 +53,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('receive-payments', fn (User $user): bool => $user->role->canReceivePayments());
         Gate::define('deliver-with-balance', fn (User $user): bool => $user->role->canDeliverWithBalance());
 
+        // API tokens act for the whole workshop: only owners issue and revoke them.
+        Gate::define('manage-api-tokens', fn (User $user): bool => $user->role->canManageTeam());
+
+        // Defence in depth: tokens are revoked when their owner is demoted or deactivated,
+        // and a token whose owner no longer qualifies never authenticates anyway.
+        Sanctum::authenticateAccessTokensUsing(fn (PersonalAccessToken $token, bool $isValid): bool => $isValid
+            && $token->tokenable instanceof User
+            && $token->tokenable->isActive()
+            && $token->tokenable->isOwner());
+
         Gate::define('manage-service-orders', fn (User $user): bool => $user->role->canManageServiceOrders());
 
         // A mechanic only knows about the orders assigned to them: anything else is a 404, not a 403.
@@ -76,6 +89,9 @@ class AppServiceProvider extends ServiceProvider
         Route::pattern('quote', '[0-9]+');
         Route::pattern('order', '[0-9]+');
         Route::pattern('payment', '[0-9]+');
+        Route::pattern('apiToken', '[0-9]+');
+        Route::pattern('vehicle', '[0-9]+');
+        Route::pattern('serviceOrder', '[0-9]+');
         Route::model('order', ServiceOrder::class);
 
         // Users are not workshop-scoped (login needs them), so team routes bind
@@ -84,6 +100,20 @@ class AppServiceProvider extends ServiceProvider
             ->where('workshop_id', $this->app->make(CurrentWorkshop::class)->id())
             ->whereKey($value)
             ->firstOrFail());
+
+        // Tokens are not workshop-scoped either: bind only those issued inside the workshop.
+        Route::bind('apiToken', fn (string $value): PersonalAccessToken => WorkshopTokens::query($this->app->make(CurrentWorkshop::class)->id())
+            ->whereKey($value)
+            ->firstOrFail());
+
+        // API: per token, so one noisy integration cannot starve the others of the same workshop.
+        RateLimiter::for('api', function (Request $request): Limit {
+            $token = $request->user()?->currentAccessToken();
+
+            return Limit::perMinute(60)->by(
+                $token instanceof PersonalAccessToken ? 'token:'.$token->getKey() : 'ip:'.$request->ip(),
+            );
+        });
 
         // Creating accounts is cheap for bots: a few sign ups per visitor and minute is plenty.
         RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(3)->by((string) $request->ip()));

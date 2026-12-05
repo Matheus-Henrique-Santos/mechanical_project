@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property int $id
@@ -24,11 +25,14 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Workshop $workshop
+ *
+ * API tokens belong to the owner who issued them and die with that role: demoting
+ * or deactivating the owner revokes every token they issued.
  */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use Auditable, HasFactory, Notifiable;
+    use Auditable, HasApiTokens, HasFactory, Notifiable;
 
     /** workshop_id and role are never taken from user input: they are set by the code that creates the user. */
     protected $fillable = ['name', 'email', 'password'];
@@ -47,6 +51,15 @@ class User extends Authenticatable
         static::updating(function (User $user): void {
             if ($user->isDirty('workshop_id')) {
                 throw TenancyViolation::tenantChange(User::class);
+            }
+        });
+
+        static::updated(function (User $user): void {
+            $demoted = $user->wasChanged('role') && $user->role !== WorkshopRole::Owner;
+            $deactivated = $user->wasChanged('deactivated_at') && $user->deactivated_at !== null;
+
+            if ($demoted || $deactivated) {
+                $user->tokens()->delete();
             }
         });
     }

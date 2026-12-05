@@ -10,6 +10,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\QuoteApprovalController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\ServiceOrderController;
+use App\Http\Controllers\Team\ApiTokenController;
 use App\Http\Controllers\Team\InvitationController;
 use App\Http\Controllers\Team\MemberController;
 use App\Http\Controllers\Team\TeamController;
@@ -89,5 +90,12 @@ Route::middleware('auth')->group(function () {
         Route::patch('/membros/{member}', [MemberController::class, 'update'])->name('members.update');
         Route::post('/membros/{member}/desativar', [MemberController::class, 'deactivate'])->name('members.deactivate');
         Route::post('/membros/{member}/reativar', [MemberController::class, 'reactivate'])->name('members.reactivate');
+    });
+
+    // Tokens for integrations with /api/v1: owners only.
+    Route::middleware('can:manage-api-tokens')->prefix('equipe/tokens')->name('team.tokens.')->group(function () {
+        Route::get('/', [ApiTokenController::class, 'index'])->name('index');
+        Route::post('/', [ApiTokenController::class, 'store'])->name('store');
+        Route::delete('/{apiToken}', [ApiTokenController::class, 'destroy'])->name('destroy');
     });
 });

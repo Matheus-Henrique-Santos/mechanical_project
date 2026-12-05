@@ -4,7 +4,12 @@
             <p class="text-sm font-medium text-ink-500">{{ auth()->user()->workshop->name }}</p>
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink-900">Equipe</h1>
         </div>
-        <p class="text-sm text-ink-500">{{ $members->where('deactivated_at', null)->count() }} {{ $members->where('deactivated_at', null)->count() === 1 ? 'pessoa' : 'pessoas' }} com acesso</p>
+        <div class="flex flex-wrap items-center gap-4">
+            <p class="text-sm text-ink-500">{{ $members->where('deactivated_at', null)->count() }} {{ $members->where('deactivated_at', null)->count() === 1 ? 'pessoa' : 'pessoas' }} com acesso</p>
+            @can('manage-api-tokens')
+                <x-button :href="route('team.tokens.index')" variant="secondary" class="py-2">Tokens de API</x-button>
+            @endcan
+        </div>
     </div>
 
     @error('team')
