@@ -1,0 +1,195 @@
+import { expect, test } from '@playwright/test';
+import { DEV_LOGIN, expectNoHorizontalScroll, selectByText, shot, signIn } from './helpers';
+
+/**
+ * The main flows of Torque against the Docker stack, as the development user
+ * (Matheus / 123, owner of the seeded demo workshop): customer, quote, the
+ * customer's answer through the signed link, service order, stock, payment,
+ * delivery, the API with a token made on screen, and every screen on a phone.
+ */
+test.describe.configure({ mode: 'serial' });
+
+const SUFFIX = Date.now().toString().slice(-6);
+const CUSTOMER = `Cliente E2E ${SUFFIX}`;
+
+test.beforeEach(({ page }) => {
+    // Livewire actions guarded with wire:confirm open a native dialog.
+    page.on('dialog', (dialog) => dialog.accept());
+});
+
+test('the login page refuses a wrong password with a generic message', async ({ page }) => {
+    await page.goto('/entrar');
+    await shot(page, '01-login');
+
+    await page.getByLabel('Usuário ou e-mail').fill(DEV_LOGIN.username);
+    await page.getByLabel('Senha').fill('errada');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+
+    await expect(page.getByText('Usuário, e-mail ou senha incorretos.')).toBeVisible();
+    await expect(page).toHaveURL(/\/entrar$/);
+    await shot(page, '02-login-error');
+});
+
+test('Matheus signs in by user name and lands on the demo workshop dashboard', async ({ page }) => {
+    await signIn(page, 'matheus');
+
+    await expect(page.getByText('Auto Center Demonstração').first()).toBeVisible();
+    await expect(page.getByText('Recebido').first()).toBeVisible();
+    await shot(page, '03-dashboard');
+});
+
+test('registers a customer, refusing an invalid CPF first', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/clientes');
+    await expect(page.getByText('Ana Souza')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Novo cliente' }).click();
+    const form = page.getByRole('dialog');
+    await form.getByLabel('Nome').fill(CUSTOMER);
+    await form.getByLabel('CPF').fill('111.111.111-11');
+    await form.getByLabel('Telefone').fill('(11) 91234-5678');
+    await form.getByRole('button', { name: 'Salvar' }).click();
+    await expect(form.locator('[aria-invalid="true"]').first()).toBeVisible();
+    await shot(page, '04-customer-invalid-cpf');
+
+    await form.getByLabel('CPF').fill('529.982.247-25');
+    await form.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByText(CUSTOMER).first()).toBeVisible();
+    await shot(page, '05-customer-saved');
+});
+
+test('quote → customer approves by link → service order → stock → payment → delivery', async ({ page, browser }) => {
+    await signIn(page);
+
+    // Draft quote for a demo customer and vehicle.
+    await page.goto('/orcamentos');
+    await page.getByRole('button', { name: 'Novo orçamento' }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel('Cliente').fill('Ana');
+    await modal.getByRole('button', { name: /Ana Souza/ }).click();
+    await selectByText(modal.getByLabel('Veículo'), 'Gol');
+    await modal.getByRole('button', { name: 'Criar rascunho' }).click();
+    await expect(page).toHaveURL(/\/orcamentos\/\d+$/);
+
+    // One service and one part from the catalog.
+    await selectByText(page.locator('#catalog-id'), 'Troca de óleo e filtro');
+    await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await expect(page.getByRole('cell', { name: /Troca de óleo e filtro/ }).first()).toBeVisible();
+
+    await page.getByRole('radiogroup', { name: 'Tipo de item' }).getByText('Peça').click();
+    await selectByText(page.locator('#catalog-id'), 'FO-001');
+    await page.locator('#item-quantity').fill('1');
+    await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await expect(page.getByRole('cell', { name: /Filtro de óleo/ }).first()).toBeVisible();
+    await shot(page, '06-quote-draft');
+
+    await page.getByRole('button', { name: 'Marcar como enviado' }).click();
+    const link = page.locator('#approval-url');
+    await expect(link).toBeVisible();
+    const approvalUrl = await link.inputValue();
+    expect(approvalUrl).toContain('signature=');
+    await shot(page, '07-quote-sent');
+
+    // The customer answers from a fresh browser, without signing in.
+    const customer = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-BR' });
+    const publicPage = await customer.newPage();
+    await publicPage.goto(new URL(approvalUrl).pathname + new URL(approvalUrl).search);
+    await shot(publicPage, '08-approval-page-phone');
+    await expectNoHorizontalScroll(publicPage);
+    await publicPage.getByRole('button', { name: 'Enviar resposta' }).click();
+    await expect(publicPage.getByText('Resposta recebida. A oficina já foi avisada.')).toBeVisible();
+    await shot(publicPage, '09-approval-answered-phone');
+
+    // A tampered link is refused.
+    const tampered = await publicPage.goto(new URL(approvalUrl).pathname + new URL(approvalUrl).search.replace(/signature=./, 'signature=0'));
+    expect(tampered?.status()).toBe(403);
+    await customer.close();
+
+    // Back at the shop: open the service order from the approved quote.
+    await page.reload();
+    await expect(page.getByText('Resposta do cliente')).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir ordem de serviço' }).click();
+    await expect(page).toHaveURL(/\/ordens\/\d+$/);
+    const orderUrl = page.url();
+
+    await page.getByRole('button', { name: 'Iniciar serviço' }).click();
+    await expect(page.getByRole('button', { name: 'Marcar como pronta' })).toBeVisible();
+    await shot(page, '10-order-in-progress');
+
+    // Starting the job took the filter off the shelf (12 → 11).
+    await page.goto('/estoque');
+    await expect(page.locator('tr', { hasText: 'FO-001' }).first()).toContainText('11');
+    await shot(page, '11-stock');
+
+    await page.goto(orderUrl);
+    await page.getByRole('button', { name: 'Marcar como pronta' }).click();
+    await expect(page.getByRole('button', { name: 'Entregar ao cliente' })).toBeVisible();
+
+    // Delivery waits for payment: receive the whole balance by Pix.
+    await page.getByRole('button', { name: 'Receber' }).click();
+    const pay = page.getByRole('dialog');
+    await pay.getByText('Pix', { exact: true }).click();
+    await shot(page, '12-payment-modal');
+    await pay.getByRole('button', { name: 'Confirmar recebimento' }).click();
+    await expect(pay).toBeHidden();
+
+    await page.getByRole('button', { name: 'Entregar ao cliente' }).click();
+    await expect(page.getByText('Entregue').first()).toBeVisible();
+    await shot(page, '13-order-delivered');
+
+    await page.goto('/caixa');
+    await expect(page.getByText('Pix').first()).toBeVisible();
+    await shot(page, '14-cash-of-the-day');
+});
+
+test('issues an API token on screen and the API honours its permissions', async ({ page, request }) => {
+    await signIn(page);
+    await page.goto('/equipe/tokens');
+    await page.getByLabel('Nome da integração').fill(`e2e ${SUFFIX}`);
+    await page.getByLabel(/Ler clientes/).check();
+    await page.getByRole('button', { name: 'Criar token' }).click();
+
+    const secret = (await page.locator('[data-token]').innerText()).trim();
+    expect(secret).toMatch(/^\d+\|tq_/);
+    await shot(page, '15-token-created');
+
+    const headers = { Accept: 'application/json', Authorization: `Bearer ${secret}` };
+
+    expect((await request.get('/api/v1/customers', { headers: { Accept: 'application/json' } })).status()).toBe(401);
+
+    const customers = await request.get('/api/v1/customers', { headers });
+    expect(customers.status()).toBe(200);
+    expect(((await customers.json()) as { data: unknown[] }).data.length).toBeGreaterThanOrEqual(4);
+
+    expect((await request.get('/api/v1/service-orders', { headers })).status()).toBe(403);
+});
+
+const SCREENS = [
+    '/painel', '/clientes', '/orcamentos', '/ordens', '/agenda', '/estoque', '/catalogo/servicos',
+    '/catalogo/pecas', '/caixa', '/lembretes', '/auditoria', '/equipe', '/equipe/tokens',
+];
+
+test('every screen opens on desktop', async ({ page }) => {
+    await signIn(page);
+
+    for (const [index, path] of SCREENS.entries()) {
+        const response = await page.goto(path);
+        expect(response?.status(), path).toBe(200);
+        await shot(page, `20-desktop-${String(index).padStart(2, '0')}${path.replaceAll('/', '-')}`);
+    }
+});
+
+test('every screen fits a phone without sideways scrolling', async ({ browser }) => {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+    const page = await phone.newPage();
+    await signIn(page);
+
+    for (const [index, path] of SCREENS.entries()) {
+        const response = await page.goto(path);
+        expect(response?.status(), path).toBe(200);
+        await shot(page, `30-phone-${String(index).padStart(2, '0')}${path.replaceAll('/', '-')}`);
+        await expectNoHorizontalScroll(page);
+    }
+
+    await phone.close();
+});
