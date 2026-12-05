@@ -71,6 +71,7 @@ class ServiceOrderPayments extends Component
     public function receive(Cashier $cashier): void
     {
         Gate::authorize('receive-payments');
+        $this->resetErrorBag();
 
         $method = PaymentMethod::tryFrom($this->method);
         $amount = Money::tryParse($this->amount);
@@ -111,6 +112,7 @@ class ServiceOrderPayments extends Component
     public function refund(Cashier $cashier): void
     {
         Gate::authorize('receive-payments');
+        $this->resetErrorBag();
 
         $payment = Payment::query()->where('service_order_id', $this->order->id)->findOrFail((int) $this->refundId);
 
