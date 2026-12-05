@@ -65,7 +65,9 @@ it('seeds nothing in production: no development login (not even with the flag on
     app()->detectEnvironment(fn () => 'production');
     config(['app.dev_seed_user' => true]);
 
-    $this->seed(DatabaseSeeder::class);
+    // Called directly: through `db:seed` it would stop at the production
+    // confirmation and the test would pass without the seeder ever running.
+    app(DatabaseSeeder::class)->setContainer(app())->__invoke();
 
     expect(devUser())->toBeNull()
         ->and(User::query()->count())->toBe(0)
