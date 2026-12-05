@@ -71,6 +71,18 @@ enum WorkshopRole: string
         return $this !== self::Mechanic;
     }
 
+    /** Books bays for cars and manages the boxes. Mechanics read the agenda to know where to work. */
+    public function canManageSchedule(): bool
+    {
+        return $this !== self::Mechanic;
+    }
+
+    /** Changes how the workshop itself runs: opening hours and working days. */
+    public function canManageWorkshop(): bool
+    {
+        return $this === self::Owner;
+    }
+
     /**
      * @return array<string, string>
      */

@@ -20,6 +20,9 @@ use Illuminate\Support\Str;
  * @property string|null $phone digits only, with area code
  * @property int $last_quote_number last quote number handed out
  * @property int $last_service_order_number last service order number handed out
+ * @property string $opens_at "HH:MM" (or "HH:MM:SS" as PostgreSQL returns it), see App\Agenda\OpeningHours
+ * @property string $closes_at
+ * @property string $working_days ISO days of the week, "1,2,3,4,5,6"
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -29,6 +32,13 @@ class Workshop extends Model
     use HasFactory;
 
     protected $fillable = ['name', 'cnpj', 'phone'];
+
+    /** Mirrors the column defaults, so a workshop created in this request already knows its hours. */
+    protected $attributes = [
+        'opens_at' => '08:00',
+        'closes_at' => '18:00',
+        'working_days' => '1,2,3,4,5,6',
+    ];
 
     protected static function booted(): void
     {
