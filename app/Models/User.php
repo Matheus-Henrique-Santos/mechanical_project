@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $deactivated_at
  * @property string $password
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -50,6 +51,11 @@ class User extends Authenticatable
         return $this->belongsTo(Workshop::class);
     }
 
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
+    }
+
     public function isOwner(): bool
     {
         return $this->role === WorkshopRole::Owner;
@@ -62,6 +68,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'deactivated_at' => 'datetime',
             'password' => 'hashed',
             'role' => WorkshopRole::class,
         ];

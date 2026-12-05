@@ -4,7 +4,7 @@ Cada item é entregue com testes, CI verde e critérios de aceite definidos ante
 O porquê da reescrita está em [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md).
 
 - [x] 1. Modernização: Laravel 13, PostgreSQL, Pest/Pint/Larastan, CI; cadastro da oficina com o proprietário e isolamento *fail-closed* por oficina
-- [ ] 2. Equipe: convites, papéis (proprietário, consultor técnico, mecânico) e Policies
+- [x] 2. Equipe: convites, papéis (proprietário, consultor técnico, mecânico) e Policies
 - [ ] 3. Clientes (CPF/CNPJ) e veículos (placa antiga e Mercosul, quilometragem, histórico por placa)
 - [ ] 4. Catálogo: serviços de mão de obra (preço e tempo padrão) e peças (SKU, custo e preço em centavos, estoque mínimo)
 - [ ] 5. Estoque: razão de movimentações *append-only*, custo médio, alerta abaixo do mínimo

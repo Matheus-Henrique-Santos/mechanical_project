@@ -37,6 +37,26 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => ['role' => $role]);
     }
 
+    public function owner(): static
+    {
+        return $this->role(WorkshopRole::Owner);
+    }
+
+    public function advisor(): static
+    {
+        return $this->role(WorkshopRole::Advisor);
+    }
+
+    public function mechanic(): static
+    {
+        return $this->role(WorkshopRole::Mechanic);
+    }
+
+    public function deactivated(): static
+    {
+        return $this->state(fn (array $attributes) => ['deactivated_at' => now()]);
+    }
+
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [

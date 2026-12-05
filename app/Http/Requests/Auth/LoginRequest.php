@@ -61,7 +61,10 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        // Deactivated members are treated like unknown credentials: nothing tells an outsider the account exists.
+        $credentials = [...$this->only('email', 'password'), 'deactivated_at' => null];
+
+        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($key);
 
             throw ValidationException::withMessages(['email' => 'E-mail ou senha incorretos.']);

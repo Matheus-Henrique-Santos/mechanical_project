@@ -1,8 +1,12 @@
 <?php
 
+use App\Http\Controllers\Auth\AcceptInvitationController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Team\InvitationController;
+use App\Http\Controllers\Team\MemberController;
+use App\Http\Controllers\Team\TeamController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/painel');
@@ -15,10 +19,28 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/entrar', [SessionController::class, 'create'])->name('login');
     Route::post('/entrar', [SessionController::class, 'store'])->name('login.store');
+
+    // Links from invitation e-mails: temporary signed URLs, single use.
+    Route::middleware('signed')->group(function () {
+        Route::get('/convites/{invitation}', [AcceptInvitationController::class, 'show'])->name('invitations.accept');
+        Route::post('/convites/{invitation}', [AcceptInvitationController::class, 'store'])
+            ->middleware('throttle:registration')
+            ->name('invitations.accept.store');
+    });
 });
 
 Route::middleware('auth')->group(function () {
     Route::post('/sair', [SessionController::class, 'destroy'])->name('logout');
 
     Route::get('/painel', DashboardController::class)->name('dashboard');
+
+    Route::get('/equipe', TeamController::class)->middleware('can:view-team')->name('team.index');
+
+    Route::middleware('can:manage-team')->prefix('equipe')->name('team.')->group(function () {
+        Route::post('/convites', [InvitationController::class, 'store'])->name('invitations.store');
+        Route::delete('/convites/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
+        Route::patch('/membros/{member}', [MemberController::class, 'update'])->name('members.update');
+        Route::post('/membros/{member}/desativar', [MemberController::class, 'deactivate'])->name('members.deactivate');
+        Route::post('/membros/{member}/reativar', [MemberController::class, 'reactivate'])->name('members.reactivate');
+    });
 });

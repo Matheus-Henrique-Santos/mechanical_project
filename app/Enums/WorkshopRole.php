@@ -25,4 +25,30 @@ enum WorkshopRole: string
             self::Mechanic => 'Mecânico',
         };
     }
+
+    /** Sees who is on the team. Mechanics work from their own service orders instead. */
+    public function canViewTeam(): bool
+    {
+        return $this !== self::Mechanic;
+    }
+
+    /** Invites people, changes roles and deactivates members. */
+    public function canManageTeam(): bool
+    {
+        return $this === self::Owner;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        $options = [];
+
+        foreach (self::cases() as $role) {
+            $options[$role->value] = $role->label();
+        }
+
+        return $options;
+    }
 }
