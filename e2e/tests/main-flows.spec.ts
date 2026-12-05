@@ -123,9 +123,10 @@ test('quote → customer approves by link → service order → stock → paymen
 
     await page.goto(orderUrl);
     await page.getByRole('button', { name: 'Marcar como pronta' }).click();
-    await expect(page.getByRole('button', { name: 'Entregar ao cliente' })).toBeVisible();
+    // With a balance due, only the owner's override is offered.
+    await expect(page.getByRole('button', { name: 'Entregar com saldo' })).toBeVisible();
 
-    // Delivery waits for payment: receive the whole balance by Pix.
+    // Receive the whole balance by Pix; then the plain delivery appears.
     await page.getByRole('button', { name: 'Receber' }).click();
     const pay = page.getByRole('dialog');
     await pay.getByText('Pix', { exact: true }).click();
