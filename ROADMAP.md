@@ -10,7 +10,7 @@ O porquê da reescrita está em [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md).
 - [x] 5. Estoque: razão de movimentações *append-only*, custo médio, alerta abaixo do mínimo
 - [x] 6. Orçamentos: itens de peça e serviço, descontos, validade, totais em centavos e PDF
 - [x] 7. Aprovação do cliente por link assinado, item a item, com registro de quando e de onde
-- [ ] 8. Ordem de serviço: aberta a partir do orçamento aprovado, etapas do pátio, mecânico responsável e baixa de peças idempotente
+- [x] 8. Ordem de serviço: aberta a partir do orçamento aprovado, etapas do pátio, mecânico responsável e baixa de peças idempotente
 - [ ] 9. Agenda da oficina: boxes e elevadores sem reserva sobreposta (garantida no banco)
 - [ ] 10. Recebimentos: formas de pagamento, parcelas, recibo e caixa do dia
 - [ ] 11. Revisões e garantia: lembretes por data e quilometragem, gerados por agendamento idempotente

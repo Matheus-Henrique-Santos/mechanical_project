@@ -4,12 +4,16 @@ namespace App\Livewire\Quotes;
 
 use App\Enums\QuoteStatus;
 use App\Exceptions\QuoteRuleViolation;
+use App\Exceptions\ServiceOrderRuleViolation;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Models\Part;
 use App\Models\Quote;
 use App\Models\Service;
+use App\Models\ServiceOrder;
+use App\Models\User;
 use App\Notifications\QuoteApprovalRequested;
 use App\Quotes\QuoteBook;
+use App\ServiceOrders\ServiceOrderDesk;
 use App\Support\Money;
 use App\Support\Quantity;
 use Illuminate\Contracts\View\View;
@@ -130,6 +134,25 @@ class QuoteEditor extends Component
     }
 
     /** E-mails the customer the signed link to answer; only while the quote waits for an answer. */
+    /** Approved quote → service order with the approved lines. Opening twice lands on the same order. */
+    public function openServiceOrder(ServiceOrderDesk $desk): void
+    {
+        Gate::authorize('manage-service-orders');
+
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        try {
+            $order = $desk->openFromQuote($this->quote, $actor);
+        } catch (ServiceOrderRuleViolation $violation) {
+            $this->complain($violation->getMessage());
+
+            return;
+        }
+
+        $this->redirectRoute('service-orders.show', $order);
+    }
+
     public function emailLink(): void
     {
         Gate::authorize('manage-quotes');
@@ -178,6 +201,7 @@ class QuoteEditor extends Component
         return view('livewire.quotes.quote-editor', [
             'totals' => $this->quote->totals(),
             'approvedTotals' => $this->quote->isAnswered() ? $this->quote->approvedTotals() : null,
+            'serviceOrder' => $status === QuoteStatus::Approved ? ServiceOrder::query()->where('quote_id', $this->quote->id)->first() : null,
             'status' => $status,
             'options' => $options,
             'approvalUrl' => $approvalUrl,

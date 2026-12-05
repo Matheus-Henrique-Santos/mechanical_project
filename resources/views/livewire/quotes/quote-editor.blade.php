@@ -187,6 +187,17 @@
             @if ($approvedTotals)
                 <section class="card p-5 text-sm" aria-labelledby="answer-title">
                     <h2 id="answer-title" class="font-semibold text-ink-900">Resposta do cliente</h2>
+                    @if ($status === \App\Enums\QuoteStatus::Approved)
+                        <div class="mt-4 rounded-2xl border border-success-100 bg-success-50 p-4">
+                            @if ($serviceOrder)
+                                <p class="text-success-700">Virou a <span class="font-semibold">OS {{ $serviceOrder->formattedNumber() }}</span> · {{ $serviceOrder->status->label() }}</p>
+                                <x-button variant="secondary" :href="route('service-orders.show', $serviceOrder)" class="mt-3 w-full">Ver ordem de serviço</x-button>
+                            @else
+                                <p class="text-success-700">Aprovado pelo cliente. Abra a OS com os itens aprovados para o carro entrar no pátio.</p>
+                                <x-button wire:click="openServiceOrder" wire:loading.attr="disabled" wire:target="openServiceOrder" class="mt-3 w-full">Abrir ordem de serviço</x-button>
+                            @endif
+                        </div>
+                    @endif
                     <dl class="mt-4 space-y-3">
                         <div class="flex justify-between text-base font-semibold text-ink-900">
                             <dt>Total aprovado</dt><dd class="tabular-nums">{{ $approvedTotals->total()->format() }}</dd>
