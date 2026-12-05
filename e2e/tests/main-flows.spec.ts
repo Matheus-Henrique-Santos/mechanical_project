@@ -192,5 +192,17 @@ test('every screen fits a phone without sideways scrolling', async ({ browser })
         await expectNoHorizontalScroll(page);
     }
 
+    // Lists stay usable: the quote shows its customer in full, the catalog's row actions are reachable.
+    await page.goto('/orcamentos');
+    const customerName = page.locator('[data-quote-customer] p').first();
+    await expect(customerName).toHaveText('Ana Souza');
+    expect(await customerName.evaluate((el) => el.scrollWidth <= el.clientWidth), 'customer name is cut').toBe(true);
+
+    await page.goto('/catalogo/servicos');
+    const deactivate = page.getByRole('button', { name: 'Desativar' }).first();
+    await deactivate.scrollIntoViewIfNeeded();
+    await expect(deactivate).toBeInViewport();
+    await shot(page, '31-phone-catalog-actions');
+
     await phone.close();
 });

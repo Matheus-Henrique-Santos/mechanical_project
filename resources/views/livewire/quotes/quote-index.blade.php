@@ -41,15 +41,18 @@
                 <li wire:key="quote-{{ $quote->id }}">
                     <a href="{{ route('quotes.show', $quote) }}" class="flex flex-wrap items-center gap-4 px-5 py-4 transition hover:bg-ink-50">
                         <span class="grid h-10 min-w-16 shrink-0 place-items-center rounded-2xl bg-brand-50 px-2 font-mono text-xs font-semibold text-brand-700">{{ $quote->formattedNumber() }}</span>
-                        <div class="min-w-0 flex-1">
+                        <div class="min-w-0 flex-1" data-quote-customer>
                             <p class="truncate font-semibold text-ink-900">{{ $quote->customer->name }}</p>
                             <p class="truncate text-sm text-ink-500">
                                 <span class="font-mono">{{ $quote->vehicle->licensePlate()->formatted() }}</span> · {{ $quote->vehicle->brand }} {{ $quote->vehicle->model }}
                                 · válido até {{ $quote->valid_until->format('d/m/Y') }}
                             </p>
                         </div>
-                        <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $state->badgeClasses() }}">{{ $state->label() }}</span>
-                        <span class="w-28 text-right font-semibold text-ink-900 tabular-nums">{{ $quote->totals()->total()->format() }}</span>
+                        {{-- On phones status and total get a row of their own, under the customer, so the name is never cut to "A…". --}}
+                        <div class="flex w-full items-center justify-between gap-4 pl-20 sm:w-auto sm:justify-end sm:pl-0">
+                            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $state->badgeClasses() }}">{{ $state->label() }}</span>
+                            <span class="text-right font-semibold text-ink-900 tabular-nums sm:w-28">{{ $quote->totals()->total()->format() }}</span>
+                        </div>
                     </a>
                 </li>
             @endforeach

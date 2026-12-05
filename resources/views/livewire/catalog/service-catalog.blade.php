@@ -38,7 +38,7 @@
             @endif
         </section>
     @else
-        <div class="card overflow-hidden">
+        <div class="card overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-ink-200/70 bg-ink-50 text-xs font-semibold tracking-wide text-ink-500 uppercase">
                     <tr>
