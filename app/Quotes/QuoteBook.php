@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Quotes;
+
+use App\Enums\QuoteItemKind;
+use App\Enums\QuoteStatus;
+use App\Exceptions\QuoteRuleViolation;
+use App\Models\Customer;
+use App\Models\Part;
+use App\Models\Quote;
+use App\Models\QuoteItem;
+use App\Models\Service;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\Workshop;
+use App\Support\Money;
+use App\Support\Quantity;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The only writer of quotes. Numbers are handed out with the workshop row locked
+ * (sequential, no gaps, even with two advisors saving at once) and every change
+ * re-reads the quote locked, so nothing slips into a quote that was just sent.
+ */
+final class QuoteBook
+{
+    public function open(Customer $customer, Vehicle $vehicle, int $validDays, ?User $actor = null, ?string $notes = null): Quote
+    {
+        if ($vehicle->customer_id !== $customer->id) {
+            throw QuoteRuleViolation::vehicleOfAnotherCustomer();
+        }
+
+        return DB::transaction(function () use ($customer, $vehicle, $validDays, $actor, $notes): Quote {
+            $workshop = Workshop::query()->whereKey($customer->workshop_id)->lockForUpdate()->firstOrFail();
+            $workshop->last_quote_number++;
+            $workshop->save();
+
+            $quote = new Quote([
+                'customer_id' => $customer->id,
+                'vehicle_id' => $vehicle->id,
+                'mileage' => $vehicle->mileage,
+                'valid_until' => Carbon::today()->addDays($validDays),
+                'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : null,
+            ]);
+            $quote->number = $workshop->last_quote_number;
+            $quote->created_by = $actor?->id;
+            $quote->save();
+
+            return $quote;
+        });
+    }
+
+    public function addPart(Quote $quote, Part $part, Quantity $quantity, Money $discount): QuoteItem
+    {
+        if (! $part->active) {
+            throw QuoteRuleViolation::inactive($part->name);
+        }
+
+        if (! $part->unit->allowsFractions() && ! $quantity->isWhole()) {
+            throw QuoteRuleViolation::fraction($part->name);
+        }
+
+        return $this->addLine($quote, QuoteItemKind::Part, $part->id, "{$part->name} ({$part->sku})", $quantity, $part->price, $discount);
+    }
+
+    public function addService(Quote $quote, Service $service, Quantity $quantity, Money $discount): QuoteItem
+    {
+        if (! $service->active) {
+            throw QuoteRuleViolation::inactive($service->name);
+        }
+
+        return $this->addLine($quote, QuoteItemKind::Service, $service->id, $service->name, $quantity, $service->price, $discount);
+    }
+
+    public function removeItem(Quote $quote, int $itemId): void
+    {
+        $this->editDraft($quote, function (Quote $locked) use ($itemId): void {
+            $locked->items()->whereKey($itemId)->firstOrFail()->delete();
+        });
+    }
+
+    public function setDiscount(Quote $quote, Money $discount): void
+    {
+        $this->editDraft($quote, function (Quote $locked) use ($discount): void {
+            if ($discount->isNegative() || $discount->cents > $locked->totals()->subtotal()->cents) {
+                throw QuoteRuleViolation::discountAboveSubtotal();
+            }
+
+            $locked->discount = $discount;
+            $locked->save();
+        });
+    }
+
+    /** Draft → sent. Prices are frozen from here on. */
+    public function send(Quote $quote): void
+    {
+        $this->editDraft($quote, function (Quote $locked): void {
+            if ($locked->items->isEmpty()) {
+                throw QuoteRuleViolation::empty();
+            }
+
+            $locked->status = QuoteStatus::Sent;
+            $locked->sent_at = Carbon::now();
+            $locked->save();
+        });
+    }
+
+    private function addLine(Quote $quote, QuoteItemKind $kind, int $catalogId, string $description, Quantity $quantity, Money $unitPrice, Money $discount): QuoteItem
+    {
+        if (! $quantity->isPositive()) {
+            throw new QuoteRuleViolation('Informe uma quantidade maior que zero.');
+        }
+
+        if ($discount->isNegative() || $discount->cents > $quantity->times($unitPrice)->cents) {
+            throw QuoteRuleViolation::discountAboveLine();
+        }
+
+        return $this->editDraft($quote, function (Quote $locked) use ($kind, $catalogId, $description, $quantity, $unitPrice, $discount): QuoteItem {
+            return $locked->items()->create([
+                'kind' => $kind,
+                'part_id' => $kind === QuoteItemKind::Part ? $catalogId : null,
+                'service_id' => $kind === QuoteItemKind::Service ? $catalogId : null,
+                'description' => mb_substr($description, 0, 160),
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'discount' => $discount,
+                'position' => (int) QuoteItem::query()->where('quote_id', $locked->id)->max('position') + 1,
+            ]);
+        });
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  callable(Quote): TResult  $change
+     * @return TResult
+     */
+    private function editDraft(Quote $quote, callable $change): mixed
+    {
+        $result = DB::transaction(function () use ($quote, $change): mixed {
+            $locked = Quote::query()->whereKey($quote->id)->lockForUpdate()->firstOrFail();
+            $locked->load('items');
+
+            if (! $locked->isDraft()) {
+                throw QuoteRuleViolation::notDraft();
+            }
+
+            return $change($locked);
+        });
+
+        // The caller's instance (a screen, a test) sees the change, lines included.
+        $quote->refresh()->load('items');
+
+        return $result;
+    }
+}
