@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Inventory;
+
+use App\Enums\StockMovementType;
+use App\Exceptions\StockRuleViolation;
+use App\Models\Part;
+use App\Models\StockMovement;
+use App\Models\User;
+use App\Support\Money;
+use App\Support\Quantity;
+use Illuminate\Support\Facades\DB;
+use OverflowException;
+
+/**
+ * The only writer of stock movements.
+ *
+ * Every movement runs in a transaction that first locks the part row, so two people
+ * (or a person and a service order) taking the last unit at the same time are
+ * serialized: the second one sees the new balance and is refused instead of driving
+ * it negative. The balance itself is never stored, only summed from the movements.
+ */
+final class StockLedger
+{
+    /**
+     * Parts arriving at a purchase cost. Updates the moving average and the part's
+     * catalog cost (what the shop pays now).
+     */
+    public function receive(Part $part, Quantity $quantity, Money $unitCost, ?string $reason = null, ?User $actor = null): StockMovement
+    {
+        return $this->record($part, function (Part $part, StockLevel $level) use ($quantity, $unitCost, $reason, $actor): StockMovement {
+            $this->guardQuantity($part, $quantity);
+
+            $movement = $this->write($part, StockMovementType::Entry, $quantity, $unitCost, $this->averageAfterEntry($level, $quantity, $unitCost), $reason, null, $actor);
+
+            $part->cost = $unitCost;
+            $part->save();
+
+            return $movement;
+        });
+    }
+
+    /**
+     * Parts leaving the shelf. With a reference (e.g. "service-order-item:42") the
+     * call is idempotent: repeating it returns the movement already recorded.
+     */
+    public function issue(Part $part, Quantity $quantity, string $reason, ?string $reference = null, ?User $actor = null): StockMovement
+    {
+        return $this->record($part, function (Part $part, StockLevel $level) use ($quantity, $reason, $reference, $actor): StockMovement {
+            if ($reference !== null) {
+                $existing = StockMovement::query()->where('reference', $reference)->first();
+
+                if ($existing !== null) {
+                    return $existing;
+                }
+            }
+
+            $this->guardQuantity($part, $quantity);
+            $this->guardReason($reason);
+
+            if ($level->balance->lessThan($quantity)) {
+                throw StockRuleViolation::insufficient($part, $level->balance, $quantity);
+            }
+
+            return $this->write($part, StockMovementType::Exit, $quantity->negate(), $level->averageCost, $level->averageCost, trim($reason), $reference, $actor);
+        });
+    }
+
+    /**
+     * Brings the books in line with a physical count. Returns null when the count
+     * already matches. Differences are valued at the average cost, which they do not change.
+     */
+    public function adjustTo(Part $part, Quantity $counted, string $reason, ?User $actor = null): ?StockMovement
+    {
+        return $this->record($part, function (Part $part, StockLevel $level) use ($counted, $reason, $actor): ?StockMovement {
+            if ($counted->isNegative()) {
+                throw StockRuleViolation::notPositive();
+            }
+
+            if (! $part->unit->allowsFractions() && ! $counted->isWhole()) {
+                throw StockRuleViolation::fraction($part);
+            }
+
+            $this->guardReason($reason);
+
+            $difference = $counted->subtract($level->balance);
+
+            if ($difference->isZero()) {
+                return null;
+            }
+
+            return $this->write($part, StockMovementType::Adjustment, $difference, $level->averageCost, $level->averageCost, trim($reason), null, $actor);
+        });
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  callable(Part, StockLevel): TResult  $callback
+     * @return TResult
+     */
+    private function record(Part $part, callable $callback): mixed
+    {
+        return DB::transaction(function () use ($part, $callback): mixed {
+            $locked = Part::query()->whereKey($part->id)->lockForUpdate()->firstOrFail();
+
+            $result = $callback($locked, $this->levelOf($locked));
+
+            $part->setRawAttributes($locked->getAttributes(), sync: true);
+
+            return $result;
+        });
+    }
+
+    private function levelOf(Part $part): StockLevel
+    {
+        $balance = StockMovement::query()->where('part_id', $part->id)->sum('quantity');
+        $average = StockMovement::query()->where('part_id', $part->id)->latest('id')->value('average_cost');
+
+        return new StockLevel(
+            Quantity::fromDecimal(is_numeric($balance) ? $balance : 0),
+            // No movement yet: the catalog cost is the best estimate there is.
+            $average === null ? $part->cost : Money::fromCents((int) $average),
+        );
+    }
+
+    private function averageAfterEntry(StockLevel $level, Quantity $quantity, Money $unitCost): Money
+    {
+        if (! $level->balance->isPositive()) {
+            return $unitCost;
+        }
+
+        $value = $level->balance->milli * $level->averageCost->cents + $quantity->milli * $unitCost->cents;
+
+        if (! is_int($value)) {
+            throw new OverflowException('Stock value too large to average.');
+        }
+
+        $total = $level->balance->milli + $quantity->milli;
+
+        // Half up to the cent.
+        return Money::fromCents(intdiv(2 * $value + $total, 2 * $total));
+    }
+
+    private function guardQuantity(Part $part, Quantity $quantity): void
+    {
+        if (! $quantity->isPositive()) {
+            throw StockRuleViolation::notPositive();
+        }
+
+        if (! $part->unit->allowsFractions() && ! $quantity->isWhole()) {
+            throw StockRuleViolation::fraction($part);
+        }
+    }
+
+    private function guardReason(string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw StockRuleViolation::missingReason();
+        }
+    }
+
+    private function write(Part $part, StockMovementType $type, Quantity $quantity, Money $unitCost, Money $averageCost, ?string $reason, ?string $reference, ?User $actor): StockMovement
+    {
+        return StockMovement::query()->create([
+            'part_id' => $part->id,
+            'type' => $type,
+            'quantity' => $quantity,
+            'unit_cost' => $unitCost,
+            'average_cost' => $averageCost,
+            'reason' => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
+            'reference' => $reference,
+            'user_id' => $actor?->id,
+        ]);
+    }
+}

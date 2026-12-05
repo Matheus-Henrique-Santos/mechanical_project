@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Casts\AsMoney;
 use App\Enums\PartUnit;
+use App\Inventory\StockLevel;
 use App\Support\Money;
+use App\Support\Quantity;
 use App\Tenancy\BelongsToWorkshop;
 use Database\Factories\PartFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -70,10 +72,57 @@ class Part extends Model
 
     public static function formatQuantity(string $quantity): string
     {
-        [$integer, $fraction] = array_pad(explode('.', $quantity, 2), 2, '');
-        $fraction = rtrim($fraction, '0');
+        return Quantity::fromDecimal($quantity)->format();
+    }
 
-        return number_format((int) $integer, 0, '', '.').($fraction !== '' ? ','.$fraction : '');
+    /**
+     * Adds the current balance and average cost of each part in the same query,
+     * summed from the stock ledger (one aggregate, no query per row).
+     *
+     * @param  Builder<Part>  $query
+     */
+    public function scopeWithStock(Builder $query): void
+    {
+        $levels = StockMovement::query()
+            ->selectRaw('part_id, SUM(quantity) AS balance, MAX(id) AS last_movement_id')
+            ->groupBy('part_id');
+
+        $query->select('parts.*')
+            ->leftJoinSub($levels, 'stock_levels', 'stock_levels.part_id', '=', 'parts.id')
+            ->leftJoin('stock_movements as last_movement', 'last_movement.id', '=', 'stock_levels.last_movement_id')
+            ->selectRaw('COALESCE(stock_levels.balance, 0) AS stock_balance, last_movement.average_cost AS stock_average_cost');
+    }
+
+    /**
+     * Only parts whose balance is under the minimum (needs withStock()).
+     *
+     * @param  Builder<Part>  $query
+     */
+    public function scopeBelowMinimum(Builder $query): void
+    {
+        $query->whereRaw('COALESCE(stock_levels.balance, 0) < parts.minimum_stock');
+    }
+
+    /** Needs the part to be loaded withStock(). */
+    public function stockLevel(): StockLevel
+    {
+        $balance = $this->getAttribute('stock_balance');
+        $average = $this->getAttribute('stock_average_cost');
+
+        return new StockLevel(
+            Quantity::fromDecimal(is_numeric($balance) ? $balance : 0),
+            is_numeric($average) ? Money::fromCents((int) $average) : $this->cost,
+        );
+    }
+
+    public function minimumStock(): Quantity
+    {
+        return Quantity::fromDecimal($this->minimum_stock);
+    }
+
+    public function isBelowMinimum(StockLevel $level): bool
+    {
+        return $level->balance->lessThan($this->minimumStock());
     }
 
     /**
@@ -88,8 +137,8 @@ class Part extends Model
         }
 
         $query->where(fn (Builder $query) => $query
-            ->whereLike('name', "%{$term}%")
-            ->orWhereLike('sku', self::normalizeSku($term).'%'));
+            ->whereLike('parts.name', "%{$term}%")
+            ->orWhereLike('parts.sku', self::normalizeSku($term).'%'));
     }
 
     /**
