@@ -69,6 +69,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/recebimentos/{payment}/recibo', [PaymentController::class, 'receipt'])->name('payments.receipt');
     });
 
+    // Revision reminders: whoever talks to the customers (owners and advisors).
+    Route::view('/lembretes', 'reminders.index')->middleware('can:manage-quotes')->name('reminders.index');
+
     Route::middleware('can:manage-quotes')->prefix('orcamentos')->name('quotes.')->group(function () {
         Route::get('/', [QuoteController::class, 'index'])->name('index');
         Route::get('/{quote}', [QuoteController::class, 'show'])->name('show');

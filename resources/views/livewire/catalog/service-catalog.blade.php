@@ -56,6 +56,16 @@
                             <td class="px-5 py-3.5">
                                 <p @class(['font-semibold', 'text-ink-900' => $service->active])>{{ $service->name }}</p>
                                 <p class="text-xs text-ink-500 sm:hidden">{{ $service->formattedDuration() }}</p>
+                                @if ($service->warrantyTerms() || $service->revisionTerms())
+                                    <p class="mt-1 flex flex-wrap gap-1.5 text-xs">
+                                        @if ($service->warrantyTerms())
+                                            <span class="rounded-full bg-success-50 px-2 py-0.5 font-medium text-success-700">Garantia {{ $service->warrantyTerms() }}</span>
+                                        @endif
+                                        @if ($service->revisionTerms())
+                                            <span class="rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700">Revisão a cada {{ $service->revisionTerms() }}</span>
+                                        @endif
+                                    </p>
+                                @endif
                                 @unless ($service->active)
                                     <span class="mt-1 inline-block rounded-full bg-ink-200 px-2 py-0.5 text-xs font-medium text-ink-600">Desativado</span>
                                 @endunless
@@ -101,6 +111,25 @@
                         @error('form.minutes') <p class="field-error">{{ $message }}</p> @enderror
                     </div>
                 </div>
+
+                <fieldset class="rounded-2xl border border-ink-200/70 p-4">
+                    <legend class="px-1 text-sm font-semibold text-ink-800">Garantia e revisão <span class="font-normal text-ink-400">(opcional)</span></legend>
+                    <p class="mb-4 text-xs text-ink-500">Contadas a partir da entrega do carro, o que vier primeiro. A revisão gera um lembrete para o cliente voltar.</p>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        @foreach ([
+                            'warrantyDays' => ['Garantia (dias)', '90'],
+                            'warrantyKm' => ['Garantia (km)', '5000'],
+                            'revisionMonths' => ['Revisão a cada (meses)', '6'],
+                            'revisionKm' => ['Revisão a cada (km)', '10000'],
+                        ] as $field => [$label, $placeholder])
+                            <div>
+                                <label for="service-{{ $field }}" class="field-label">{{ $label }}</label>
+                                <input id="service-{{ $field }}" type="number" min="1" wire:model="form.{{ $field }}" class="field-input tabular-nums" placeholder="{{ $placeholder }}" @error('form.'.$field) aria-invalid="true" @enderror>
+                                @error('form.'.$field) <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                        @endforeach
+                    </div>
+                </fieldset>
 
                 <div class="flex justify-end gap-2 pt-2">
                     <x-button variant="secondary" wire:click="closeModal">Cancelar</x-button>

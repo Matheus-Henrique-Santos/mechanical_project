@@ -23,6 +23,7 @@
 
         if (auth()->user()->can('manage-quotes')) {
             $navigation[] = ['label' => 'Orçamentos', 'route' => 'quotes.*', 'href' => 'quotes.index', 'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.6a1 1 0 01.7.3l5.4 5.4a1 1 0 01.3.7V19a2 2 0 01-2 2z'];
+            $navigation[] = ['label' => 'Lembretes', 'route' => 'reminders.index', 'icon' => 'M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9'];
         }
 
         if (auth()->user()->can('receive-payments')) {
