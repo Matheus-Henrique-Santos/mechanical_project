@@ -15,6 +15,10 @@
         $navigation = [
             ['label' => 'Visão geral', 'route' => 'dashboard', 'icon' => 'M3 12l9-9 9 9M5 10v10h4v-6h6v6h4V10'],
         ];
+
+        if (auth()->user()->can('view-team')) {
+            $navigation[] = ['label' => 'Equipe', 'route' => 'team.index', 'icon' => 'M17 20h5v-2a4 4 0 00-5-3.9M9 20H4v-2a4 4 0 015-3.9m8-6.1a3 3 0 11-6 0 3 3 0 016 0zM7 9a2 2 0 11-4 0 2 2 0 014 0zm14 0a2 2 0 11-4 0 2 2 0 014 0z'];
+        }
     @endphp
 
     <div class="lg:grid lg:min-h-screen lg:grid-cols-[16rem_1fr]">
@@ -58,6 +62,18 @@
                     <x-button type="submit" variant="ghost">Sair</x-button>
                 </form>
             </header>
+            <nav class="flex gap-1 overflow-x-auto border-b border-ink-200/70 bg-white px-4 py-2 lg:hidden" aria-label="Principal (celular)">
+                @foreach ($navigation as $item)
+                    @php($active = request()->routeIs($item['route']))
+                    <a href="{{ route($item['route']) }}"
+                       @if ($active) aria-current="page" @endif
+                       @class([
+                           'shrink-0 rounded-full px-3 py-1.5 text-sm font-medium transition',
+                           'bg-brand-50 text-brand-700' => $active,
+                           'text-ink-600 hover:bg-ink-100' => ! $active,
+                       ])>{{ $item['label'] }}</a>
+                @endforeach
+            </nav>
 
             <main class="mx-auto max-w-6xl px-4 py-8 sm:px-8">
                 @if (session('status'))

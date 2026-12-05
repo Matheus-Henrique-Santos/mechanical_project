@@ -1,0 +1,20 @@
+<?php
+
+use App\Enums\WorkshopRole;
+
+it('lets only owners manage the team', function (WorkshopRole $role, bool $view, bool $manage) {
+    expect($role->canViewTeam())->toBe($view)
+        ->and($role->canManageTeam())->toBe($manage);
+})->with([
+    'owner' => [WorkshopRole::Owner, true, true],
+    'advisor' => [WorkshopRole::Advisor, true, false],
+    'mechanic' => [WorkshopRole::Mechanic, false, false],
+]);
+
+it('exposes labelled options for forms', function () {
+    expect(WorkshopRole::options())->toBe([
+        'owner' => 'Proprietário',
+        'advisor' => 'Consultor técnico',
+        'mechanic' => 'Mecânico',
+    ]);
+});

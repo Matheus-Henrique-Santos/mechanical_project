@@ -26,6 +26,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->timestamp('deactivated_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });
@@ -33,6 +34,20 @@ return new class extends Migration
         if (DB::getDriverName() === 'pgsql') {
             DB::statement("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('owner', 'advisor', 'mechanic'))");
         }
+
+        Schema::create('invitations', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('workshop_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('invited_by_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('email');
+            $table->string('role', 20);
+            $table->timestamp('expires_at');
+            $table->timestamp('accepted_at')->nullable();
+            $table->timestamps();
+
+            // One pending invitation per address and workshop; re-inviting replaces it.
+            $table->unique(['workshop_id', 'email']);
+        });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
@@ -54,6 +69,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('sessions');
         Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('invitations');
         Schema::dropIfExists('users');
         Schema::dropIfExists('workshops');
     }

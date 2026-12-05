@@ -2,11 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Tenancy\CurrentWorkshop;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -27,6 +30,20 @@ class AppServiceProvider extends ServiceProvider
     {
         // Fail loudly in development on lazy loading, unknown attributes and silently discarded fills.
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        // Owners and advisors see who is on the team; only owners change it.
+        Gate::define('view-team', fn (User $user): bool => $user->role->canViewTeam());
+        Gate::define('manage-team', fn (User $user): bool => $user->role->canManageTeam());
+
+        Route::pattern('invitation', '[0-9]+');
+        Route::pattern('member', '[0-9]+');
+
+        // Users are not workshop-scoped (login needs them), so team routes bind
+        // `{member}` to the current workshop explicitly: anyone else is a 404.
+        Route::bind('member', fn (string $value): User => User::query()
+            ->where('workshop_id', $this->app->make(CurrentWorkshop::class)->id())
+            ->whereKey($value)
+            ->firstOrFail());
 
         // Creating accounts is cheap for bots: a few sign ups per visitor and minute is plenty.
         RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(3)->by((string) $request->ip()));
