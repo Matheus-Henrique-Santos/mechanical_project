@@ -153,3 +153,60 @@ it('lets mechanics read the price list but not change it', function () {
 it('requires authentication', function () {
     $this->get(route('catalog.services'))->assertRedirect(route('login'));
 });
+
+it('keeps optional warranty and revision terms, shown on the price list', function () {
+    $this->actingAs($this->advisor);
+
+    Livewire::test(ServiceCatalog::class)
+        ->call('create')
+        ->set('form.name', 'Troca de óleo')
+        ->set('form.price', '120,00')
+        ->set('form.minutes', '45')
+        ->set('form.warrantyDays', '90')
+        ->set('form.warrantyKm', '5000')
+        ->set('form.revisionMonths', '6')
+        ->set('form.revisionKm', '10000')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee(['Garantia 90 dias ou 5.000 km', 'Revisão a cada 6 meses ou 10.000 km']);
+
+    $service = Service::sole();
+
+    expect($service)
+        ->warranty_days->toBe(90)
+        ->warranty_km->toBe(5000)
+        ->revision_months->toBe(6)
+        ->revision_km->toBe(10000);
+
+    // Clearing a field removes the term.
+    Livewire::test(ServiceCatalog::class)
+        ->call('edit', $service->id)
+        ->assertSet('form.revisionKm', '10000')
+        ->set('form.warrantyKm', '')
+        ->set('form.revisionKm', ' ')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($service->fresh())->warranty_km->toBeNull()->revision_km->toBeNull()
+        ->and($service->fresh()?->revisionTerms())->toBe('6 meses');
+});
+
+it('rejects aftercare terms out of range', function (string $field, string $value) {
+    $this->actingAs($this->advisor);
+
+    Livewire::test(ServiceCatalog::class)
+        ->call('create')
+        ->set('form.name', 'Troca de óleo')
+        ->set('form.price', '120,00')
+        ->set("form.{$field}", $value)
+        ->call('save')
+        ->assertHasErrors("form.{$field}");
+
+    expect(Service::count())->toBe(0);
+})->with([
+    ['warrantyDays', '0'],
+    ['warrantyDays', '3651'],
+    ['warrantyKm', 'muitos'],
+    ['revisionMonths', '121'],
+    ['revisionKm', '-5'],
+]);

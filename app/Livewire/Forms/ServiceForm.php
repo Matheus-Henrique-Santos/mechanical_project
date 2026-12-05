@@ -18,6 +18,15 @@ class ServiceForm extends Form
 
     public string $minutes = '60';
 
+    /** Optional aftercare terms, as typed (empty = none). */
+    public string $warrantyDays = '';
+
+    public string $warrantyKm = '';
+
+    public string $revisionMonths = '';
+
+    public string $revisionKm = '';
+
     public function edit(Service $service): void
     {
         $this->resetErrorBag();
@@ -25,6 +34,10 @@ class ServiceForm extends Form
         $this->name = $service->name;
         $this->price = $service->price->toInput();
         $this->minutes = (string) $service->standard_minutes;
+        $this->warrantyDays = (string) $service->warranty_days;
+        $this->warrantyKm = (string) $service->warranty_km;
+        $this->revisionMonths = (string) $service->revision_months;
+        $this->revisionKm = (string) $service->revision_km;
     }
 
     public function blank(): void
@@ -43,6 +56,10 @@ class ServiceForm extends Form
             'name' => $this->name,
             'price' => Money::parse($this->price),
             'standard_minutes' => (int) $this->minutes,
+            'warranty_days' => self::optional($this->warrantyDays),
+            'warranty_km' => self::optional($this->warrantyKm),
+            'revision_months' => self::optional($this->revisionMonths),
+            'revision_km' => self::optional($this->revisionKm),
         ])->save();
 
         return $service;
@@ -66,6 +83,10 @@ class ServiceForm extends Form
             }],
             'price' => ['required', new ValidMoney],
             'minutes' => ['required', 'integer', 'between:1,6000'],
+            'warrantyDays' => ['nullable', 'integer', 'between:1,3650'],
+            'warrantyKm' => ['nullable', 'integer', 'between:1,500000'],
+            'revisionMonths' => ['nullable', 'integer', 'between:1,120'],
+            'revisionKm' => ['nullable', 'integer', 'between:1,500000'],
         ];
     }
 
@@ -80,6 +101,15 @@ class ServiceForm extends Form
             'name.max' => 'Use no máximo :max caracteres.',
             'price.required' => 'Informe o preço cobrado do cliente.',
             'minutes.*' => 'Informe o tempo padrão em minutos (de 1 a 6000).',
+            'warrantyDays.*' => 'Garantia em dias: de 1 a 3650, ou deixe em branco.',
+            'warrantyKm.*' => 'Garantia em km: de 1 a 500.000, ou deixe em branco.',
+            'revisionMonths.*' => 'Revisão em meses: de 1 a 120, ou deixe em branco.',
+            'revisionKm.*' => 'Revisão em km: de 1 a 500.000, ou deixe em branco.',
         ];
+    }
+
+    private static function optional(string $value): ?int
+    {
+        return trim($value) === '' ? null : (int) $value;
     }
 }

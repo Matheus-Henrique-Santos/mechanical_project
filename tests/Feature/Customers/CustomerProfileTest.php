@@ -2,10 +2,13 @@
 
 use App\Livewire\Customers\CustomerProfile;
 use App\Models\Customer;
+use App\Models\Service;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -177,4 +180,29 @@ it('cannot attach a vehicle to a customer of another workshop, even bypassing th
     $vehicle->setPlate('XYZ9A87');
 
     expect(fn () => $vehicle->save())->toThrow(QueryException::class);
+});
+
+it('shows the warranties still running on each vehicle', function () {
+    Carbon::setTestNow('2027-01-10 09:00');
+    $vehicle = Vehicle::factory()->for($this->customer)->create(['mileage' => 62_000]);
+    $orderId = DB::table('service_orders')->insertGetId([
+        'workshop_id' => $this->workshop->id, 'number' => 42, 'customer_id' => $this->customer->id, 'vehicle_id' => $vehicle->id,
+        'status' => 'delivered', 'delivered_at' => '2026-12-05 10:00', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $line = fn (string $description, ?string $until, ?int $untilKm) => DB::table('service_order_items')->insert([
+        'workshop_id' => $this->workshop->id, 'service_order_id' => $orderId, 'kind' => 'service',
+        'service_id' => Service::factory()->for($this->workshop)->create()->id, 'description' => $description,
+        'quantity' => 1, 'unit_price' => 10000, 'discount' => 0, 'position' => 1,
+        'warranty_until' => $until, 'warranty_until_km' => $untilKm, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $line('Troca de óleo', '2027-03-05', 65_000);
+    $line('Alinhamento', '2027-01-04', null);
+    $line('Embreagem', '2027-12-05', 61_000);
+
+    $this->actingAs($this->advisor);
+
+    profile($this->customer)
+        ->assertSee(['Garantias vigentes', 'Troca de óleo', 'até 05/03/2027 ou 65.000 km', 'OS 000042'])
+        ->assertDontSee('Alinhamento')
+        ->assertDontSee('Embreagem');
 });
