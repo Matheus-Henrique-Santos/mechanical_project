@@ -1,0 +1,346 @@
+<?php
+
+namespace App\Livewire\Agenda;
+
+use App\Agenda\BayAgenda;
+use App\Agenda\OpeningHours;
+use App\Enums\BayKind;
+use App\Enums\ServiceOrderStatus;
+use App\Enums\WorkshopRole;
+use App\Exceptions\BookingRuleViolation;
+use App\Livewire\Concerns\ShowsFeedback;
+use App\Models\Bay;
+use App\Models\Booking;
+use App\Models\ServiceOrder;
+use App\Models\User;
+use App\Models\Workshop;
+use App\Tenancy\CurrentWorkshop;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use InvalidArgumentException;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+
+/**
+ * The week of the workshop: one row per bay, one column per working day, with the
+ * modals to book, move or cancel a slot, manage the bays and set the opening hours.
+ * Mechanics read it to know where to work; bookings of orders that are not theirs
+ * show as plain "occupied" slots.
+ */
+class BaySchedule extends Component
+{
+    use ShowsFeedback;
+
+    /** Any day of the week shown, "Y-m-d"; empty means this week. */
+    #[Url(as: 'semana', except: '')]
+    public string $week = '';
+
+    public bool $showBooking = false;
+
+    public ?int $bookingId = null;
+
+    public ?int $bayId = null;
+
+    public string $date = '';
+
+    public string $startTime = '';
+
+    public string $endTime = '';
+
+    public ?int $orderId = null;
+
+    public string $notes = '';
+
+    public bool $showBays = false;
+
+    public ?int $editingBayId = null;
+
+    public string $bayName = '';
+
+    public string $bayKind = 'box';
+
+    public bool $showHours = false;
+
+    /** @var list<string> */
+    public array $days = [];
+
+    public string $opens = '';
+
+    public string $closes = '';
+
+    public function newBooking(?int $bayId = null, ?string $date = null): void
+    {
+        Gate::authorize('manage-schedule');
+
+        $hours = $this->hours();
+        $this->reset('bookingId', 'orderId', 'notes');
+        $this->resetErrorBag();
+        $this->bayId = $bayId;
+        $this->date = $date !== null && $this->isDate($date) ? $date : $this->monday()->format('Y-m-d');
+        $this->startTime = $hours->opens;
+        $oneHourLater = CarbonImmutable::createFromFormat('!H:i', $hours->opens)?->addHour()->format('H:i') ?? $hours->closes;
+        $this->endTime = min($oneHourLater, $hours->closes);
+        $this->showBooking = true;
+    }
+
+    public function editBooking(int $id): void
+    {
+        Gate::authorize('manage-schedule');
+
+        $booking = Booking::query()->findOrFail($id);
+        $this->resetErrorBag();
+        $this->bookingId = $booking->id;
+        $this->bayId = $booking->bay_id;
+        $this->date = $booking->starts_at->format('Y-m-d');
+        $this->startTime = $booking->starts_at->format('H:i');
+        $this->endTime = $booking->ends_at->format('H:i');
+        $this->orderId = $booking->service_order_id;
+        $this->notes = (string) $booking->notes;
+        $this->showBooking = true;
+    }
+
+    public function saveBooking(BayAgenda $agenda): void
+    {
+        Gate::authorize('manage-schedule');
+
+        $this->validate([
+            'bayId' => ['required', 'integer'],
+            'date' => ['required', 'date_format:Y-m-d'],
+            'startTime' => ['required', 'date_format:H:i'],
+            'endTime' => ['required', 'date_format:H:i'],
+            'orderId' => ['nullable', 'integer'],
+            'notes' => ['nullable', 'string', 'max:200'],
+        ], [
+            'bayId.required' => 'Escolha o box.',
+            'date.*' => 'Informe a data.',
+            'startTime.*' => 'Informe o início (HH:MM).',
+            'endTime.*' => 'Informe o fim (HH:MM).',
+            'notes.max' => 'Use no máximo :max caracteres.',
+        ]);
+
+        // Both lookups go through the workshop scope: anything of another workshop is a 404.
+        $bay = Bay::query()->findOrFail($this->bayId);
+        $order = $this->orderId !== null ? ServiceOrder::query()->findOrFail($this->orderId) : null;
+        $start = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->date} {$this->startTime}");
+        $end = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->date} {$this->endTime}");
+
+        if ($start === null || $end === null) {
+            $this->addError('startTime', 'Horário inválido.');
+
+            return;
+        }
+
+        try {
+            if ($this->bookingId !== null) {
+                $agenda->reschedule(Booking::query()->findOrFail($this->bookingId), $bay, $start, $end, $order, $this->notes);
+                $this->say('Reserva atualizada.');
+            } else {
+                /** @var User $actor */
+                $actor = auth()->user();
+                $agenda->book($bay, $start, $end, $order, $this->notes, $actor);
+                $this->say("{$bay->name} reservado em {$start->format('d/m')}, das {$start->format('H:i')} às {$end->format('H:i')}.");
+            }
+        } catch (BookingRuleViolation $violation) {
+            $this->addError('startTime', $violation->getMessage());
+
+            return;
+        }
+
+        $this->week = $start->format('Y-m-d');
+        $this->showBooking = false;
+    }
+
+    public function cancelBooking(BayAgenda $agenda): void
+    {
+        Gate::authorize('manage-schedule');
+
+        if ($this->bookingId === null) {
+            return;
+        }
+
+        $agenda->cancel(Booking::query()->findOrFail($this->bookingId));
+        $this->showBooking = false;
+        $this->say('Reserva cancelada.');
+    }
+
+    public function manageBays(): void
+    {
+        Gate::authorize('manage-schedule');
+
+        $this->reset('editingBayId', 'bayName', 'bayKind');
+        $this->resetErrorBag();
+        $this->showBays = true;
+    }
+
+    public function editBay(int $id): void
+    {
+        Gate::authorize('manage-schedule');
+
+        $bay = Bay::query()->findOrFail($id);
+        $this->editingBayId = $bay->id;
+        $this->bayName = $bay->name;
+        $this->bayKind = $bay->kind->value;
+        $this->resetErrorBag();
+    }
+
+    public function saveBay(BayAgenda $agenda): void
+    {
+        Gate::authorize('manage-schedule');
+
+        $this->validate([
+            'bayName' => ['required', 'string', 'max:60'],
+            'bayKind' => ['required', Rule::enum(BayKind::class)],
+        ], [
+            'bayName.required' => 'Informe o nome do box.',
+            'bayName.max' => 'Use no máximo :max caracteres.',
+        ]);
+
+        try {
+            if ($this->editingBayId !== null) {
+                $agenda->renameBay(Bay::query()->findOrFail($this->editingBayId), $this->bayName, BayKind::from($this->bayKind));
+            } else {
+                $agenda->addBay($this->bayName, BayKind::from($this->bayKind));
+            }
+        } catch (BookingRuleViolation $violation) {
+            $this->addError('bayName', $violation->getMessage());
+
+            return;
+        }
+
+        $this->reset('editingBayId', 'bayName', 'bayKind');
+    }
+
+    public function toggleBay(BayAgenda $agenda, int $id): void
+    {
+        Gate::authorize('manage-schedule');
+
+        $bay = Bay::query()->findOrFail($id);
+
+        try {
+            $bay->active ? $agenda->deactivateBay($bay) : $agenda->reactivateBay($bay);
+        } catch (BookingRuleViolation $violation) {
+            $this->addError('bays', $violation->getMessage());
+        }
+    }
+
+    public function editHours(): void
+    {
+        Gate::authorize('manage-workshop');
+
+        $hours = $this->hours();
+        $this->days = array_map('strval', $hours->days);
+        $this->opens = $hours->opens;
+        $this->closes = $hours->closes;
+        $this->resetErrorBag();
+        $this->showHours = true;
+    }
+
+    public function saveHours(BayAgenda $agenda): void
+    {
+        Gate::authorize('manage-workshop');
+
+        $this->validate([
+            'days' => ['required', 'array', 'min:1'],
+            'days.*' => ['integer', 'between:1,7'],
+            'opens' => ['required', 'date_format:H:i'],
+            'closes' => ['required', 'date_format:H:i'],
+        ], [
+            'days.*' => 'Escolha ao menos um dia de funcionamento.',
+            'opens.*' => 'Informe a abertura (HH:MM).',
+            'closes.*' => 'Informe o fechamento (HH:MM).',
+        ]);
+
+        try {
+            $hours = $agenda->setOpeningHours($this->workshop(), $this->days, $this->opens, $this->closes);
+        } catch (InvalidArgumentException $invalid) {
+            $this->addError('closes', $invalid->getMessage());
+
+            return;
+        }
+
+        $this->showHours = false;
+        $this->say("Expediente atualizado: {$hours->describe()}.");
+    }
+
+    public function closeModal(): void
+    {
+        [$this->showBooking, $this->showBays, $this->showHours] = [false, false, false];
+        $this->resetErrorBag();
+    }
+
+    public function render(): View
+    {
+        /** @var User $user */
+        $user = auth()->user();
+        $hours = $this->hours();
+        $monday = $this->monday();
+
+        $days = collect(range(0, 6))
+            ->map(fn (int $offset): CarbonImmutable => $monday->addDays($offset))
+            ->filter(fn (CarbonImmutable $day): bool => $hours->isOpenOn($day))
+            ->values();
+
+        $bookings = Booking::query()
+            ->with(['bay', 'serviceOrder.vehicle', 'serviceOrder.customer'])
+            ->where('starts_at', '>=', $monday)
+            ->where('starts_at', '<', $monday->addWeek())
+            ->orderBy('starts_at')
+            ->get();
+
+        $bays = Bay::query()
+            ->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $bookings->pluck('bay_id')))
+            ->orderBy('name')
+            ->get();
+
+        return view('livewire.agenda.bay-schedule', [
+            'hours' => $hours,
+            'monday' => $monday,
+            'weekDays' => $days,
+            'bays' => $bays,
+            // Keyed by "bay id|Y-m-d".
+            'grid' => $bookings->groupBy(fn (Booking $booking): string => $booking->bay_id.'|'.$booking->starts_at->format('Y-m-d')),
+            'visible' => $bookings->mapWithKeys(fn (Booking $booking): array => [$booking->id => $this->canSee($booking, $user)]),
+            'today' => CarbonImmutable::today(),
+            'allBays' => $this->showBays ? Bay::query()->orderBy('name')->get() : collect(),
+            'orders' => $this->showBooking
+                ? ServiceOrder::query()->with('vehicle')->whereIn('status', ServiceOrderStatus::active())->orderByDesc('number')->get()
+                : collect(),
+        ]);
+    }
+
+    /** Mechanics only learn the details of the orders assigned to them. */
+    private function canSee(Booking $booking, User $user): bool
+    {
+        if ($user->role !== WorkshopRole::Mechanic) {
+            return true;
+        }
+
+        return $booking->serviceOrder === null || $booking->serviceOrder->isAssignedTo($user);
+    }
+
+    private function monday(): CarbonImmutable
+    {
+        $day = $this->isDate($this->week) ? CarbonImmutable::createFromFormat('!Y-m-d', $this->week) : null;
+
+        return ($day ?? CarbonImmutable::today())->startOfWeek(CarbonImmutable::MONDAY);
+    }
+
+    /** A real "Y-m-d" date; anything else in the URL falls back to this week instead of failing. */
+    private function isDate(string $value): bool
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts) === 1
+            && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
+    }
+
+    private function workshop(): Workshop
+    {
+        return Workshop::query()->findOrFail(app(CurrentWorkshop::class)->id());
+    }
+
+    private function hours(): OpeningHours
+    {
+        return OpeningHours::fromWorkshop($this->workshop());
+    }
+}

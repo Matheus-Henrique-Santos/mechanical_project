@@ -59,6 +59,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/ordens', [ServiceOrderController::class, 'index'])->name('service-orders.index');
     Route::get('/ordens/{order}', [ServiceOrderController::class, 'show'])->name('service-orders.show');
 
+    // Everyone reads the agenda; booking and managing bays is checked in the component.
+    Route::view('/agenda', 'agenda.index')->name('agenda.index');
+
     Route::middleware('can:manage-quotes')->prefix('orcamentos')->name('quotes.')->group(function () {
         Route::get('/', [QuoteController::class, 'index'])->name('index');
         Route::get('/{quote}', [QuoteController::class, 'show'])->name('show');
