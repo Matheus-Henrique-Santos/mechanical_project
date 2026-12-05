@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\QuoteApprovalController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\Team\InvitationController;
 use App\Http\Controllers\Team\MemberController;
@@ -31,6 +32,13 @@ Route::middleware('guest')->group(function () {
             ->name('invitations.accept.store');
     });
 });
+
+// The customer's answer to a quote: no login, the signed link is the credential
+// (checked in the controller, which shows a link past its date as expired).
+Route::get('/orcamento/{quote}', [QuoteApprovalController::class, 'show'])->name('quotes.approval.show');
+Route::post('/orcamento/{quote}', [QuoteApprovalController::class, 'store'])
+    ->middleware('throttle:quote-approval')
+    ->name('quotes.approval.store');
 
 Route::middleware('auth')->group(function () {
     Route::post('/sair', [SessionController::class, 'destroy'])->name('logout');

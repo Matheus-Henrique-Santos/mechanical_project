@@ -51,6 +51,19 @@ class Workshop extends Model
         return $this->cnpj === null ? null : Cnpj::tryFrom($this->cnpj)?->formatted();
     }
 
+    /** "(11) 98765-4321", as printed for customers. */
+    public function formattedPhone(): ?string
+    {
+        if ($this->phone === null) {
+            return null;
+        }
+
+        $local = substr($this->phone, 2);
+        $split = strlen($local) === 9 ? 5 : 4;
+
+        return sprintf('(%s) %s-%s', substr($this->phone, 0, 2), substr($local, 0, $split), substr($local, $split));
+    }
+
     /**
      * Slugs identify a workshop in URLs and logs, so two shops with the same name get
      * "auto-center", "auto-center-2"... The unique index is the last line of defence.

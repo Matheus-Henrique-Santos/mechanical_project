@@ -54,5 +54,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Creating accounts is cheap for bots: a few sign ups per visitor and minute is plenty.
         RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(3)->by((string) $request->ip()));
+
+        // Public quote answers: a customer submits once; a few retries per minute is generous.
+        RateLimiter::for('quote-approval', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
     }
 }
