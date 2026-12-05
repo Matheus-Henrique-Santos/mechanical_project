@@ -43,6 +43,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/catalogo/servicos', [CatalogController::class, 'services'])->name('catalog.services');
     Route::get('/catalogo/pecas', [CatalogController::class, 'parts'])->name('catalog.parts');
 
+    Route::view('/estoque', 'stock.index')->name('stock.index');
+
     Route::get('/equipe', TeamController::class)->middleware('can:view-team')->name('team.index');
 
     Route::middleware('can:manage-team')->prefix('equipe')->name('team.')->group(function () {
