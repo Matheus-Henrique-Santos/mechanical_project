@@ -1,0 +1,93 @@
+# Local environment in one command:  ./dev.sh (WSL/Linux) or .\dev.ps1 (Windows),
+# or directly: docker compose up -d --build --wait
+#   app        http://localhost:8000   (login: Matheus / 123 or demo@torque.test / password)
+#   mailpit    http://localhost:8025   (invitations, quote answers, service reminders)
+# Ports are published on 127.0.0.1 only; change them with APP_PORT / MAILPIT_PORT.
+#
+# The APP_KEY below is for this local stack only. Set your own
+# (php artisan key:generate --show) for anything else.
+
+x-app: &app
+  build: .
+  image: torque:local
+  restart: unless-stopped
+  environment: &app-env
+    APP_NAME: Torque
+    APP_ENV: local
+    APP_DEBUG: "true"
+    APP_URL: http://localhost:${APP_PORT:-8000}
+    APP_KEY: ${APP_KEY:-base64:dG9ycXVlLWxvY2FsLXN0YWNrLW9ubHktZG9udC11c2U=}
+    APP_LOCALE: pt_BR
+    APP_TIMEZONE: America/Sao_Paulo
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: info
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: 5432
+    DB_DATABASE: torque
+    DB_USERNAME: torque
+    DB_PASSWORD: torque
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+    MAIL_FROM_ADDRESS: nao-responda@torque.test
+
+services:
+  app:
+    <<: *app
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: app
+      DEMO_SEED: ${DEMO_SEED:-true}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  queue:
+    <<: *app
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: queue
+    depends_on:
+      app:
+        condition: service_healthy
+
+  scheduler:
+    <<: *app
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: scheduler
+    depends_on:
+      app:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: torque
+      POSTGRES_USER: torque
+      POSTGRES_PASSWORD: torque
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U torque -d torque"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  postgres-data:
