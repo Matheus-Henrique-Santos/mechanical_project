@@ -45,7 +45,7 @@ return new class extends Migration
         DB::statement('ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_cost_check CHECK (unit_cost >= 0 AND average_cost >= 0)');
 
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION stock_movements_append_only() RETURNS trigger AS $$
+            CREATE OR REPLACE FUNCTION stock_movements_append_only() RETURNS trigger AS $$
             BEGIN
                 RAISE EXCEPTION 'stock_movements is append-only: record a new movement instead of changing %', OLD.id;
             END;
@@ -56,7 +56,7 @@ return new class extends Migration
                 FOR EACH ROW EXECUTE FUNCTION stock_movements_append_only();
 
             -- Last line of defence: the ledger locks the part and checks first, this catches any other writer.
-            CREATE FUNCTION stock_movements_non_negative() RETURNS trigger AS $$
+            CREATE OR REPLACE FUNCTION stock_movements_non_negative() RETURNS trigger AS $$
             BEGIN
                 IF NEW.quantity < 0 AND (
                     SELECT COALESCE(SUM(quantity), 0) FROM stock_movements WHERE part_id = NEW.part_id

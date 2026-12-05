@@ -186,8 +186,8 @@ class StockOverview extends Component
             ->first();
 
         return [
-            'below' => (int) ($row?->below ?? 0),
-            'value' => Money::fromCents((int) round((float) ($row?->value ?? 0))),
+            'below' => (int) ($row->below ?? 0),
+            'value' => Money::fromCents((int) round((float) ($row->value ?? 0))),
         ];
     }
 

@@ -118,7 +118,7 @@ final class StockLedger
         $average = StockMovement::query()->where('part_id', $part->id)->latest('id')->value('average_cost');
 
         return new StockLevel(
-            Quantity::fromDecimal(is_numeric($balance) ? $balance : 0),
+            Quantity::fromDecimal($balance),
             // No movement yet: the catalog cost is the best estimate there is.
             $average === null ? $part->cost : Money::fromCents((int) $average),
         );
@@ -130,11 +130,12 @@ final class StockLedger
             return $unitCost;
         }
 
-        $value = $level->balance->milli * $level->averageCost->cents + $quantity->milli * $unitCost->cents;
-
-        if (! is_int($value)) {
+        // PHP would silently turn an overflowing product into a float.
+        if ((float) $level->balance->milli * $level->averageCost->cents + (float) $quantity->milli * $unitCost->cents >= PHP_INT_MAX / 2) {
             throw new OverflowException('Stock value too large to average.');
         }
+
+        $value = $level->balance->milli * $level->averageCost->cents + $quantity->milli * $unitCost->cents;
 
         $total = $level->balance->milli + $quantity->milli;
 

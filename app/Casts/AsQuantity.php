@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Stores a Quantity in a numeric(12,3) column.
  *
- * @implements CastsAttributes<Quantity, Quantity>
+ * @implements CastsAttributes<Quantity, Quantity|null>
  */
 class AsQuantity implements CastsAttributes
 {
@@ -26,6 +26,6 @@ class AsQuantity implements CastsAttributes
      */
     public function set(Model $model, string $key, mixed $value, array $attributes): ?string
     {
-        return $value instanceof Quantity ? $value->toDecimal() : ($value === null ? null : Quantity::fromDecimal($value)->toDecimal());
+        return $value?->toDecimal();
     }
 }
