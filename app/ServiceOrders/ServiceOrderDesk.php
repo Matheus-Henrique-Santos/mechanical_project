@@ -2,6 +2,7 @@
 
 namespace App\ServiceOrders;
 
+use App\Aftercare\ServiceAftercare;
 use App\Enums\QuoteItemKind;
 use App\Enums\QuoteStatus;
 use App\Enums\ServiceOrderStatus;
@@ -32,13 +33,15 @@ use Illuminate\Support\Facades\DB;
  * ServiceOrderStatus::transitions(). Starting the work takes the parts off the shelf
  * through the stock ledger, keyed by the order line, so a retry, a double click or
  * going back to work after "ready" never takes the same parts twice. The car is
- * only handed back paid in full, unless the caller explicitly lets it go with a balance.
+ * only handed back paid in full, unless the caller explicitly lets it go with a balance;
+ * delivering freezes the warranties and schedules the revision reminders.
  */
 final class ServiceOrderDesk
 {
     public function __construct(
         private readonly StockLedger $ledger,
         private readonly Cashier $cashier,
+        private readonly ServiceAftercare $aftercare,
     ) {}
 
     /**
@@ -206,6 +209,8 @@ final class ServiceOrderDesk
 
                     $locked->status = ServiceOrderStatus::Delivered;
                     $locked->delivered_at = $now;
+                    // Warranty of each service line and the next revisions, in the same transaction.
+                    $this->aftercare->recordDelivery($locked, $now);
                     break;
 
                 default:

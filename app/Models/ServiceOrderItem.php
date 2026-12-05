@@ -8,6 +8,7 @@ use App\Enums\QuoteItemKind;
 use App\Support\Money;
 use App\Support\Quantity;
 use App\Tenancy\BelongsToWorkshop;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -28,6 +29,8 @@ use Illuminate\Support\Carbon;
  * @property Money $discount
  * @property int $position
  * @property int|null $stock_movement_id
+ * @property Carbon|null $warranty_until last day covered, frozen at delivery
+ * @property int|null $warranty_until_km last mileage covered, frozen at delivery
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -59,6 +62,37 @@ class ServiceOrderItem extends Model
         return $this->gross()->subtract($this->discount);
     }
 
+    public function hasWarranty(): bool
+    {
+        return $this->warranty_until !== null || $this->warranty_until_km !== null;
+    }
+
+    /**
+     * Covered until the date or the mileage, whichever runs out first. An unknown
+     * odometer reading never voids a warranty that still has days left.
+     */
+    public function warrantyActive(CarbonInterface $today, ?int $mileage): bool
+    {
+        if (! $this->hasWarranty()) {
+            return false;
+        }
+
+        if ($this->warranty_until !== null && $today->toDateString() > $this->warranty_until->toDateString()) {
+            return false;
+        }
+
+        return $this->warranty_until_km === null || $mileage === null || $mileage <= $this->warranty_until_km;
+    }
+
+    /** "até 05/03/2027 ou 65.000 km" */
+    public function warrantyLimit(): string
+    {
+        return 'até '.implode(' ou ', array_filter([
+            $this->warranty_until?->format('d/m/Y'),
+            $this->warranty_until_km !== null ? number_format($this->warranty_until_km, 0, ',', '.').' km' : null,
+        ]));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -70,6 +104,8 @@ class ServiceOrderItem extends Model
             'unit_price' => AsMoney::class,
             'discount' => AsMoney::class,
             'stock_movement_id' => 'integer',
+            'warranty_until' => 'date',
+            'warranty_until_km' => 'integer',
         ];
     }
 }
