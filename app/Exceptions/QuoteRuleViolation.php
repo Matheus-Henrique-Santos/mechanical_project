@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Exceptions;
+
+use DomainException;
+
+/** A change the quote book refuses; the message is shown to the person as is. */
+class QuoteRuleViolation extends DomainException
+{
+    public static function notDraft(): self
+    {
+        return new self('Só orçamentos em rascunho podem ser alterados.');
+    }
+
+    public static function vehicleOfAnotherCustomer(): self
+    {
+        return new self('Este veículo não é do cliente escolhido.');
+    }
+
+    public static function inactive(string $description): self
+    {
+        return new self("\"{$description}\" está desativado no catálogo.");
+    }
+
+    public static function discountAboveLine(): self
+    {
+        return new self('O desconto não pode passar do valor do item.');
+    }
+
+    public static function discountAboveSubtotal(): self
+    {
+        return new self('O desconto não pode passar do subtotal do orçamento.');
+    }
+
+    public static function empty(): self
+    {
+        return new self('Adicione ao menos um item antes de enviar o orçamento.');
+    }
+
+    public static function fraction(string $description): self
+    {
+        return new self("\"{$description}\" não aceita quantidade fracionada.");
+    }
+}
