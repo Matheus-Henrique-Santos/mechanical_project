@@ -44,6 +44,12 @@ enum WorkshopRole: string
         return $this !== self::Mechanic;
     }
 
+    /** Edits services, parts, prices and costs. Mechanics read the price list but never see costs. */
+    public function canManageCatalog(): bool
+    {
+        return $this !== self::Mechanic;
+    }
+
     /**
      * @return array<string, string>
      */

@@ -36,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-team', fn (User $user): bool => $user->role->canManageTeam());
 
         Gate::define('manage-customers', fn (User $user): bool => $user->role->canManageCustomers());
+        Gate::define('manage-catalog', fn (User $user): bool => $user->role->canManageCatalog());
 
         Route::pattern('invitation', '[0-9]+');
         Route::pattern('customer', '[0-9]+');

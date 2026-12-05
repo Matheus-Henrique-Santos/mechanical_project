@@ -17,6 +17,12 @@ it('lets mechanics read customers but not change them', function () {
         ->and(WorkshopRole::Mechanic->canManageCustomers())->toBeFalse();
 });
 
+it('lets mechanics read the catalog but not price it', function () {
+    expect(WorkshopRole::Owner->canManageCatalog())->toBeTrue()
+        ->and(WorkshopRole::Advisor->canManageCatalog())->toBeTrue()
+        ->and(WorkshopRole::Mechanic->canManageCatalog())->toBeFalse();
+});
+
 it('exposes labelled options for forms', function () {
     expect(WorkshopRole::options())->toBe([
         'owner' => 'Proprietário',
