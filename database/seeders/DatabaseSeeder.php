@@ -14,12 +14,13 @@ class DatabaseSeeder extends Seeder
     /**
      * The demo workshop (owner demo@torque.test / password) with a catalog, stock,
      * customers, vehicles and bays, plus the development login (Matheus / 123)
-     * outside production. Safe to run on every start. In production it does
-     * nothing: a known login with a known password has no place there.
+     * Safe to run on every start. Both logins have well-known passwords, so it runs
+     * under the same rule as the development login: in the local environment or
+     * with DEV_SEED_USER=true, and never in production.
      */
     public function run(DemoWorkshop $demo): void
     {
-        if (app()->isProduction()) {
+        if (! DevUserSeeder::shouldRun()) {
             return;
         }
 

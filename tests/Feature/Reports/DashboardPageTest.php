@@ -65,3 +65,7 @@ it('shows mechanics their own productivity and no money', function () {
         ->assertDontSee('Recebido')
         ->assertDontSee('R$ 240,00');
 });
+
+it('ignores period parameters sent as arrays instead of failing', function () {
+    $this->get('/painel?de[]=2026-01-01&ate[]=x&periodo[]=personalizado')->assertOk();
+});

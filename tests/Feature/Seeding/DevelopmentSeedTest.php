@@ -72,13 +72,14 @@ it('seeds nothing in production: no development login (not even with the flag on
         ->and(Workshop::query()->count())->toBe(0);
 });
 
-it('creates it outside local only when the flag asks for it', function (bool $flag) {
+it('seeds outside local only when the flag asks for it, demo owner included', function (bool $flag) {
     app()->detectEnvironment(fn () => 'staging');
     config(['app.dev_seed_user' => $flag]);
 
-    $this->seed(DevUserSeeder::class);
+    $this->seed(DatabaseSeeder::class);
 
-    expect(devUser() !== null)->toBe($flag);
+    expect(devUser() !== null)->toBe($flag)
+        ->and(User::query()->where('email', DatabaseSeeder::DEMO_EMAIL)->exists())->toBe($flag);
 })->with(['flag on' => true, 'flag off' => false]);
 
 it('can be seeded twice without duplicating anything', function () {

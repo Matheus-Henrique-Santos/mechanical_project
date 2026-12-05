@@ -57,7 +57,7 @@ PostgreSQL reforça as regras que não podem falhar (razões *append-only*, sem 
 - **Regra de negócio fora da tela.** Componentes Livewire cuidam de estado de tela; cálculo e escrita ficam em classes de domínio testadas isoladamente.
 - **Eloquent estrito fora de produção.** Lazy loading, atributos inexistentes e campos descartados em silêncio quebram o teste em vez de virarem bug em produção.
 - **Autenticação própria e enxuta.** Entrada por e-mail ou nome de usuário (único sem diferenciar maiúsculas), Form Requests, senha com letras e números (máx. 72 bytes, limite do bcrypt), sessão regenerada no login e invalidada no logout, bloqueio por login + IP após 5 tentativas e limite de cadastros por visitante.
-- **Dados de demonstração só fora de produção.** O *seeder* monta uma oficina de exemplo (catálogo, estoque inicial lançado pelo `StockLedger`, clientes, veículos e boxes) e o login de desenvolvimento `Matheus` / `123`, que é criado direto, sem passar pela regra de senha do cadastro — só em `APP_ENV=local` ou com `DEV_SEED_USER=true`, nunca em produção. Rodar de novo não duplica nada.
+- **Dados de demonstração só no ambiente de desenvolvimento.** O *seeder* monta uma oficina de exemplo (catálogo, estoque inicial lançado pelo `StockLedger`, clientes, veículos e boxes) com os logins `demo@torque.test` / `password` e `Matheus` / `123` (este criado direto, sem passar pela regra de senha do cadastro) — só em `APP_ENV=local` ou com `DEV_SEED_USER=true`, nunca em produção. Rodar de novo não duplica nada.
 - **Datas no fuso da oficina.** "Hoje" e "este mês" seguem `America/Sao_Paulo`.
 
 ## Rodar localmente
