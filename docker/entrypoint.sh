@@ -7,6 +7,9 @@ set -e
 
 role="${CONTAINER_ROLE:-app}"
 
+# Fail fast on a production start with the public compose key or debug on.
+check-env
+
 # Artisan runs as www-data so caches and compiled views stay writable by Apache.
 artisan() {
     su -s /bin/sh www-data -c "php artisan $*"

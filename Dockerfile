@@ -43,6 +43,7 @@ RUN apt-get update \
 
 COPY docker/php.ini "$PHP_INI_DIR/conf.d/zz-app.ini"
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
+COPY docker/check-env.sh /usr/local/bin/check-env
 
 WORKDIR /var/www/html
 
@@ -52,7 +53,7 @@ COPY --from=assets --chown=www-data:www-data /app/public/build /var/www/html/pub
 RUN mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/app/private bootstrap/cache \
     && php artisan package:discover --ansi \
     && chown -R www-data:www-data storage bootstrap/cache \
-    && chmod +x /usr/local/bin/entrypoint
+    && chmod +x /usr/local/bin/entrypoint /usr/local/bin/check-env
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
     CMD test "${CONTAINER_ROLE:-app}" != "app" || curl -fsS http://localhost/up > /dev/null || exit 1
