@@ -12,7 +12,7 @@ O porquê da reescrita está em [docs/DIAGNOSTICO.md](docs/DIAGNOSTICO.md).
 - [x] 7. Aprovação do cliente por link assinado, item a item, com registro de quando e de onde
 - [x] 8. Ordem de serviço: aberta a partir do orçamento aprovado, etapas do pátio, mecânico responsável e baixa de peças idempotente
 - [x] 9. Agenda da oficina: boxes e elevadores sem reserva sobreposta (garantida no banco)
-- [ ] 10. Recebimentos: formas de pagamento, parcelas, recibo e caixa do dia
+- [x] 10. Recebimentos: formas de pagamento, parcelas, recibo e caixa do dia
 - [ ] 11. Revisões e garantia: lembretes por data e quilometragem, gerados por agendamento idempotente
 - [ ] 12. Painel e relatórios: faturamento, ticket médio, serviços mais vendidos, produtividade por mecânico e margem de peças
 - [ ] 13. Auditoria *append-only* de quem alterou o quê

@@ -46,6 +46,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-schedule', fn (User $user): bool => $user->role->canManageSchedule());
         Gate::define('manage-workshop', fn (User $user): bool => $user->role->canManageWorkshop());
 
+        Gate::define('receive-payments', fn (User $user): bool => $user->role->canReceivePayments());
+        Gate::define('deliver-with-balance', fn (User $user): bool => $user->role->canDeliverWithBalance());
+
         Gate::define('manage-service-orders', fn (User $user): bool => $user->role->canManageServiceOrders());
 
         // A mechanic only knows about the orders assigned to them: anything else is a 404, not a 403.
@@ -71,6 +74,7 @@ class AppServiceProvider extends ServiceProvider
         Route::pattern('member', '[0-9]+');
         Route::pattern('quote', '[0-9]+');
         Route::pattern('order', '[0-9]+');
+        Route::pattern('payment', '[0-9]+');
         Route::model('order', ServiceOrder::class);
 
         // Users are not workshop-scoped (login needs them), so team routes bind

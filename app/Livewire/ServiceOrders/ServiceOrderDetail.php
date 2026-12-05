@@ -10,11 +10,13 @@ use App\Models\Part;
 use App\Models\Service;
 use App\Models\ServiceOrder;
 use App\Models\User;
+use App\Payments\Cashier;
 use App\ServiceOrders\ServiceOrderDesk;
 use App\Support\Quantity;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -49,9 +51,16 @@ class ServiceOrderDetail extends Component
         $this->resetErrorBag();
     }
 
-    public function move(ServiceOrderDesk $desk, string $target): void
+    public function move(ServiceOrderDesk $desk, string $target, bool $withBalance = false): void
     {
-        $this->moveOrder($desk, $this->order, $target);
+        $this->moveOrder($desk, $this->order, $target, $withBalance);
+    }
+
+    /** The payments card below changed what is owed: re-render the delivery buttons. */
+    #[On('payment-recorded')]
+    public function paymentRecorded(): void
+    {
+        $this->order->refresh();
     }
 
     public function assign(ServiceOrderDesk $desk): void
@@ -122,6 +131,7 @@ class ServiceOrderDetail extends Component
 
         return view('livewire.service-orders.service-order-detail', [
             'totals' => $this->order->totals(),
+            'balance' => $user->can('receive-payments') ? app(Cashier::class)->balanceOf($this->order) : null,
             'moves' => $this->movesFor($this->order),
             'manages' => $manages,
             'editable' => $editable,

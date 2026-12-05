@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\QuoteApprovalController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\ServiceOrderController;
@@ -61,6 +62,12 @@ Route::middleware('auth')->group(function () {
 
     // Everyone reads the agenda; booking and managing bays is checked in the component.
     Route::view('/agenda', 'agenda.index')->name('agenda.index');
+
+    // Money at the counter: owners and advisors.
+    Route::middleware('can:receive-payments')->group(function () {
+        Route::get('/caixa', [PaymentController::class, 'cash'])->name('payments.cash');
+        Route::get('/recebimentos/{payment}/recibo', [PaymentController::class, 'receipt'])->name('payments.receipt');
+    });
 
     Route::middleware('can:manage-quotes')->prefix('orcamentos')->name('quotes.')->group(function () {
         Route::get('/', [QuoteController::class, 'index'])->name('index');

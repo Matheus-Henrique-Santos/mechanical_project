@@ -77,6 +77,18 @@ enum WorkshopRole: string
         return $this !== self::Mechanic;
     }
 
+    /** Takes payments at the counter, refunds them and closes the day's cash. */
+    public function canReceivePayments(): bool
+    {
+        return $this !== self::Mechanic;
+    }
+
+    /** Lets a car leave with money still owed: a credit decision for whoever runs the business. */
+    public function canDeliverWithBalance(): bool
+    {
+        return $this === self::Owner;
+    }
+
     /** Changes how the workshop itself runs: opening hours and working days. */
     public function canManageWorkshop(): bool
     {

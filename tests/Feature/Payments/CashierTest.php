@@ -15,6 +15,7 @@ use App\Payments\Cashier;
 use App\ServiceOrders\ServiceOrderDesk;
 use App\Support\Money;
 use App\Support\Quantity;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -158,5 +159,5 @@ it('keeps each workshop\'s payments to itself', function () {
 
     expect(Payment::query()->count())->toBe(0)
         ->and(fn () => $this->cashier->receive($this->order, PaymentMethod::Cash, Money::parse('1,00')))
-        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        ->toThrow(ModelNotFoundException::class);
 });

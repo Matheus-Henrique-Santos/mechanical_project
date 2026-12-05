@@ -15,18 +15,22 @@ use Illuminate\Support\Facades\Gate;
  */
 trait MovesServiceOrders
 {
-    protected function moveOrder(ServiceOrderDesk $desk, ServiceOrder $order, string $target): void
+    protected function moveOrder(ServiceOrderDesk $desk, ServiceOrder $order, string $target, bool $withBalance = false): void
     {
         $status = ServiceOrderStatus::tryFrom($target);
         abort_if($status === null, 404);
 
         Gate::authorize('move-service-order', [$order, $status]);
 
+        if ($withBalance) {
+            Gate::authorize('deliver-with-balance');
+        }
+
         /** @var User $actor */
         $actor = auth()->user();
 
         try {
-            $change = $desk->moveTo($order, $status, $actor);
+            $change = $desk->moveTo($order, $status, $actor, $withBalance);
         } catch (ServiceOrderRuleViolation $violation) {
             $this->complain($violation->getMessage());
 

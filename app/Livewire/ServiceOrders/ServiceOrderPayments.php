@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Livewire\ServiceOrders;
+
+use App\Enums\PaymentMethod;
+use App\Exceptions\PaymentRuleViolation;
+use App\Livewire\Concerns\ShowsFeedback;
+use App\Models\Payment;
+use App\Models\ServiceOrder;
+use App\Models\User;
+use App\Payments\Cashier;
+use App\Support\Money;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/**
+ * The money side of an order page: what was received, what is still owed, taking a
+ * payment and refunding one. Every write goes through the Cashier.
+ */
+class ServiceOrderPayments extends Component
+{
+    use ShowsFeedback;
+
+    #[Locked]
+    public ServiceOrder $order;
+
+    /** "receive", "refund" or null. */
+    public ?string $modal = null;
+
+    public string $method = 'pix';
+
+    public string $amount = '';
+
+    public string $installments = '1';
+
+    #[Locked]
+    public ?int $refundId = null;
+
+    public string $reason = '';
+
+    public function mount(): void
+    {
+        Gate::authorize('receive-payments');
+    }
+
+    public function openReceive(Cashier $cashier): void
+    {
+        $this->resetErrorBag();
+        $this->reset('method', 'installments');
+        $balance = $cashier->balanceOf($this->order);
+        $this->amount = $balance->cents > 0 ? $balance->toInput() : '';
+        $this->modal = 'receive';
+    }
+
+    public function openRefund(int $paymentId): void
+    {
+        $this->resetErrorBag();
+        $this->refundId = Payment::query()->where('service_order_id', $this->order->id)->findOrFail($paymentId)->id;
+        $this->reason = '';
+        $this->modal = 'refund';
+    }
+
+    public function closeModal(): void
+    {
+        $this->modal = null;
+        $this->refundId = null;
+    }
+
+    public function receive(Cashier $cashier): void
+    {
+        Gate::authorize('receive-payments');
+
+        $method = PaymentMethod::tryFrom($this->method);
+        $amount = Money::tryParse($this->amount);
+        $installments = ctype_digit($this->installments) ? (int) $this->installments : 0;
+
+        if ($method === null) {
+            $this->addError('method', 'Escolha a forma de pagamento.');
+
+            return;
+        }
+
+        if ($amount === null) {
+            $this->addError('amount', 'Informe o valor como 150 ou 1.234,56.');
+
+            return;
+        }
+
+        if (! $method->allowsInstallments()) {
+            $installments = 1;
+        }
+
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        try {
+            $payment = $cashier->receive($this->order, $method, $amount, $installments, $actor);
+        } catch (PaymentRuleViolation $violation) {
+            $this->addError('amount', $violation->getMessage());
+
+            return;
+        }
+
+        $this->modal = null;
+        $this->say("Recebido {$payment->amount->format()} em {$payment->description()}.");
+        $this->dispatch('payment-recorded');
+    }
+
+    public function refund(Cashier $cashier): void
+    {
+        Gate::authorize('receive-payments');
+
+        $payment = Payment::query()->where('service_order_id', $this->order->id)->findOrFail((int) $this->refundId);
+
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        try {
+            $cashier->refund($payment, $this->reason, $actor);
+        } catch (PaymentRuleViolation $violation) {
+            $this->addError('reason', $violation->getMessage());
+
+            return;
+        }
+
+        $this->closeModal();
+        $this->say("Estornado {$payment->amount->format()} ({$payment->receiptNumber()}).");
+        $this->dispatch('payment-recorded');
+    }
+
+    public function render(): View
+    {
+        $payments = Payment::query()
+            ->where('service_order_id', $this->order->id)
+            ->with(['receiver', 'refund'])
+            ->orderBy('id')
+            ->get();
+
+        $this->order->loadMissing('items');
+        $total = $this->order->totals()->total();
+        $paid = Money::fromCents($payments->sum(fn (Payment $payment): int => $payment->amount->cents));
+
+        return view('livewire.service-orders.service-order-payments', [
+            'payments' => $payments,
+            'total' => $total,
+            'paid' => $paid,
+            'balance' => $total->subtract($paid),
+            'methods' => PaymentMethod::options(),
+            'refunding' => $this->refundId !== null ? $payments->firstWhere('id', $this->refundId) : null,
+        ]);
+    }
+}

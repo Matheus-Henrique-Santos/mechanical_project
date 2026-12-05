@@ -8,7 +8,9 @@
         <x-slot:actions>
             <span class="rounded-full px-3 py-1 text-sm font-semibold {{ $order->status->badgeClasses() }}">{{ $order->status->label() }}</span>
             @foreach ($moves as $target)
-                @if ($target === \App\Enums\ServiceOrderStatus::Delivered)
+                @if ($target === \App\Enums\ServiceOrderStatus::Delivered && $balance !== null && $balance->cents > 0 && auth()->user()->can('deliver-with-balance'))
+                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}', true)" wire:loading.attr="disabled" wire:confirm="Ainda há {{ $balance->format() }} a receber. Entregar o veículo mesmo assim? O saldo continua em aberto na OS.">Entregar com saldo</x-button>
+                @elseif ($target === \App\Enums\ServiceOrderStatus::Delivered)
                     <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled" wire:confirm="Entregar o veículo ao cliente? A OS não muda mais depois disso.">{{ $target->actionLabel() }}</x-button>
                 @else
                     <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled">{{ $target->actionLabel() }}</x-button>
@@ -140,6 +142,10 @@
                     <div class="flex justify-between border-t border-ink-200/70 pt-2 text-base font-semibold text-ink-900"><dt>Total</dt><dd class="tabular-nums">{{ $totals->total()->format() }}</dd></div>
                 </dl>
             </section>
+
+            @if ($balance !== null)
+                <livewire:service-orders.service-order-payments :order="$order" :key="'payments-'.$order->id" />
+            @endif
 
             <section class="card p-5 text-sm" aria-labelledby="timeline-title">
                 <h2 id="timeline-title" class="font-semibold text-ink-900">Linha do tempo</h2>

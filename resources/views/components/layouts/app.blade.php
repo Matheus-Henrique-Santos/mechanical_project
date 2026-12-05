@@ -25,6 +25,10 @@
             $navigation[] = ['label' => 'Orçamentos', 'route' => 'quotes.*', 'href' => 'quotes.index', 'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.6a1 1 0 01.7.3l5.4 5.4a1 1 0 01.3.7V19a2 2 0 01-2 2z'];
         }
 
+        if (auth()->user()->can('receive-payments')) {
+            $navigation[] = ['label' => 'Caixa', 'route' => 'payments.cash', 'icon' => 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z'];
+        }
+
         if (auth()->user()->can('view-team')) {
             $navigation[] = ['label' => 'Equipe', 'route' => 'team.index', 'icon' => 'M17 20h5v-2a4 4 0 00-5-3.9M9 20H4v-2a4 4 0 015-3.9m8-6.1a3 3 0 11-6 0 3 3 0 016 0zM7 9a2 2 0 11-4 0 2 2 0 014 0zm14 0a2 2 0 11-4 0 2 2 0 014 0z'];
         }
