@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Models\Workshop;
 use App\Notifications\QuoteAnswered;
 use App\Quotes\QuoteBook;
+use App\Quotes\QuotePdf;
 use App\Support\Money;
 use App\Support\Quantity;
 use App\Tenancy\CurrentWorkshop;
@@ -205,4 +206,28 @@ it('scales the quote discount to the approved lines, half up to the cent', funct
     expect($approved->discount->format())->toBe('R$ 3,33')
         ->and($approved->total()->format())->toBe('R$ 96,67')
         ->and($quote->isPartiallyApproved())->toBeTrue();
+});
+
+it('prints the customer\'s answer on the quote PDF once it is answered', function () {
+    $pdf = app(QuotePdf::class);
+    $before = app(CurrentWorkshop::class)->runAs($this->workshop, fn () => $pdf->html(storedQuote($this->quote)));
+
+    app(QuoteBook::class)->answer($this->quote, [$this->service->id => true, $this->part->id => false], '203.0.113.7', 'Teste');
+
+    [$html, $document] = app(CurrentWorkshop::class)->runAs($this->workshop, function () use ($pdf): array {
+        $quote = storedQuote($this->quote);
+
+        return [$pdf->html($quote), $pdf->render($quote)];
+    });
+
+    expect($before)->not->toContain('Resposta do cliente')
+        ->and($html)->toContain('Resposta do cliente')
+        ->toContain('Aprovado em parte')
+        ->toContain('05/12/2026 às 10:00')
+        // R$ 40,00 off a R$ 400,00 quote: the approved R$ 300,00 carry R$ 30,00 of it.
+        ->toContain('Total aprovado: <strong>R$ 270,00</strong>')
+        ->toContain('(com desconto de R$ 30,00)')
+        ->toContain('<tr class="declined">')
+        ->toContain('Recusado')
+        ->and(substr($document, 0, 5))->toBe('%PDF-');
 });
