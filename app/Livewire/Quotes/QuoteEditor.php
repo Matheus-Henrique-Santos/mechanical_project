@@ -1,0 +1,160 @@
+<?php
+
+namespace App\Livewire\Quotes;
+
+use App\Exceptions\QuoteRuleViolation;
+use App\Livewire\Concerns\ShowsFeedback;
+use App\Models\Part;
+use App\Models\Quote;
+use App\Models\Service;
+use App\Quotes\QuoteBook;
+use App\Support\Money;
+use App\Support\Quantity;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/**
+ * One quote: lines priced from the catalog, discounts and totals. Every change goes
+ * through QuoteBook, which refuses anything once the quote has left draft.
+ */
+class QuoteEditor extends Component
+{
+    use ShowsFeedback;
+
+    #[Locked]
+    public Quote $quote;
+
+    public string $kind = 'service';
+
+    public string $catalogSearch = '';
+
+    public string $catalogId = '';
+
+    public string $quantity = '1';
+
+    public string $lineDiscount = '';
+
+    public string $discount = '';
+
+    public function mount(): void
+    {
+        $this->discount = $this->quote->discount->isZero() ? '' : $this->quote->discount->toInput();
+    }
+
+    public function updatedKind(): void
+    {
+        $this->reset('catalogSearch', 'catalogId', 'quantity', 'lineDiscount');
+        $this->resetErrorBag();
+    }
+
+    public function addItem(QuoteBook $book): void
+    {
+        Gate::authorize('manage-quotes');
+
+        $quantity = Quantity::tryParse($this->quantity);
+        $discount = trim($this->lineDiscount) === '' ? Money::zero() : Money::tryParse($this->lineDiscount);
+
+        if ($this->catalogId === '' || ! ctype_digit($this->catalogId)) {
+            $this->addError('catalogId', $this->kind === 'part' ? 'Escolha a peça.' : 'Escolha o serviço.');
+
+            return;
+        }
+
+        if ($quantity === null) {
+            $this->addError('quantity', 'Informe a quantidade como 1 ou 2,5.');
+
+            return;
+        }
+
+        if ($discount === null) {
+            $this->addError('lineDiscount', 'Informe o desconto como 10,00.');
+
+            return;
+        }
+
+        try {
+            $this->kind === 'part'
+                ? $book->addPart($this->quote, Part::query()->findOrFail((int) $this->catalogId), $quantity, $discount)
+                : $book->addService($this->quote, Service::query()->findOrFail((int) $this->catalogId), $quantity, $discount);
+        } catch (QuoteRuleViolation $violation) {
+            $this->addError(str_contains($violation->getMessage(), 'desconto') ? 'lineDiscount' : 'catalogId', $violation->getMessage());
+
+            return;
+        }
+
+        $this->reset('catalogSearch', 'catalogId', 'quantity', 'lineDiscount');
+        $this->say('Item adicionado.');
+    }
+
+    public function removeItem(QuoteBook $book, int $itemId): void
+    {
+        Gate::authorize('manage-quotes');
+
+        $this->attempt(fn () => $book->removeItem($this->quote, $itemId), 'Item removido.');
+    }
+
+    public function applyDiscount(QuoteBook $book): void
+    {
+        Gate::authorize('manage-quotes');
+
+        $discount = trim($this->discount) === '' ? Money::zero() : Money::tryParse($this->discount);
+
+        if ($discount === null) {
+            $this->addError('discount', 'Informe o desconto como 50,00.');
+
+            return;
+        }
+
+        try {
+            $book->setDiscount($this->quote, $discount);
+        } catch (QuoteRuleViolation $violation) {
+            $this->addError('discount', $violation->getMessage());
+
+            return;
+        }
+
+        $this->resetErrorBag('discount');
+        $this->say($discount->isZero() ? 'Desconto retirado.' : 'Desconto aplicado.');
+    }
+
+    public function send(QuoteBook $book): void
+    {
+        Gate::authorize('manage-quotes');
+
+        $this->attempt(fn () => $book->send($this->quote), 'Orçamento marcado como enviado. Os valores não mudam mais.');
+    }
+
+    public function render(): View
+    {
+        $this->quote->loadMissing(['customer', 'vehicle', 'items']);
+
+        $options = collect();
+
+        if ($this->quote->isDraft()) {
+            $options = $this->kind === 'part'
+                ? Part::query()->where('active', true)->search($this->catalogSearch)->orderBy('name')->limit(30)->get()
+                : Service::query()->where('active', true)->search($this->catalogSearch)->orderBy('name')->limit(30)->get();
+        }
+
+        return view('livewire.quotes.quote-editor', [
+            'totals' => $this->quote->totals(),
+            'status' => $this->quote->effectiveStatus(),
+            'options' => $options,
+        ]);
+    }
+
+    private function attempt(callable $change, string $success): void
+    {
+        try {
+            $change();
+        } catch (QuoteRuleViolation $violation) {
+            $this->complain($violation->getMessage());
+
+            return;
+        }
+
+        $this->say($success);
+    }
+}
