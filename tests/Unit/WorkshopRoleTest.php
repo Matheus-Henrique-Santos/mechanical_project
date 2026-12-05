@@ -35,6 +35,15 @@ it('keeps quotes with owners and advisors', function () {
         ->and(WorkshopRole::Mechanic->canManageQuotes())->toBeFalse();
 });
 
+it('lets mechanics read the agenda and only owners change opening hours', function () {
+    expect(WorkshopRole::Owner->canManageSchedule())->toBeTrue()
+        ->and(WorkshopRole::Advisor->canManageSchedule())->toBeTrue()
+        ->and(WorkshopRole::Mechanic->canManageSchedule())->toBeFalse()
+        ->and(WorkshopRole::Owner->canManageWorkshop())->toBeTrue()
+        ->and(WorkshopRole::Advisor->canManageWorkshop())->toBeFalse()
+        ->and(WorkshopRole::Mechanic->canManageWorkshop())->toBeFalse();
+});
+
 it('exposes labelled options for forms', function () {
     expect(WorkshopRole::options())->toBe([
         'owner' => 'Proprietário',

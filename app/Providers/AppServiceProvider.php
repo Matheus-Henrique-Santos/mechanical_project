@@ -43,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-stock', fn (User $user): bool => $user->role->canManageStock());
         Gate::define('manage-quotes', fn (User $user): bool => $user->role->canManageQuotes());
 
+        Gate::define('manage-schedule', fn (User $user): bool => $user->role->canManageSchedule());
+        Gate::define('manage-workshop', fn (User $user): bool => $user->role->canManageWorkshop());
+
         Gate::define('manage-service-orders', fn (User $user): bool => $user->role->canManageServiceOrders());
 
         // A mechanic only knows about the orders assigned to them: anything else is a 404, not a 403.

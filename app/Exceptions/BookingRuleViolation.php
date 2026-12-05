@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Exceptions;
+
+use App\Models\Booking;
+use DomainException;
+
+/** A reservation the agenda refuses; the message is shown to the person as is. */
+class BookingRuleViolation extends DomainException
+{
+    public static function overlap(?Booking $existing = null): self
+    {
+        if ($existing === null) {
+            return new self('Este box já está reservado nesse horário.');
+        }
+
+        return new self(sprintf(
+            'Este box já está reservado das %s às %s.',
+            $existing->starts_at->format('H:i'),
+            $existing->ends_at->format('H:i'),
+        ));
+    }
+
+    public static function emptyInterval(): self
+    {
+        return new self('O fim da reserva deve ser depois do início.');
+    }
+
+    public static function offGrid(int $minutes): self
+    {
+        return new self("Use horários de {$minutes} em {$minutes} minutos.");
+    }
+
+    public static function outsideOpeningHours(string $hours): self
+    {
+        return new self("Fora do expediente da oficina ({$hours}).");
+    }
+
+    public static function inactiveBay(): self
+    {
+        return new self('Este box está desativado.');
+    }
+
+    public static function deliveredOrder(): self
+    {
+        return new self('Esta ordem de serviço já foi entregue.');
+    }
+
+    public static function duplicateBayName(): self
+    {
+        return new self('Já existe um box com esse nome.');
+    }
+
+    public static function bayHasUpcomingBookings(int $count): self
+    {
+        return new self($count === 1
+            ? 'Há 1 reserva futura neste box: mova ou cancele antes de desativar.'
+            : "Há {$count} reservas futuras neste box: mova ou cancele antes de desativar.");
+    }
+}
