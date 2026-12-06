@@ -53,15 +53,18 @@
                                 <x-button type="submit" variant="secondary" class="py-2">Salvar</x-button>
                             </form>
 
-                            @if ($member->isActive())
-                                <form action="{{ route('team.members.deactivate', $member) }}" method="post">
+                            @if ($member->is(auth()->user()))
+                                {{-- No "Desativar" on your own row: it would sign you out of the workshop. --}}
+                            @elseif ($member->isActive())
+                                <form action="{{ route('team.members.deactivate', $member) }}" method="post"
+                                      onsubmit="return confirm(@js("Desativar {$member->name}? A pessoa perde o acesso na hora; o histórico de OS continua."))">
                                     @csrf
-                                    <x-button type="submit" variant="ghost" class="py-2 text-danger-600 hover:bg-danger-50 hover:text-danger-700">Desativar</x-button>
+                                    <x-button type="submit" variant="danger-ghost" class="py-2" aria-label="Desativar {{ $member->name }}">Desativar</x-button>
                                 </form>
                             @else
                                 <form action="{{ route('team.members.reactivate', $member) }}" method="post">
                                     @csrf
-                                    <x-button type="submit" variant="ghost" class="py-2">Reativar</x-button>
+                                    <x-button type="submit" variant="ghost" class="py-2" aria-label="Reativar {{ $member->name }}">Reativar</x-button>
                                 </form>
                             @endif
                         @else
@@ -108,10 +111,11 @@
                             </p>
                         </div>
                         @if ($canManage)
-                            <form action="{{ route('team.invitations.destroy', $invitation) }}" method="post">
+                            <form action="{{ route('team.invitations.destroy', $invitation) }}" method="post"
+                                  onsubmit="return confirm(@js("Cancelar o convite de {$invitation->email}? O link enviado deixa de funcionar."))">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="rounded-lg px-2 py-1 text-xs font-semibold text-danger-600 hover:bg-danger-50">Cancelar</button>
+                                <button type="submit" class="rounded-lg px-2 py-1 text-xs font-semibold text-danger-700 hover:bg-danger-50 focus-visible:ring-4 focus-visible:ring-danger-100 focus-visible:outline-none" aria-label="Cancelar convite de {{ $invitation->email }}">Cancelar</button>
                             </form>
                         @endif
                     </div>

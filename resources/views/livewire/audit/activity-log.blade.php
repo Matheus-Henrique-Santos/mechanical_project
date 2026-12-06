@@ -58,11 +58,14 @@
                         <time class="text-xs text-ink-500 tabular-nums" datetime="{{ $activity->created_at->toIso8601String() }}">{{ $activity->created_at->format('d/m/Y H:i') }}</time>
                     </div>
                     @if ($fields !== [])
-                        <dl class="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                        {{-- Collapsed on phones (long diffs push the next entries far down), open from sm up. --}}
+                        <details class="mt-3" x-data x-init="$el.open = window.matchMedia('(min-width: 640px)').matches">
+                        <summary class="cursor-pointer text-xs font-semibold text-brand-700 hover:text-brand-800">{{ count($fields) }} {{ count($fields) === 1 ? 'campo' : 'campos' }}</summary>
+                        <dl class="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
                             @foreach ($fields as $field)
                                 <div class="flex min-w-0 gap-2">
                                     <dt class="shrink-0 text-ink-500">{{ $field['field'] }}:</dt>
-                                    <dd class="min-w-0 truncate text-ink-800">
+                                    <dd class="min-w-0 break-words text-ink-800 sm:truncate">
                                         @if ($activity->action === \App\Enums\AuditAction::Updated)
                                             <span class="text-ink-500 line-through">{{ $field['before'] }}</span> → {{ $field['after'] }}
                                         @elseif ($activity->action === \App\Enums\AuditAction::Deleted)
@@ -74,6 +77,7 @@
                                 </div>
                             @endforeach
                         </dl>
+                        </details>
                     @endif
                 </li>
             @endforeach

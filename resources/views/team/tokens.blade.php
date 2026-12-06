@@ -48,7 +48,7 @@
                             <form action="{{ route('team.tokens.destroy', $token) }}" method="post" onsubmit="return confirm('Revogar este token? As integrações que o usam param na hora.')">
                                 @csrf
                                 @method('DELETE')
-                                <x-button type="submit" variant="ghost" class="py-2 text-danger-600 hover:bg-danger-50 hover:text-danger-700">Revogar</x-button>
+                                <x-button type="submit" variant="danger-ghost" class="py-2">Revogar</x-button>
                             </form>
                         </li>
                     @endforeach

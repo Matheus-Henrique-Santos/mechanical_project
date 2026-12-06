@@ -80,7 +80,7 @@
                     <x-button type="submit" variant="ghost">Sair</x-button>
                 </form>
             </header>
-            <nav class="flex gap-1 overflow-x-auto border-b border-ink-200/70 bg-white px-4 py-2 lg:hidden" aria-label="Principal (celular)">
+            <nav id="mobile-nav" class="flex gap-1 overflow-x-auto border-b border-ink-200/70 bg-white px-4 py-2 lg:hidden" aria-label="Principal (celular)">
                 @foreach ($navigation as $item)
                     @php($active = request()->routeIs($item['route']))
                     <a href="{{ route($item['href'] ?? $item['route']) }}"
@@ -92,6 +92,10 @@
                        ])>{{ $item['label'] }}</a>
                 @endforeach
             </nav>
+            <script>
+                // The tab strip scrolls sideways: bring the current page's tab into view.
+                document.querySelector('#mobile-nav [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+            </script>
 
             <main class="mx-auto max-w-6xl px-4 py-8 sm:px-8">
                 @if (session('status'))

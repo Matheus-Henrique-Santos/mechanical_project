@@ -198,6 +198,13 @@ test('every screen fits a phone without sideways scrolling', async ({ browser })
     await expect(customerName).toHaveText('Ana Souza');
     expect(await customerName.evaluate((el) => el.scrollWidth <= el.clientWidth), 'customer name is cut').toBe(true);
 
+    // The agenda shows one day at a time, and the tab strip keeps the current page's tab in view.
+    await page.goto('/agenda');
+    await expect(page.getByRole('group', { name: 'Dia' })).toBeVisible();
+    await expect(page.locator('table')).toBeHidden();
+    await page.goto('/equipe');
+    await expect(page.locator('#mobile-nav [aria-current="page"]')).toBeInViewport();
+
     await page.goto('/catalogo/servicos');
     const deactivate = page.getByRole('button', { name: 'Desativar' }).first();
     await deactivate.scrollIntoViewIfNeeded();

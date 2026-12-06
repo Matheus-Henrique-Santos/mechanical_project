@@ -87,7 +87,7 @@
                             @if ($canManage)
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                     <x-button variant="ghost" wire:click="edit({{ $part->id }})" class="px-3 py-1.5">Editar</x-button>
-                                    <x-button variant="ghost" wire:click="toggleActive({{ $part->id }})" class="px-3 py-1.5">{{ $part->active ? 'Desativar' : 'Reativar' }}</x-button>
+                                    <x-button :variant="$part->active ? 'danger-ghost' : 'ghost'" wire:click="toggleActive({{ $part->id }})" class="px-3 py-1.5">{{ $part->active ? 'Desativar' : 'Reativar' }}</x-button>
                                 </td>
                             @endif
                         </tr>

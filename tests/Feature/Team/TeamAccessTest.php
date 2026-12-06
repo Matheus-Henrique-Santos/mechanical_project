@@ -94,3 +94,14 @@ it('treats members and invitations of another workshop as missing', function () 
         ->isActive()->toBeTrue()
         ->and(Invitation::withoutWorkshopScope()->whereKey($foreignInvitation->id)->exists())->toBeTrue();
 });
+
+it('asks before deactivating someone and offers no deactivate button on the owner\'s own row', function () {
+    $this->actingAs($this->owner)
+        ->get(route('team.index'))
+        ->assertOk()
+        ->assertSee(route('team.members.deactivate', $this->mechanic), escape: false)
+        ->assertDontSee(route('team.members.deactivate', $this->owner), escape: false)
+        ->assertSee('onsubmit="return confirm(', escape: false)
+        ->assertSee('A pessoa perde o acesso na hora', escape: false)
+        ->assertSee('aria-label="Desativar Otto Mecânico"', escape: false);
+});

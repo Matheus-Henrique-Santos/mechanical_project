@@ -59,7 +59,39 @@
     @elseif ($weekDays->isEmpty())
         <div class="card px-6 py-10 text-center text-sm text-ink-500">A oficina não abre nesta semana.</div>
     @else
-        <div class="card overflow-x-auto">
+        {{-- Phone: one day at a time instead of a 7-column grid that needs sideways scrolling. --}}
+        @php($firstDay = ($weekDays->first(fn ($day) => $day->isSameDay($today)) ?? $weekDays->first())->format('Y-m-d'))
+        <div class="sm:hidden" x-data="{ day: '{{ $firstDay }}' }" wire:key="phone-days-{{ $monday->format('Y-m-d') }}">
+            <div class="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="group" aria-label="Dia">
+                @foreach ($weekDays as $day)
+                    @php($value = $day->format('Y-m-d'))
+                    <button type="button" x-on:click="day = '{{ $value }}'"
+                            x-bind:aria-pressed="day === '{{ $value }}'"
+                            x-bind:class="day === '{{ $value }}' ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-700'"
+                            class="flex shrink-0 flex-col items-center rounded-xl border px-3 py-1.5 transition focus-visible:ring-4 focus-visible:ring-brand-200 focus-visible:outline-none">
+                        <span class="text-xs font-semibold uppercase">{{ mb_substr(\App\Agenda\OpeningHours::DAY_NAMES[$day->dayOfWeekIso], 0, 3) }}</span>
+                        <span class="text-sm font-semibold tabular-nums">{{ $day->format('d/m') }}</span>
+                    </button>
+                @endforeach
+            </div>
+
+            @foreach ($weekDays as $day)
+                <div x-show="day === '{{ $day->format('Y-m-d') }}'" @unless ($day->format('Y-m-d') === $firstDay) x-cloak @endunless class="space-y-3">
+                    <h3 class="sr-only">{{ \App\Agenda\OpeningHours::DAY_NAMES[$day->dayOfWeekIso] }}, {{ $day->format('d/m') }}</h3>
+                    @foreach ($bays as $bay)
+                        <section wire:key="phone-bay-{{ $bay->id }}-{{ $day->format('Ymd') }}" @class(['card p-4', 'bg-ink-50/70' => $day->lt($today)])>
+                            <h4 class="mb-2 flex items-baseline justify-between gap-2">
+                                <span class="truncate font-semibold text-ink-900">{{ $bay->name }}</span>
+                                <span class="shrink-0 text-xs font-medium text-ink-500">{{ $bay->kind->label() }}@unless ($bay->active) · desativado @endunless</span>
+                            </h4>
+                            @include('livewire.agenda.partials.bay-day', ['bay' => $bay, 'day' => $day, 'grid' => $grid, 'today' => $today, 'visible' => $visible, 'canManage' => $canManage, 'keyPrefix' => 'phone-'.$day->format('Ymd').'-'])
+                        </section>
+                    @endforeach
+                </div>
+            @endforeach
+        </div>
+
+        <div class="card hidden overflow-x-auto sm:block">
             <table class="w-full min-w-[56rem] table-fixed border-collapse text-sm">
                 <caption class="sr-only">Reservas por box e dia, {{ $range }}</caption>
                 <thead>
@@ -84,49 +116,8 @@
                                 <span class="text-xs font-medium text-ink-500">{{ $bay->kind->label() }}@unless ($bay->active) · desativado @endunless</span>
                             </th>
                             @foreach ($weekDays as $day)
-                                @php($cell = $grid->get($bay->id.'|'.$day->format('Y-m-d'), collect()))
-                                @php($past = $day->lt($today))
-                                <td @class(['px-2 py-2', 'bg-ink-50/70' => $past])>
-                                    <ul class="flex flex-col gap-1.5">
-                                        @foreach ($cell as $booking)
-                                            <li wire:key="booking-{{ $booking->id }}">
-                                                @php($order = $booking->serviceOrder)
-                                                @if ($visible[$booking->id])
-                                                    <button type="button"
-                                                            @if ($canManage) wire:click="editBooking({{ $booking->id }})" @else disabled @endif
-                                                            @class([
-                                                                'w-full rounded-xl border px-2.5 py-1.5 text-left transition',
-                                                                'border-brand-200 bg-brand-50 hover:border-brand-300 hover:bg-brand-100' => $order !== null,
-                                                                'border-accent-100 bg-accent-50 hover:border-accent-500/50' => $order === null,
-                                                                'cursor-default' => ! $canManage,
-                                                            ])>
-                                                        <span class="block text-xs font-semibold text-ink-900 tabular-nums">{{ $booking->starts_at->format('H:i') }}–{{ $booking->ends_at->format('H:i') }}</span>
-                                                        @if ($order)
-                                                            <span class="block truncate text-xs font-medium text-brand-800">OS {{ $order->formattedNumber() }} · {{ $order->vehicle->licensePlate()->formatted() }}</span>
-                                                        @endif
-                                                        @if ($booking->notes)
-                                                            <span class="block truncate text-xs text-ink-600">{{ $booking->notes }}</span>
-                                                        @endif
-                                                    </button>
-                                                @else
-                                                    <div class="rounded-xl border border-ink-200 bg-ink-100 px-2.5 py-1.5">
-                                                        <span class="block text-xs font-semibold text-ink-600 tabular-nums">{{ $booking->starts_at->format('H:i') }}–{{ $booking->ends_at->format('H:i') }}</span>
-                                                        <span class="block text-xs text-ink-500">Ocupado</span>
-                                                    </div>
-                                                @endif
-                                            </li>
-                                        @endforeach
-                                        @if ($canManage && $bay->active && ! $past)
-                                            <li>
-                                                <button type="button" wire:click="newBooking({{ $bay->id }}, '{{ $day->format('Y-m-d') }}')"
-                                                        class="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-ink-300/80 px-2 py-1.5 text-xs font-medium text-ink-500 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
-                                                        aria-label="Reservar {{ $bay->name }} em {{ $day->format('d/m') }}">
-                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3.5" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
-                                                    Reservar
-                                                </button>
-                                            </li>
-                                        @endif
-                                    </ul>
+                                <td @class(['px-2 py-2', 'bg-ink-50/70' => $day->lt($today)])>
+                                    @include('livewire.agenda.partials.bay-day', ['bay' => $bay, 'day' => $day, 'grid' => $grid, 'today' => $today, 'visible' => $visible, 'canManage' => $canManage, 'keyPrefix' => ''])
                                 </td>
                             @endforeach
                         </tr>

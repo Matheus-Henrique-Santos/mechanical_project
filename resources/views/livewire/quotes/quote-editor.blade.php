@@ -61,7 +61,7 @@
                                     <td class="px-5 py-3 text-right font-semibold text-ink-900 tabular-nums">{{ $item->net()->format() }}</td>
                                     @if ($quote->isDraft())
                                         <td class="px-3 py-3 text-right">
-                                            <button type="button" wire:click="removeItem({{ $item->id }})" class="rounded-lg p-1.5 text-ink-500 transition hover:bg-danger-50 hover:text-danger-600" aria-label="Remover {{ $item->description }}">
+                                            <button type="button" wire:click="removeItem({{ $item->id }})" wire:confirm="Remover &quot;{{ $item->description }}&quot; do orçamento?" class="rounded-lg p-1.5 text-ink-500 transition hover:bg-danger-50 hover:text-danger-600" aria-label="Remover {{ $item->description }}">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
                                             </button>
                                         </td>
