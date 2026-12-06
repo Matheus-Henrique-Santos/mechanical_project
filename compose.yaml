@@ -1,11 +1,14 @@
 # Local environment in one command:  ./dev.sh (WSL/Linux) or .\dev.ps1 (Windows),
 # or directly: docker compose up -d --build --wait
-#   app        http://localhost:8000   (login: Matheus / 123 or demo@torque.test / password)
-#   mailpit    http://localhost:8025   (invitations, quote answers, service reminders)
-# Ports are published on 127.0.0.1 only; change them with APP_PORT / MAILPIT_PORT.
+#   app        http://localhost:8030   (login: Matheus / 123 or demo@torque.test / password)
+#   mailpit    http://localhost:8055   (invitations, quote answers, service reminders)
+# Ports are published on 127.0.0.1 only and chosen not to clash with the other
+# projects of this portfolio; change them with APP_PORT / MAILPIT_PORT in .env.
 #
 # The APP_KEY below is for this local stack only. Set your own
 # (php artisan key:generate --show) for anything else.
+
+name: torque
 
 x-app: &app
   build: .
@@ -15,7 +18,7 @@ x-app: &app
     APP_NAME: Torque
     APP_ENV: local
     APP_DEBUG: "true"
-    APP_URL: http://localhost:${APP_PORT:-8000}
+    APP_URL: http://localhost:${APP_PORT:-8030}
     APP_KEY: ${APP_KEY:-base64:dG9ycXVlLWxvY2FsLXN0YWNrLW9ubHktZG9udC11c2U=}
     APP_LOCALE: pt_BR
     APP_TIMEZONE: America/Sao_Paulo
@@ -43,7 +46,8 @@ services:
       CONTAINER_ROLE: app
       DEMO_SEED: ${DEMO_SEED:-true}
     ports:
-      - "127.0.0.1:${APP_PORT:-8000}:80"
+      # Bound to this machine only: the stack uses public demo credentials.
+      - "127.0.0.1:${APP_PORT:-8030}:80"
     depends_on:
       postgres:
         condition: service_healthy
@@ -87,7 +91,7 @@ services:
     image: axllent/mailpit:v1.27.0
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_PORT:-8055}:8025"
 
 volumes:
   postgres-data:

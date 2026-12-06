@@ -83,11 +83,14 @@ cd torque
 
 Ao terminar, o script mostra:
 
-- App: <http://localhost:8000> — login **`Matheus`** / **`123`** (proprietário da *Auto Center Demonstração*) ou `demo@torque.test` / `password`
-- E-mails enviados (convites, respostas de orçamento, lembretes): <http://localhost:8025>
-- Parar: `docker compose down` (apagar o banco: `docker compose down -v`)
+| O quê | Onde |
+|---|---|
+| App | <http://localhost:8030> |
+| Login | **`Matheus`** / **`123`** (proprietário da *Auto Center Demonstração*) ou `demo@torque.test` / `password` |
+| E-mails (convites, respostas de orçamento, lembretes) | <http://localhost:8055> (Mailpit) |
+| Parar | `docker compose down` (apagar o banco: `docker compose down -v`) |
 
-As portas ficam presas a `127.0.0.1`; para mudar, use `APP_PORT` e `MAILPIT_PORT` (ex.: `APP_PORT=8030 ./dev.sh`).
+Cada projeto do portfólio tem portas próprias, para rodarem juntos na mesma máquina: Super Gestão 8010 (e-mails 8035), Meus Gastos 8020 (8045), Torque 8030 (8055) e ZenFisio 8040/8041 (8065). Para mudar, edite `APP_PORT` e `MAILPIT_PORT` no `.env`; os scripts avisam se a porta já estiver em uso. As portas ficam presas a `127.0.0.1` e o PostgreSQL não é publicado.
 
 **Sem Docker** — requisitos: PHP 8.3+ (com `pdo_pgsql`), Composer, Node 22+ e PostgreSQL 16:
 
@@ -105,8 +108,8 @@ e `php artisan schedule:work` (no Docker os dois já sobem sozinhos).
 
 ```bash
 php artisan api:token demo@torque.test --ability=orders:read --ability=vehicles:read --plain   # ou pela tela /equipe/tokens
-curl -H "Authorization: Bearer 12|tq_..." "http://localhost:8000/api/v1/service-orders?plate=ABC1D23"
-curl -H "Authorization: Bearer 12|tq_..." -H "Content-Type: application/json" -X POST http://localhost:8000/api/v1/quotes \
+curl -H "Authorization: Bearer 12|tq_..." "http://localhost:8030/api/v1/service-orders?plate=ABC1D23"
+curl -H "Authorization: Bearer 12|tq_..." -H "Content-Type: application/json" -X POST http://localhost:8030/api/v1/quotes \
   -d '{"customer_id":1,"vehicle_id":1,"items":[{"type":"service","id":3,"quantity":1},{"type":"part","id":7,"quantity":"3.5"}]}'
 ```
 
