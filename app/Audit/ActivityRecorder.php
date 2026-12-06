@@ -78,7 +78,7 @@ final class ActivityRecorder
             'workshop_id' => (int) $workshopId,
             'user_id' => $actor?->id,
             // No member signed in: the context may still say who acted (the customer's link).
-            'user_name' => $actor?->name ?? $this->context->actor(),
+            'user_name' => $actor !== null ? $actor->name : $this->context->actor(),
             'action' => $action,
             'subject_type' => AuditSubject::of($subject),
             'subject_id' => (int) $subject->getKey(),
