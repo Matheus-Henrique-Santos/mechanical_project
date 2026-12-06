@@ -9,6 +9,7 @@ use App\Enums\ServiceOrderStatus;
 use App\Exceptions\ServiceOrderRuleViolation;
 use App\Exceptions\StockRuleViolation;
 use App\Inventory\StockLedger;
+use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Part;
 use App\Models\Quote;
@@ -16,11 +17,13 @@ use App\Models\QuoteItem;
 use App\Models\Service;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderItem;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
 use App\Payments\Cashier;
 use App\Quotes\QuoteTotals;
+use App\Scheduling\BayScheduler;
 use App\Support\Money;
 use App\Support\Quantity;
 use Illuminate\Support\Carbon;
@@ -43,6 +46,7 @@ final class ServiceOrderDesk
         private readonly StockLedger $ledger,
         private readonly Cashier $cashier,
         private readonly ServiceAftercare $aftercare,
+        private readonly BayScheduler $scheduler,
     ) {}
 
     /**
@@ -165,6 +169,10 @@ final class ServiceOrderDesk
                 throw ServiceOrderRuleViolation::delivered();
             }
 
+            if ($locked->status === ServiceOrderStatus::Cancelled) {
+                throw ServiceOrderRuleViolation::cancelled();
+            }
+
             if ($mechanic !== null && ($mechanic->workshop_id !== $locked->workshop_id || ! $mechanic->isActive())) {
                 throw ServiceOrderRuleViolation::invalidMechanic();
             }
@@ -231,6 +239,60 @@ final class ServiceOrderDesk
             $locked->save();
 
             return new StatusChange($locked->status, $shortages);
+        });
+    }
+
+    /**
+     * Gives the order up before delivery. The reason is required; parts already taken
+     * off the shelf go back through the stock ledger (once, keyed by the order line),
+     * bays booked from now on are freed, and an order with money received is refused
+     * until the payments are refunded. Cancelling a cancelled order changes nothing.
+     */
+    public function cancel(ServiceOrder $order, string $reason, ?User $actor = null): void
+    {
+        $reason = trim((string) preg_replace('/\s+/', ' ', $reason));
+
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw ServiceOrderRuleViolation::cancellationReason();
+        }
+
+        $this->change($order, function (ServiceOrder $locked) use ($reason, $actor): void {
+            if ($locked->status === ServiceOrderStatus::Cancelled) {
+                return;
+            }
+
+            if (! $locked->status->cancellable()) {
+                throw ServiceOrderRuleViolation::notCancellable($locked->status);
+            }
+
+            $paid = $this->cashier->paid($locked);
+
+            if ($paid->cents > 0) {
+                throw ServiceOrderRuleViolation::paidBeforeCancelling($paid);
+            }
+
+            foreach ($locked->items as $item) {
+                if ($item->stock_movement_id === null) {
+                    continue;
+                }
+
+                $exit = StockMovement::query()->findOrFail($item->stock_movement_id);
+                $this->ledger->returnIssued($exit, "Cancelamento da OS {$locked->formattedNumber()}", $item->stockReference().':return', $actor);
+            }
+
+            $now = Carbon::now();
+
+            Booking::query()
+                ->where('service_order_id', $locked->id)
+                ->where('ends_at', '>', $now)
+                ->get()
+                ->each(fn (Booking $booking) => $this->scheduler->cancel($booking));
+
+            $locked->status = ServiceOrderStatus::Cancelled;
+            $locked->cancelled_at = $now;
+            $locked->cancelled_by = $actor?->id;
+            $locked->cancellation_reason = $reason;
+            $locked->save();
         });
     }
 

@@ -46,6 +46,11 @@ class BookingRuleViolation extends DomainException
         return new self('Esta ordem de serviço já foi entregue.');
     }
 
+    public static function cancelledOrder(): self
+    {
+        return new self('Esta ordem de serviço foi cancelada.');
+    }
+
     public static function duplicateBayName(): self
     {
         return new self('Já existe um box com esse nome.');

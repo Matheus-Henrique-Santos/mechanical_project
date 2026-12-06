@@ -3,6 +3,7 @@
 namespace App\Payments;
 
 use App\Enums\PaymentMethod;
+use App\Enums\ServiceOrderStatus;
 use App\Exceptions\PaymentRuleViolation;
 use App\Models\Payment;
 use App\Models\ServiceOrder;
@@ -33,6 +34,11 @@ final class Cashier
 
         return DB::transaction(function () use ($order, $method, $amount, $installments, $actor): Payment {
             $locked = $this->lock($order->id);
+
+            if ($locked->status === ServiceOrderStatus::Cancelled) {
+                throw PaymentRuleViolation::cancelledOrder();
+            }
+
             $balance = $this->balanceOf($locked);
 
             if ($amount->cents > $balance->cents) {

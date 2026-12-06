@@ -244,6 +244,10 @@ final class BayAgenda
         if ($order?->status === ServiceOrderStatus::Delivered) {
             throw BookingRuleViolation::deliveredOrder();
         }
+
+        if ($order?->status === ServiceOrderStatus::Cancelled) {
+            throw BookingRuleViolation::cancelledOrder();
+        }
     }
 
     private function cleanName(string $name): string

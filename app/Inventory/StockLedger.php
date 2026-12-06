@@ -73,6 +73,33 @@ final class StockLedger
     }
 
     /**
+     * Puts back on the shelf what an exit took, at the cost it left with (the catalog
+     * cost is not touched: nothing was bought). Idempotent by $reference, so cancelling
+     * twice never returns the same parts twice.
+     */
+    public function returnIssued(StockMovement $exit, string $reason, string $reference, ?User $actor = null): StockMovement
+    {
+        $part = Part::query()->findOrFail($exit->part_id);
+
+        return $this->record($part, function (Part $part, StockLevel $level) use ($exit, $reason, $reference, $actor): StockMovement {
+            $existing = StockMovement::query()->where('reference', $reference)->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            if ($exit->type !== StockMovementType::Exit) {
+                throw new StockRuleViolation('Só uma saída de estoque pode ser estornada.');
+            }
+
+            $this->guardReason($reason);
+            $quantity = $exit->quantity->negate();
+
+            return $this->write($part, StockMovementType::Entry, $quantity, $exit->unit_cost, $this->averageAfterEntry($level, $quantity, $exit->unit_cost), trim($reason), $reference, $actor);
+        });
+    }
+
+    /**
      * Brings the books in line with a physical count. Returns null when the count
      * already matches. Differences are valued at the average cost, which they do not change.
      */

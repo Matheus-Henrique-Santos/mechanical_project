@@ -25,6 +25,11 @@ class PaymentRuleViolation extends DomainException
         return new self('Parcelas só no cartão de crédito, de 1 a 12.');
     }
 
+    public static function cancelledOrder(): self
+    {
+        return new self('Esta ordem foi cancelada: não recebe pagamentos.');
+    }
+
     public static function notRefundable(): self
     {
         return new self('Este recebimento já foi estornado ou é um estorno.');

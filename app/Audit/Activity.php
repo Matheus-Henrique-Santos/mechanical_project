@@ -89,6 +89,8 @@ class Activity extends Model
         'service_id' => 'Serviço (id)',
         'warranty_until' => 'Garantia até',
         'warranty_until_km' => 'Garantia até (km)',
+        'cancelled_at' => 'Cancelada em',
+        'cancellation_reason' => 'Motivo do cancelamento',
     ];
 
     /** numeric(12,3) in the database ("1.500"), shown as a quantity ("1,5"). */

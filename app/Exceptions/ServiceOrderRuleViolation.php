@@ -44,6 +44,11 @@ class ServiceOrderRuleViolation extends DomainException
         return new self('Esta ordem já foi entregue.');
     }
 
+    public static function cancelled(): self
+    {
+        return new self('Esta ordem foi cancelada.');
+    }
+
     public static function vehicleOfAnotherCustomer(): self
     {
         return new self('Este veículo não é do cliente escolhido.');
@@ -52,6 +57,21 @@ class ServiceOrderRuleViolation extends DomainException
     public static function unpaid(Money $balance): self
     {
         return new self("Ainda há {$balance->format()} a receber: registre o pagamento antes de entregar o veículo.");
+    }
+
+    public static function notCancellable(ServiceOrderStatus $status): self
+    {
+        return new self("Ordens com situação \"{$status->label()}\" não podem ser canceladas.");
+    }
+
+    public static function cancellationReason(): self
+    {
+        return new self('Informe o motivo do cancelamento (até 500 caracteres).');
+    }
+
+    public static function paidBeforeCancelling(Money $paid): self
+    {
+        return new self("O cliente já pagou {$paid->format()}: estorne os recebimentos antes de cancelar a ordem.");
     }
 
     public static function belowPaid(Money $paid): self

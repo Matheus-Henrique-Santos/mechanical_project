@@ -37,6 +37,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $started_at
  * @property Carbon|null $ready_at
  * @property Carbon|null $delivered_at
+ * @property Carbon|null $cancelled_at
+ * @property int|null $cancelled_by
+ * @property string|null $cancellation_reason
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Customer $customer
@@ -182,6 +185,7 @@ class ServiceOrder extends Model
             'started_at' => 'datetime',
             'ready_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 }

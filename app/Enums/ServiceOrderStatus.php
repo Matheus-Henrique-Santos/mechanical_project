@@ -24,6 +24,12 @@ enum ServiceOrderStatus: string
     case Delivered = 'delivered';
 
     /**
+     * Given up before delivery, with a reason. Final. Reached only through
+     * ServiceOrderDesk::cancel(), never through transitions().
+     */
+    case Cancelled = 'cancelled';
+
+    /**
      * @return list<self>
      */
     public function transitions(): array
@@ -34,8 +40,14 @@ enum ServiceOrderStatus: string
             self::WaitingParts => [self::InProgress],
             // Back to work when the final check finds something.
             self::Ready => [self::InProgress, self::Delivered],
-            self::Delivered => [],
+            self::Delivered, self::Cancelled => [],
         };
+    }
+
+    /** Statuses an order may be cancelled from: the car is still being worked on. */
+    public function cancellable(): bool
+    {
+        return in_array($this, [self::Open, self::InProgress, self::WaitingParts], true);
     }
 
     public function canMoveTo(self $target): bool
@@ -51,6 +63,7 @@ enum ServiceOrderStatus: string
             self::WaitingParts => 'Aguardando peça',
             self::Ready => 'Pronta',
             self::Delivered => 'Entregue',
+            self::Cancelled => 'Cancelada',
         };
     }
 
@@ -63,6 +76,7 @@ enum ServiceOrderStatus: string
             self::WaitingParts => 'Aguardar peça',
             self::Ready => 'Marcar como pronta',
             self::Delivered => 'Entregar ao cliente',
+            self::Cancelled => 'Cancelar ordem',
         };
     }
 
@@ -75,6 +89,7 @@ enum ServiceOrderStatus: string
             self::WaitingParts => 'bg-accent-50 text-accent-700',
             self::Ready => 'bg-success-50 text-success-700',
             self::Delivered => 'bg-ink-100 text-ink-500',
+            self::Cancelled => 'bg-danger-50 text-danger-700',
         };
     }
 
