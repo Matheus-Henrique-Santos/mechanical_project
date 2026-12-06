@@ -51,6 +51,21 @@ class BookingRuleViolation extends DomainException
         return new self('Já existe um box com esse nome.');
     }
 
+    public static function idempotencyKeyReused(): self
+    {
+        return new self('Esta chave de idempotência já foi usada para outra reserva.');
+    }
+
+    public static function goneElsewhere(): self
+    {
+        return new self('Esta reserva não existe mais na agenda externa. Atualize a página.');
+    }
+
+    public static function refusedElsewhere(string $reason): self
+    {
+        return new self('A agenda externa recusou a reserva: '.$reason);
+    }
+
     public static function bayHasUpcomingBookings(int $count): self
     {
         return new self($count === 1

@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property BayKind $kind
  * @property bool $active
+ * @property string|null $external_resource_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */

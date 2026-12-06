@@ -14,11 +14,14 @@ use App\Models\Booking;
 use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Models\Workshop;
+use App\Scheduling\BayScheduler;
+use App\Scheduling\BookingRequest;
 use App\Tenancy\CurrentWorkshop;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Livewire\Attributes\Url;
@@ -59,6 +62,9 @@ class BaySchedule extends Component
 
     public string $notes = '';
 
+    /** One per opened "new booking" form: a double click or a retried request books once. */
+    public string $bookingKey = '';
+
     public bool $showBays = false;
 
     public ?int $editingBayId = null;
@@ -83,6 +89,7 @@ class BaySchedule extends Component
         $hours = $this->hours();
         $this->reset('bookingId', 'orderId', 'notes', 'orderSearch');
         $this->resetErrorBag();
+        $this->bookingKey = (string) Str::uuid();
         $this->bayId = $bayId;
         $this->date = $date !== null && $this->isDate($date) ? $date : $this->monday()->format('Y-m-d');
         $this->startTime = $hours->opens;
@@ -108,7 +115,7 @@ class BaySchedule extends Component
         $this->showBooking = true;
     }
 
-    public function saveBooking(BayAgenda $agenda): void
+    public function saveBooking(BayScheduler $scheduler): void
     {
         Gate::authorize('manage-schedule');
 
@@ -141,16 +148,18 @@ class BaySchedule extends Component
 
         try {
             if ($this->bookingId !== null) {
-                $agenda->reschedule(Booking::query()->findOrFail($this->bookingId), $bay, $start, $end, $order, $this->notes);
+                $scheduler->move(Booking::query()->findOrFail($this->bookingId), $bay, $start, $end, $order, $this->notes);
                 $this->say('Reserva atualizada.');
             } else {
                 /** @var User $actor */
                 $actor = auth()->user();
-                $agenda->book($bay, $start, $end, $order, $this->notes, $actor);
+                $scheduler->book(new BookingRequest($bay, $start, $end, $order, $this->notes, $actor, $this->bookingKey !== '' ? $this->bookingKey : null));
                 $this->say("{$bay->name} reservado em {$start->format('d/m')}, das {$start->format('H:i')} às {$end->format('H:i')}.");
             }
         } catch (BookingRuleViolation $violation) {
             $this->addError('startTime', $violation->getMessage());
+            // A refused attempt booked nothing: the corrected one is a new request.
+            $this->bookingKey = (string) Str::uuid();
 
             return;
         }
@@ -159,7 +168,7 @@ class BaySchedule extends Component
         $this->showBooking = false;
     }
 
-    public function cancelBooking(BayAgenda $agenda): void
+    public function cancelBooking(BayScheduler $scheduler): void
     {
         Gate::authorize('manage-schedule');
 
@@ -167,7 +176,14 @@ class BaySchedule extends Component
             return;
         }
 
-        $agenda->cancel(Booking::query()->findOrFail($this->bookingId));
+        try {
+            $scheduler->cancel(Booking::query()->findOrFail($this->bookingId));
+        } catch (BookingRuleViolation $violation) {
+            $this->addError('startTime', $violation->getMessage());
+
+            return;
+        }
+
         $this->showBooking = false;
         $this->say('Reserva cancelada.');
     }

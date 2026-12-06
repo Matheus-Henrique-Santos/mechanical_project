@@ -2,10 +2,14 @@
 
 namespace App\Providers;
 
+use App\Agenda\BayAgenda;
 use App\Api\WorkshopTokens;
 use App\Enums\ServiceOrderStatus;
 use App\Models\ServiceOrder;
 use App\Models\User;
+use App\Scheduling\AgendaApiBayScheduler;
+use App\Scheduling\BayScheduler;
+use App\Scheduling\LocalBayScheduler;
 use App\Tenancy\CurrentWorkshop;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -16,6 +20,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use InvalidArgumentException;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 
@@ -28,6 +33,19 @@ class AppServiceProvider extends ServiceProvider
     {
         // Scoped: reset at the start of every request and queued job, so a workshop never leaks into the next one.
         $this->app->scoped(CurrentWorkshop::class);
+
+        // Where the bay agenda lives (config/scheduling.php); without the service everything stays local.
+        $this->app->bind(BayScheduler::class, fn ($app): BayScheduler => match (config('scheduling.driver')) {
+            'local' => $app->make(LocalBayScheduler::class),
+            'agenda-api' => new AgendaApiBayScheduler(
+                $app->make(BayAgenda::class),
+                (string) config('scheduling.agenda_api.url'),
+                config('scheduling.agenda_api.key') !== null ? (string) config('scheduling.agenda_api.key') : null,
+                (int) config('scheduling.agenda_api.timeout'),
+                (int) config('scheduling.agenda_api.retries'),
+            ),
+            default => throw new InvalidArgumentException('SCHEDULING_DRIVER deve ser "local" ou "agenda-api".'),
+        });
     }
 
     /**

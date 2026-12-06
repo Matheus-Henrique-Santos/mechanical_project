@@ -20,6 +20,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon $starts_at
  * @property Carbon $ends_at
  * @property int|null $created_by
+ * @property string|null $idempotency_key
+ * @property string|null $external_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Bay $bay

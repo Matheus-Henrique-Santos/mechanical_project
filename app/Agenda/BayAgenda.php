@@ -16,7 +16,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The only writer of bays, bookings and opening hours.
+ * The only writer of bays, bookings and opening hours. Bookings reach it through
+ * App\Scheduling\BayScheduler, which decides whether an external agenda is asked first.
  *
  * A booking must fit in one working day, on a 15-minute grid, in an active bay, and
  * never overlap another booking of the same bay. The overlap check runs with the bay
@@ -75,10 +76,16 @@ final class BayAgenda
         $bay->forceFill(['active' => true])->save();
     }
 
-    public function book(Bay $bay, CarbonInterface $startsAt, CarbonInterface $endsAt, ?ServiceOrder $order = null, ?string $notes = null, ?User $actor = null): Booking
+    /**
+     * @param  string|null  $idempotencyKey  stored with the booking, unique per workshop (see bookingWithKey)
+     * @param  string|null  $externalId  id of the same booking in an external agenda, if it lives there too
+     */
+    public function book(Bay $bay, CarbonInterface $startsAt, CarbonInterface $endsAt, ?ServiceOrder $order = null, ?string $notes = null, ?User $actor = null, ?string $idempotencyKey = null, ?string $externalId = null): Booking
     {
         $booking = new Booking;
         $booking->created_by = $actor?->id;
+        $booking->idempotency_key = $idempotencyKey;
+        $booking->external_id = $externalId;
 
         return $this->write($booking, $bay, $startsAt, $endsAt, $order, $notes);
     }
@@ -92,6 +99,69 @@ final class BayAgenda
     public function cancel(Booking $booking): void
     {
         $booking->delete();
+    }
+
+    public function bookingWithKey(string $idempotencyKey): ?Booking
+    {
+        return Booking::query()->where('idempotency_key', $idempotencyKey)->first();
+    }
+
+    /**
+     * Every rule but the overlap (grid, active bay, opening hours, open order), for
+     * callers that must know a slot is acceptable before asking somewhere else for it.
+     *
+     * @throws BookingRuleViolation
+     */
+    public function assertBookable(Bay $bay, CarbonInterface $startsAt, CarbonInterface $endsAt, ?ServiceOrder $order = null): void
+    {
+        $this->validate(
+            $bay,
+            CarbonImmutable::instance($startsAt)->setSecond(0)->setMicrosecond(0),
+            CarbonImmutable::instance($endsAt)->setSecond(0)->setMicrosecond(0),
+            $order,
+        );
+    }
+
+    /**
+     * Start times on $day, on the 15-minute grid and inside the opening hours, where
+     * $minutes fit in $bay without touching another booking.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function freeStarts(Bay $bay, CarbonInterface $day, int $minutes): array
+    {
+        if ($minutes <= 0 || $minutes % self::SLOT_MINUTES !== 0) {
+            throw BookingRuleViolation::offGrid(self::SLOT_MINUTES);
+        }
+
+        $hours = OpeningHours::fromWorkshop(Workshop::query()->findOrFail($bay->workshop_id));
+        $day = CarbonImmutable::instance($day)->startOfDay();
+
+        if (! $bay->active || ! $hours->isOpenOn($day)) {
+            return [];
+        }
+
+        $opens = $day->setTimeFromTimeString($hours->opens);
+        $closes = $day->setTimeFromTimeString($hours->closes);
+
+        $busy = Booking::query()
+            ->where('bay_id', $bay->id)
+            ->overlapping($opens, $closes)
+            ->orderBy('starts_at')
+            ->get(['id', 'starts_at', 'ends_at']);
+
+        $free = [];
+
+        for ($start = $opens; $start->addMinutes($minutes)->lessThanOrEqualTo($closes); $start = $start->addMinutes(self::SLOT_MINUTES)) {
+            $end = $start->addMinutes($minutes);
+            $taken = $busy->contains(fn (Booking $booking): bool => $booking->starts_at->lessThan($end) && $booking->ends_at->greaterThan($start));
+
+            if (! $taken) {
+                $free[] = $start;
+            }
+        }
+
+        return $free;
     }
 
     /**

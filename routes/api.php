@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\QuoteController;
 use App\Http\Controllers\Api\V1\ServiceOrderController;
 use App\Http\Controllers\Api\V1\VehicleController;
+use App\Http\Controllers\Webhooks\AgendaWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -39,3 +40,8 @@ Route::prefix('v1')->name('api.v1.')->middleware(['auth:sanctum', 'throttle:api'
         ->middleware($ability(ApiAbility::QuotesWrite))
         ->name('quotes.store');
 });
+
+// Signed (HMAC) deliveries of the external agenda; 404 unless SCHEDULING_DRIVER=agenda-api.
+Route::post('/webhooks/agenda', AgendaWebhookController::class)
+    ->middleware('throttle:60,1')
+    ->name('webhooks.agenda');
