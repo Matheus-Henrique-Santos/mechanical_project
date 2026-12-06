@@ -134,13 +134,27 @@ final class ServiceOrderDesk
         return $this->addLine($order, QuoteItemKind::Service, $service->id, $service->name, $quantity, $service->price);
     }
 
-    public function removeItem(ServiceOrder $order, int $itemId): void
+    /**
+     * Takes a line off the order while the car is still being worked on (open, in
+     * progress or waiting for parts): a part found unnecessary, or the one the order
+     * is waiting for. A part already taken off the shelf goes back through the stock
+     * ledger at the cost it left with, keyed by the line, the same key cancelling uses,
+     * so the parts are never returned twice.
+     */
+    public function removeItem(ServiceOrder $order, int $itemId, ?User $actor = null): void
     {
-        $this->change($order, function (ServiceOrder $locked) use ($itemId): void {
-            $this->guardOpen($locked);
+        $this->change($order, function (ServiceOrder $locked) use ($itemId, $actor): void {
+            if (! $locked->status->cancellable()) {
+                throw ServiceOrderRuleViolation::linesLocked($locked->status);
+            }
 
             $item = $locked->items()->whereKey($itemId)->firstOrFail();
             $before = self::quotedSubtotal($locked);
+
+            if ($item->stock_movement_id !== null) {
+                $exit = StockMovement::query()->findOrFail($item->stock_movement_id);
+                $this->ledger->returnIssued($exit, "Item removido da OS {$locked->formattedNumber()}", $item->stockReference().':return', $actor);
+            }
 
             $item->delete();
             $locked->load('items');
