@@ -322,7 +322,8 @@
                 "in_progress",
                 "waiting_parts",
                 "ready",
-                "delivered"
+                "delivered",
+                "cancelled"
               ]
             }
           },
@@ -1004,7 +1005,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/CodeLabel",
-            "description": "open, in_progress, waiting_parts, ready ou delivered."
+            "description": "open, in_progress, waiting_parts, ready, delivered ou cancelled."
           },
           "customer": {
             "type": "object",
@@ -1099,6 +1100,20 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "cancelled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cancellation_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Motivo informado ao cancelar (só em ordens canceladas)."
           },
           "created_at": {
             "type": "string",

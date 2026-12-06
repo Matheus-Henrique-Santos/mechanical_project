@@ -43,6 +43,10 @@ class ServiceOrderDetail extends Component
 
     public string $quantity = '1';
 
+    public bool $showCancel = false;
+
+    public string $cancelReason = '';
+
     public function mount(): void
     {
         Gate::authorize('view-service-order', $this->order);
@@ -130,6 +134,42 @@ class ServiceOrderDetail extends Component
         $this->attempt(fn () => $desk->removeItem($this->order, $itemId), 'Item removido.');
     }
 
+    public function openCancel(): void
+    {
+        Gate::authorize('manage-service-orders');
+
+        $this->resetErrorBag();
+        $this->cancelReason = '';
+        $this->showCancel = true;
+    }
+
+    public function closeModal(): void
+    {
+        $this->showCancel = false;
+        $this->cancelReason = '';
+        $this->resetErrorBag();
+    }
+
+    public function cancelOrder(ServiceOrderDesk $desk): void
+    {
+        Gate::authorize('manage-service-orders');
+
+        $this->validate(
+            ['cancelReason' => ['required', 'string', 'max:500']],
+            [
+                'cancelReason.required' => 'Informe o motivo do cancelamento.',
+                'cancelReason.max' => 'O motivo pode ter até 500 caracteres.',
+            ],
+        );
+
+        /** @var User $user */
+        $user = auth()->user();
+        $this->showCancel = false;
+        $this->attempt(fn () => $desk->cancel($this->order, $this->cancelReason, $user), 'Ordem cancelada. As peças voltaram ao estoque e os boxes reservados foram liberados.');
+        $this->cancelReason = '';
+        $this->order->refresh();
+    }
+
     public function render(): View
     {
         $this->order->loadMissing(['customer', 'vehicle', 'mechanic', 'items', 'quote']);
@@ -145,7 +185,8 @@ class ServiceOrderDetail extends Component
             'moves' => $this->movesFor($this->order),
             'manages' => $manages,
             'editable' => $editable,
-            'members' => $manages && $this->order->status !== ServiceOrderStatus::Delivered
+            'cancellable' => $manages && $this->order->status->cancellable(),
+            'members' => $manages && ! in_array($this->order->status, [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled], true)
                 ? User::query()->where('workshop_id', $this->order->workshop_id)->whereNull('deactivated_at')->orderBy('name')->get()
                 : collect(),
             'options' => match (true) {

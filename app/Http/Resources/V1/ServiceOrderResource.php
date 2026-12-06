@@ -47,6 +47,8 @@ class ServiceOrderResource extends JsonResource
             'started_at' => $this->started_at?->toIso8601String(),
             'ready_at' => $this->ready_at?->toIso8601String(),
             'delivered_at' => $this->delivered_at?->toIso8601String(),
+            'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'cancellation_reason' => $this->cancellation_reason,
             'created_at' => $this->created_at->toIso8601String(),
         ];
     }

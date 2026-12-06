@@ -9,6 +9,7 @@ use App\Exceptions\BookingRuleViolation;
 use App\Exceptions\PaymentRuleViolation;
 use App\Exceptions\ServiceOrderRuleViolation;
 use App\Inventory\StockLedger;
+use App\Livewire\ServiceOrders\ServiceOrderDetail;
 use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Part;
@@ -26,6 +27,7 @@ use App\Support\Quantity;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-07 08:00');
@@ -145,4 +147,66 @@ it('lists the cancelled order under its own status', function () {
 
     expect(ServiceOrder::query()->whereIn('status', ServiceOrderStatus::active())->count())->toBe(0)
         ->and(ServiceOrderStatus::Cancelled->label())->toBe('Cancelada');
+});
+
+it('cancels from the order page with a reason, which the page then shows', function () {
+    Livewire::test(ServiceOrderDetail::class, ['order' => $this->order])
+        ->assertSee('Cancelar ordem')
+        ->call('openCancel')
+        ->assertSet('showCancel', true)
+        ->call('cancelOrder')
+        ->assertHasErrors(['cancelReason' => 'required'])
+        ->set('cancelReason', 'Cliente levou o carro para outra oficina')
+        ->call('cancelOrder')
+        ->assertHasNoErrors()
+        ->assertSet('showCancel', false)
+        ->assertSee('Ordem cancelada em 07/12/2026 08:00')
+        ->assertSee('Cliente levou o carro para outra oficina')
+        ->assertDontSee('Iniciar serviço');
+
+    expect($this->order->fresh()->status)->toBe(ServiceOrderStatus::Cancelled);
+});
+
+it('shows the refusal when money was received, keeping the order open', function () {
+    app(Cashier::class)->receive($this->order, PaymentMethod::Pix, Money::parse('30,00'));
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $this->order])
+        ->call('openCancel')
+        ->set('cancelReason', 'Desistiu')
+        ->call('cancelOrder')
+        ->assertSee('estorne os recebimentos antes de cancelar');
+
+    expect($this->order->fresh()->status)->toBe(ServiceOrderStatus::Open);
+});
+
+it('does not let a mechanic cancel, not even the one in charge', function () {
+    $mechanic = User::factory()->for($this->workshop)->mechanic()->create();
+    $this->desk->assign($this->order, $mechanic);
+    $this->actingAs($mechanic);
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $this->order])
+        ->assertDontSee('Cancelar ordem')
+        ->call('openCancel')
+        ->assertForbidden();
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $this->order])
+        ->set('cancelReason', 'Tentativa')
+        ->call('cancelOrder')
+        ->assertForbidden();
+
+    expect($this->order->fresh()->status)->toBe(ServiceOrderStatus::Open);
+});
+
+it('reports the cancellation through the API and filters by it', function () {
+    $this->desk->cancel($this->order, 'Desistiu');
+    $owner = User::factory()->for($this->workshop)->owner()->create();
+    $token = $owner->createToken('Integração', ['orders:read'])->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/v1/service-orders?status=cancelled')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.status.code', 'cancelled')
+        ->assertJsonPath('data.0.status.label', 'Cancelada')
+        ->assertJsonPath('data.0.cancellation_reason', 'Desistiu')
+        ->assertJsonPath('data.0.cancelled_at', '2026-12-07T08:00:00-03:00');
 });

@@ -16,10 +16,37 @@
                     <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled">{{ $target->actionLabel() }}</x-button>
                 @endif
             @endforeach
+            @if ($cancellable)
+                <x-button variant="danger-ghost" wire:click="openCancel">Cancelar ordem</x-button>
+            @endif
         </x-slot:actions>
     </x-page-header>
 
     <x-flash :status="$notice" :error="$problem" />
+
+    @if ($order->status === \App\Enums\ServiceOrderStatus::Cancelled)
+        <section class="card mb-6 border-danger-100 bg-danger-50/60 p-5 text-sm" aria-labelledby="cancelled-title">
+            <h2 id="cancelled-title" class="font-semibold text-danger-700">Ordem cancelada em {{ $order->cancelled_at?->format('d/m/Y H:i') }}</h2>
+            <p class="mt-1 whitespace-pre-line text-ink-800">{{ $order->cancellation_reason }}</p>
+        </section>
+    @endif
+
+    @if ($showCancel)
+        <x-modal title="Cancelar OS {{ $order->formattedNumber() }}">
+            <form wire:submit="cancelOrder" class="space-y-5" novalidate>
+                <p class="text-sm text-ink-600">As peças já baixadas voltam ao estoque e os boxes reservados daqui para frente são liberados. Se o cliente pagou algo, estorne antes. A ordem não pode ser reaberta.</p>
+                <div>
+                    <label for="cancel-reason" class="field-label">Motivo</label>
+                    <textarea id="cancel-reason" wire:model="cancelReason" rows="3" maxlength="500" class="field-input" autofocus @error('cancelReason') aria-invalid="true" aria-describedby="@errorId('cancelReason')" @enderror></textarea>
+                    @error('cancelReason') <p id="@errorId('cancelReason')" class="field-error">{{ $message }}</p> @enderror
+                </div>
+                <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <x-button type="button" variant="secondary" wire:click="closeModal">Voltar</x-button>
+                    <x-button type="submit" variant="danger" wire:loading.attr="disabled" wire:target="cancelOrder">Cancelar ordem</x-button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
 
     <div class="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div class="space-y-6">
@@ -159,7 +186,7 @@
                         ['Aberta', $order->created_at],
                         ['Serviço iniciado', $order->started_at],
                         ['Pronta', $order->ready_at],
-                        ['Entregue', $order->delivered_at],
+                        ...($order->cancelled_at ? [['Cancelada', $order->cancelled_at]] : [['Entregue', $order->delivered_at]]),
                     ] as [$label, $moment])
                         <li class="flex items-center gap-3">
                             <span @class(['size-2.5 shrink-0 rounded-full', 'bg-brand-600' => $moment, 'bg-ink-200' => ! $moment]) aria-hidden="true"></span>
