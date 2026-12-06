@@ -202,6 +202,7 @@ test('every screen fits a phone without sideways scrolling', async ({ browser })
     await page.goto('/agenda');
     await expect(page.getByRole('group', { name: 'Dia' })).toBeVisible();
     await expect(page.locator('table')).toBeHidden();
+    await expect(page.locator('[role="group"][aria-label="Dia"] [aria-pressed="true"]')).toBeInViewport();
     await page.goto('/equipe');
     await expect(page.locator('#mobile-nav [aria-current="page"]')).toBeInViewport();
 

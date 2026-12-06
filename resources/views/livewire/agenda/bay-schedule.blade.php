@@ -62,7 +62,8 @@
         {{-- Phone: one day at a time instead of a 7-column grid that needs sideways scrolling. --}}
         @php($firstDay = ($weekDays->first(fn ($day) => $day->isSameDay($today)) ?? $weekDays->first())->format('Y-m-d'))
         <div class="sm:hidden" x-data="{ day: '{{ $firstDay }}' }" wire:key="phone-days-{{ $monday->format('Y-m-d') }}">
-            <div class="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="group" aria-label="Dia">
+            <div class="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="group" aria-label="Dia"
+                 x-init="$nextTick(() => $el.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }))">
                 @foreach ($weekDays as $day)
                     @php($value = $day->format('Y-m-d'))
                     <button type="button" x-on:click="day = '{{ $value }}'"
