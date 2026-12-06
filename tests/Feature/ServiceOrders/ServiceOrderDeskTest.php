@@ -123,7 +123,7 @@ it('refuses a vehicle of another customer on walk-in orders', function () {
     expect(fn () => $this->desk->openWalkIn($this->customer, $stranger))->toThrow(ServiceOrderRuleViolation::class);
 });
 
-it('only changes lines while the order is open', function () {
+it('only adds lines while the order is open', function () {
     $this->ledger->receive($this->pads, Quantity::fromMilli(5000), Money::parse('50,00'));
     $order = $this->desk->openWalkIn($this->customer, $this->vehicle);
 
@@ -133,7 +133,6 @@ it('only changes lines while the order is open', function () {
 
     expect($line->unit_price->cents)->toBe(9000)
         ->and(fn () => $this->desk->addService($order, $this->labour, Quantity::fromMilli(1000)))->toThrow(ServiceOrderRuleViolation::class, 'aberta')
-        ->and(fn () => $this->desk->removeItem($order, $line->id))->toThrow(ServiceOrderRuleViolation::class)
         ->and($order->items)->toHaveCount(2);
 });
 

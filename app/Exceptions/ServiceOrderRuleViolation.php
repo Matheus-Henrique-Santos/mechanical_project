@@ -19,6 +19,11 @@ class ServiceOrderRuleViolation extends DomainException
         return new self("Uma ordem \"{$from->label()}\" não pode passar para \"{$to->label()}\".");
     }
 
+    public static function linesLocked(ServiceOrderStatus $status): self
+    {
+        return new self('Itens não podem ser removidos de uma ordem '.mb_strtolower($status->label()).'.');
+    }
+
     public static function notOpen(): self
     {
         return new self('Os itens só mudam enquanto a ordem está aberta.');

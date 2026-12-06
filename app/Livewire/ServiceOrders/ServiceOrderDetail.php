@@ -131,7 +131,12 @@ class ServiceOrderDetail extends Component
     {
         Gate::authorize('manage-service-orders');
 
-        $this->attempt(fn () => $desk->removeItem($this->order, $itemId), 'Item removido.');
+        $issued = $this->order->items->firstWhere('id', $itemId)?->isIssued() ?? false;
+
+        /** @var User $user */
+        $user = auth()->user();
+
+        $this->attempt(fn () => $desk->removeItem($this->order, $itemId, $user), $issued ? 'Item removido e peça devolvida ao estoque.' : 'Item removido.');
     }
 
     public function openCancel(): void
@@ -185,6 +190,8 @@ class ServiceOrderDetail extends Component
             'moves' => $this->movesFor($this->order),
             'manages' => $manages,
             'editable' => $editable,
+            // Lines can still come off while the car is in the yard; issued parts go back to the shelf.
+            'removable' => $manages && $this->order->status->cancellable(),
             'cancellable' => $manages && $this->order->status->cancellable(),
             'members' => $manages && ! in_array($this->order->status, [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled], true)
                 ? User::query()->where('workshop_id', $this->order->workshop_id)->whereNull('deactivated_at')->orderBy('name')->get()
