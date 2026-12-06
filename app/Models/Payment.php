@@ -7,6 +7,7 @@ use App\Casts\AsMoney;
 use App\Enums\PaymentMethod;
 use App\Support\Money;
 use App\Tenancy\BelongsToWorkshop;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -30,7 +31,7 @@ use LogicException;
  * @property Carbon $received_at
  * @property-read ServiceOrder $serviceOrder
  * @property-read User|null $receiver
- * @property-read \Illuminate\Database\Eloquent\Collection<int, Payment> $refunds
+ * @property-read Collection<int, Payment> $refunds
  */
 class Payment extends Model
 {
@@ -75,7 +76,7 @@ class Payment extends Model
     /** How much of this payment was given back so far (positive). */
     public function refunded(): Money
     {
-        return Money::fromCents(-$this->refunds->sum(fn (Payment $refund): int => $refund->amount->cents));
+        return Money::fromCents($this->refunds->sum(fn (Payment $refund): int => $refund->amount->cents))->negate();
     }
 
     /** What can still be refunded: the payment minus its refunds; zero for a refund row. */
