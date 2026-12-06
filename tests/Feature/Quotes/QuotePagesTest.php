@@ -13,6 +13,8 @@ use App\Models\Workshop;
 use App\Quotes\QuoteBook;
 use App\Support\Money;
 use App\Support\Quantity;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -118,6 +120,31 @@ it('downloads the quote as a PDF', function () {
         ->assertHeader('Content-Disposition', 'inline; filename="orcamento-000001.pdf"');
 
     expect(substr((string) $response->getContent(), 0, 5))->toBe('%PDF-');
+});
+
+it('downloads the quote through doc-forge when it is the documents driver', function () {
+    config(['documents.driver' => 'doc-forge', 'documents.doc_forge.url' => 'https://forge.test', 'documents.doc_forge.key' => 'df_test']);
+    Http::fake(['forge.test/v1/renders' => Http::response("%PDF-1.7\nforge", 200)]);
+    $this->actingAs($this->advisor);
+    $quote = draftFor($this->customer, $this->vehicle);
+    app(QuoteBook::class)->addService($quote, Service::factory()->for($this->workshop)->create(['name' => 'Alinhamento']), Quantity::fromMilli(1000), Money::zero());
+
+    $this->get(route('quotes.pdf', $quote))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf')
+        ->assertContent("%PDF-1.7\nforge");
+
+    Http::assertSent(fn (Request $request): bool => $request['paper'] === ['format' => 'A4']
+        && str_contains((string) $request['html'], 'Alinhamento'));
+});
+
+it('answers 503 when doc-forge fails and the fallback is off', function () {
+    config(['documents.driver' => 'doc-forge', 'documents.fallback' => false, 'documents.doc_forge.url' => 'https://forge.test', 'documents.doc_forge.key' => 'df_test', 'documents.doc_forge.retries' => 0]);
+    Http::fake(['forge.test/v1/renders' => Http::response('down', 502)]);
+    $this->actingAs($this->advisor);
+    $quote = draftFor($this->customer, $this->vehicle);
+
+    $this->get(route('quotes.pdf', $quote))->assertStatus(503);
 });
 
 it('answers 404 for a quote of another workshop', function () {

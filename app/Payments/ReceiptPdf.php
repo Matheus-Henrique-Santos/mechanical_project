@@ -2,38 +2,27 @@
 
 namespace App\Payments;
 
+use App\Documents\DocumentRenderer;
+use App\Documents\Paper;
 use App\Models\Payment;
-use Dompdf\Dompdf;
-use Dompdf\Options;
 
 /**
- * Renders the receipt of one payment as an A5 PDF. Like the quote PDF, remote
- * resources are off: nothing the customer typed can make the server fetch a URL.
+ * Renders the receipt of one payment as an A5 PDF through the configured
+ * DocumentRenderer. Like the quote PDF, the HTML is self-contained.
  */
-final class ReceiptPdf
+final readonly class ReceiptPdf
 {
-    public function __construct(private readonly Cashier $cashier) {}
+    public function __construct(private Cashier $cashier, private DocumentRenderer $renderer) {}
 
     public function render(Payment $payment): string
     {
         $payment->loadMissing(['serviceOrder.customer', 'serviceOrder.vehicle', 'serviceOrder.items', 'workshop', 'receiver', 'refunds']);
 
-        $options = new Options;
-        $options->setIsRemoteEnabled(false);
-        $options->setIsPhpEnabled(false);
-        $options->setDefaultFont('DejaVu Sans');
-        $options->setTempDir(sys_get_temp_dir());
-
-        $pdf = new Dompdf($options);
-        $pdf->loadHtml(view('payments.receipt', [
+        return $this->renderer->render(view('payments.receipt', [
             'payment' => $payment,
             'order' => $payment->serviceOrder,
             'balance' => $this->cashier->balanceOf($payment->serviceOrder),
-        ])->render(), 'UTF-8');
-        $pdf->setPaper('A5');
-        $pdf->render();
-
-        return (string) $pdf->output();
+        ])->render(), Paper::A5);
     }
 
     public function filename(Payment $payment): string

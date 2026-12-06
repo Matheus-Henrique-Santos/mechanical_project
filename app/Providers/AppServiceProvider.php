@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Agenda\BayAgenda;
 use App\Api\WorkshopTokens;
 use App\Audit\AuditContext;
+use App\Documents\DocForgeRenderer;
+use App\Documents\DocumentRenderer;
+use App\Documents\DompdfRenderer;
 use App\Enums\ServiceOrderStatus;
 use App\Models\ServiceOrder;
 use App\Models\User;
@@ -47,6 +50,20 @@ class AppServiceProvider extends ServiceProvider
                 (int) config('scheduling.agenda_api.retries'),
             ),
             default => throw new InvalidArgumentException('SCHEDULING_DRIVER deve ser "local" ou "agenda-api".'),
+        });
+
+        // Who prints quotes and receipts (config/documents.php); without doc-forge dompdf does it in-process.
+        $this->app->bind(DocumentRenderer::class, fn ($app): DocumentRenderer => match (config('documents.driver')) {
+            'dompdf' => $app->make(DompdfRenderer::class),
+            'doc-forge' => new DocForgeRenderer(
+                (string) config('documents.doc_forge.url'),
+                config('documents.doc_forge.key') !== null ? (string) config('documents.doc_forge.key') : null,
+                config('documents.fallback') ? $app->make(DompdfRenderer::class) : null,
+                (int) config('documents.doc_forge.timeout'),
+                (int) config('documents.doc_forge.retries'),
+                (int) config('documents.doc_forge.retry_sleep_ms'),
+            ),
+            default => throw new InvalidArgumentException('DOCUMENTS_DRIVER deve ser "dompdf" ou "doc-forge".'),
         });
     }
 
