@@ -141,6 +141,35 @@ it('holds the car until paid; only the owner lets it go with a balance', functio
     expect($order->fresh()?->status)->toBe(ServiceOrderStatus::Delivered);
 });
 
+it('refunds part of a payment from the order page and keeps the rest refundable', function () {
+    $payment = $this->cashier->receive($this->order, PaymentMethod::Credit, Money::parse('600,00'), 3);
+
+    Livewire::test(ServiceOrderPayments::class, ['order' => $this->order])
+        ->call('openRefund', $payment->id)
+        ->assertSet('refundAmount', '600,00')
+        ->set('reason', 'Desconto combinado na entrega')
+        ->set('refundAmount', '700,00')
+        ->call('refund')
+        ->assertHasErrors('refundAmount')
+        ->assertSee('O estorno passa do que resta deste recebimento: R$ 600,00.')
+        ->set('refundAmount', 'abc')
+        ->call('refund')
+        ->assertHasErrors('refundAmount')
+        ->set('refundAmount', '150,00')
+        ->call('refund')
+        ->assertHasNoErrors()
+        ->assertSet('notice', 'Estornado R$ 150,00 (R-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT).').')
+        ->assertSee(['Estorno parcial de R$ 150,00', '-R$ 150,00', 'Desconto combinado na entrega', 'A receber', 'R$ 150,00'])
+        ->assertSeeHtml('aria-label="Estornar '.$payment->receiptNumber().'"')
+        ->call('openRefund', $payment->id)
+        ->assertSet('refundAmount', '450,00')
+        ->assertSee('já estornado R$ 150,00, resta');
+
+    expect($this->cashier->balanceOf($this->order)->format())->toBe('R$ 150,00');
+
+    $this->get(route('payments.receipt', $payment))->assertOk();
+});
+
 it('prints a receipt for each payment, never for another workshop or a refund', function () {
     $payment = $this->cashier->receive($this->order, PaymentMethod::Cash, Money::parse('200,00'), actor: $this->advisor);
     $number = strtolower($payment->receiptNumber());

@@ -55,8 +55,10 @@
     <table class="details">
         <tr><td class="muted">Total da ordem de serviço</td><td class="right">{{ $order->totals()->total()->format() }}</td></tr>
         <tr><td class="muted">Saldo a receber após os pagamentos até hoje</td><td class="right">{{ $balance->cents > 0 ? $balance->format() : 'Quitada' }}</td></tr>
-        @if ($payment->refund)
-            <tr><td class="muted">Situação</td><td class="right">Estornado em {{ $payment->refund->received_at->format('d/m/Y') }}</td></tr>
+        @if ($payment->isFullyRefunded())
+            <tr><td class="muted">Situação</td><td class="right">Estornado em {{ $payment->refunds->last()->received_at->format('d/m/Y') }}</td></tr>
+        @elseif ($payment->isPartiallyRefunded())
+            <tr><td class="muted">Situação</td><td class="right">Estorno parcial de {{ $payment->refunded()->format() }}</td></tr>
         @endif
     </table>
 

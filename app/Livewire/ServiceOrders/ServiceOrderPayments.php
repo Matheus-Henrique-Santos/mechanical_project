@@ -40,6 +40,9 @@ class ServiceOrderPayments extends Component
 
     public string $reason = '';
 
+    /** Prefilled with what is left of the payment; less than that is a partial refund. */
+    public string $refundAmount = '';
+
     public function mount(): void
     {
         Gate::authorize('receive-payments');
@@ -57,7 +60,9 @@ class ServiceOrderPayments extends Component
     public function openRefund(int $paymentId): void
     {
         $this->resetErrorBag();
-        $this->refundId = Payment::query()->where('service_order_id', $this->order->id)->findOrFail($paymentId)->id;
+        $payment = Payment::query()->where('service_order_id', $this->order->id)->with('refunds')->findOrFail($paymentId);
+        $this->refundId = $payment->id;
+        $this->refundAmount = $payment->refundable()->cents > 0 ? $payment->refundable()->toInput() : '';
         $this->reason = '';
         $this->modal = 'refund';
     }
@@ -115,20 +120,27 @@ class ServiceOrderPayments extends Component
         $this->resetErrorBag();
 
         $payment = Payment::query()->where('service_order_id', $this->order->id)->findOrFail((int) $this->refundId);
+        $amount = Money::tryParse($this->refundAmount);
+
+        if ($amount === null) {
+            $this->addError('refundAmount', 'Informe o valor como 150 ou 1.234,56.');
+
+            return;
+        }
 
         /** @var User $actor */
         $actor = auth()->user();
 
         try {
-            $cashier->refund($payment, $this->reason, $actor);
+            $refund = $cashier->refund($payment, $this->reason, $actor, $amount);
         } catch (PaymentRuleViolation $violation) {
-            $this->addError('reason', $violation->getMessage());
+            $this->addError(trim($this->reason) === '' ? 'reason' : 'refundAmount', $violation->getMessage());
 
             return;
         }
 
         $this->closeModal();
-        $this->say("Estornado {$payment->amount->format()} ({$payment->receiptNumber()}).");
+        $this->say("Estornado {$refund->amount->negate()->format()} ({$payment->receiptNumber()}).");
         $this->dispatch('payment-recorded');
     }
 
@@ -136,7 +148,7 @@ class ServiceOrderPayments extends Component
     {
         $payments = Payment::query()
             ->where('service_order_id', $this->order->id)
-            ->with(['receiver', 'refund'])
+            ->with(['receiver', 'refunds'])
             ->orderBy('id')
             ->get();
 

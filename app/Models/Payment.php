@@ -9,7 +9,7 @@ use App\Support\Money;
 use App\Tenancy\BelongsToWorkshop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -30,7 +30,7 @@ use LogicException;
  * @property Carbon $received_at
  * @property-read ServiceOrder $serviceOrder
  * @property-read User|null $receiver
- * @property-read Payment|null $refund
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Payment> $refunds
  */
 class Payment extends Model
 {
@@ -63,13 +63,35 @@ class Payment extends Model
     }
 
     /**
-     * The refund that reversed this payment, if any.
+     * The refunds that reversed this payment, whole or in parts.
      *
-     * @return HasOne<Payment, $this>
+     * @return HasMany<Payment, $this>
      */
-    public function refund(): HasOne
+    public function refunds(): HasMany
     {
-        return $this->hasOne(Payment::class, 'refund_of_id');
+        return $this->hasMany(Payment::class, 'refund_of_id')->orderBy('id');
+    }
+
+    /** How much of this payment was given back so far (positive). */
+    public function refunded(): Money
+    {
+        return Money::fromCents(-$this->refunds->sum(fn (Payment $refund): int => $refund->amount->cents));
+    }
+
+    /** What can still be refunded: the payment minus its refunds; zero for a refund row. */
+    public function refundable(): Money
+    {
+        return $this->isRefund() ? Money::zero() : $this->amount->subtract($this->refunded());
+    }
+
+    public function isFullyRefunded(): bool
+    {
+        return ! $this->isRefund() && $this->refunds->isNotEmpty() && $this->refundable()->cents <= 0;
+    }
+
+    public function isPartiallyRefunded(): bool
+    {
+        return ! $this->isRefund() && $this->refunds->isNotEmpty() && $this->refundable()->cents > 0;
     }
 
     public function isRefund(): bool

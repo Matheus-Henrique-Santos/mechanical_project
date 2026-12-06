@@ -35,6 +35,11 @@ class PaymentRuleViolation extends DomainException
         return new self('Este recebimento já foi estornado ou é um estorno.');
     }
 
+    public static function aboveRefundable(Money $refundable): self
+    {
+        return new self("O estorno passa do que resta deste recebimento: {$refundable->format()}.");
+    }
+
     public static function reasonRequired(): self
     {
         return new self('Informe o motivo do estorno.');

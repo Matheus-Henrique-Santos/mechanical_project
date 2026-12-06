@@ -56,8 +56,11 @@ final class Cashier
         });
     }
 
-    /** Gives back the whole payment: a negative row in the same method, with the reason. */
-    public function refund(Payment $payment, string $reason, ?User $actor = null): Payment
+    /**
+     * Gives back a payment, whole (no amount) or in parts: a negative row in the same
+     * method, with the reason. The refunds of a payment never add up to more than it.
+     */
+    public function refund(Payment $payment, string $reason, ?User $actor = null, ?Money $amount = null): Payment
     {
         $reason = trim($reason);
 
@@ -65,19 +68,30 @@ final class Cashier
             throw PaymentRuleViolation::reasonRequired();
         }
 
-        return DB::transaction(function () use ($payment, $reason, $actor): Payment {
+        if ($amount !== null && $amount->cents <= 0) {
+            throw PaymentRuleViolation::nonPositive();
+        }
+
+        return DB::transaction(function () use ($payment, $reason, $actor, $amount): Payment {
             $this->lock($payment->service_order_id);
 
-            $original = Payment::query()->whereKey($payment->id)->firstOrFail();
+            $original = Payment::query()->whereKey($payment->id)->with('refunds')->firstOrFail();
+            $refundable = $original->refundable();
 
-            if ($original->isRefund() || Payment::query()->where('refund_of_id', $original->id)->exists()) {
+            if ($refundable->cents <= 0) {
                 throw PaymentRuleViolation::notRefundable();
+            }
+
+            $amount ??= $refundable;
+
+            if ($amount->cents > $refundable->cents) {
+                throw PaymentRuleViolation::aboveRefundable($refundable);
             }
 
             return Payment::query()->create([
                 'service_order_id' => $original->service_order_id,
                 'method' => $original->method,
-                'amount' => $original->amount->negate(),
+                'amount' => $amount->negate(),
                 'installments' => 1,
                 'refund_of_id' => $original->id,
                 'reason' => mb_substr($reason, 0, 200),

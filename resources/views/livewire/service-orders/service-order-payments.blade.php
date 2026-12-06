@@ -30,8 +30,10 @@
                     <div class="min-w-0">
                         <p @class(['font-medium tabular-nums', 'text-danger-700' => $payment->isRefund(), 'text-ink-900' => ! $payment->isRefund()])>
                             {{ $payment->amount->format() }}
-                            @if ($payment->refund)
+                            @if ($payment->isFullyRefunded())
                                 <span class="ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-xs font-semibold text-ink-500">Estornado</span>
+                            @elseif ($payment->isPartiallyRefunded())
+                                <span class="ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-xs font-semibold text-ink-500">Estorno parcial de {{ $payment->refunded()->format() }}</span>
                             @endif
                         </p>
                         <p class="text-xs text-ink-500">
@@ -44,9 +46,9 @@
                     <div class="flex shrink-0 items-center gap-1">
                         @unless ($payment->isRefund())
                             <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 transition hover:bg-brand-50" aria-label="Recibo {{ $payment->receiptNumber() }}">Recibo</a>
-                            @unless ($payment->refund)
-                                <button type="button" wire:click="openRefund({{ $payment->id }})" class="rounded-lg px-2 py-1 text-xs font-semibold text-danger-700 transition hover:bg-danger-50">Estornar</button>
-                            @endunless
+                            @if ($payment->refundable()->cents > 0)
+                                <button type="button" wire:click="openRefund({{ $payment->id }})" class="rounded-lg px-2 py-1 text-xs font-semibold text-danger-700 transition hover:bg-danger-50" aria-label="Estornar {{ $payment->receiptNumber() }}">Estornar</button>
+                            @endif
                         @endunless
                     </div>
                 </li>
@@ -101,11 +103,17 @@
 
     @if ($modal === 'refund' && $refunding)
         <x-modal title="Estornar recebimento">
-            <p class="-mt-2 mb-5 text-sm text-ink-500">{{ $refunding->receiptNumber() }} · {{ $refunding->amount->format() }} em {{ $refunding->description() }}. O valor volta a ficar em aberto na OS e sai do caixa de hoje.</p>
+            <p class="-mt-2 mb-5 text-sm text-ink-500">{{ $refunding->receiptNumber() }} · {{ $refunding->amount->format() }} em {{ $refunding->description() }}@if ($refunding->isPartiallyRefunded()) · já estornado {{ $refunding->refunded()->format() }}, resta <span class="font-semibold text-ink-800 tabular-nums">{{ $refunding->refundable()->format() }}</span>@endif. O valor estornado volta a ficar em aberto na OS e sai do caixa de hoje.</p>
             <form wire:submit="refund" class="space-y-4" novalidate>
                 <div>
+                    <label for="refund-amount" class="field-label">Valor a estornar (R$)</label>
+                    <input id="refund-amount" type="text" inputmode="decimal" wire:model="refundAmount" class="field-input tabular-nums" aria-describedby="refund-amount-hint @error('refundAmount') @errorId('refundAmount') @enderror" @error('refundAmount') aria-invalid="true" @enderror>
+                    <p id="refund-amount-hint" class="mt-1 text-xs text-ink-500">Até {{ $refunding->refundable()->format() }}. Um valor menor é um estorno parcial.</p>
+                    @error('refundAmount') <p id="@errorId('refundAmount')" class="field-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label for="refund-reason" class="field-label">Motivo</label>
-                    <input id="refund-reason" type="text" wire:model="reason" maxlength="200" class="field-input" autofocus placeholder="Ex.: cobrado em duplicidade" @error('reason') aria-invalid="true" aria-describedby="@errorId('reason')" @enderror>
+                    <input id="refund-reason" type="text" wire:model="reason" maxlength="200" class="field-input" placeholder="Ex.: cobrado em duplicidade" @error('reason') aria-invalid="true" aria-describedby="@errorId('reason')" @enderror>
                     @error('reason') <p id="@errorId('reason')" class="field-error">{{ $message }}</p> @enderror
                 </div>
                 <div class="flex justify-end gap-2 pt-2">

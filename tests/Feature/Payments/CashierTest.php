@@ -94,6 +94,32 @@ it('reverses a payment once, with the reason, giving the balance back', function
         ->and(fn () => $this->cashier->refund($refund, 'Estorno do estorno'))->toThrow(PaymentRuleViolation::class, 'já foi estornado');
 });
 
+it('refunds a payment in parts, never past what is left of it', function () {
+    $payment = $this->cashier->receive($this->order, PaymentMethod::Pix, Money::parse('500,00'));
+
+    $first = $this->cashier->refund($payment, 'Peça não usada', $this->advisor, Money::parse('120,50'));
+
+    expect($first)
+        ->amount->format()->toBe('-R$ 120,50')
+        ->method->toBe(PaymentMethod::Pix)
+        ->refund_of_id->toBe($payment->id)
+        ->and($this->cashier->balanceOf($this->order)->format())->toBe('R$ 120,50')
+        ->and($payment->fresh()?->refundable()->format())->toBe('R$ 379,50')
+        ->and($payment->fresh()?->isPartiallyRefunded())->toBeTrue()
+        ->and(fn () => $this->cashier->refund($payment, 'Demais', amount: Money::parse('379,51')))->toThrow(PaymentRuleViolation::class, 'resta deste recebimento: R$ 379,50')
+        ->and(fn () => $this->cashier->refund($payment, 'Zero', amount: Money::parse('0,00')))->toThrow(PaymentRuleViolation::class, 'maior que zero');
+
+    // Without an amount, the rest goes back; after that nothing is left to refund.
+    $rest = $this->cashier->refund($payment, 'Cliente desistiu do resto');
+
+    expect($rest->amount->format())->toBe('-R$ 379,50')
+        ->and($payment->fresh()?->isFullyRefunded())->toBeTrue()
+        ->and($this->cashier->balanceOf($this->order)->format())->toBe('R$ 500,00')
+        ->and($this->cashier->paid($this->order)->isZero())->toBeTrue()
+        ->and(fn () => $this->cashier->refund($payment, 'Mais um', amount: Money::parse('0,01')))->toThrow(PaymentRuleViolation::class, 'já foi estornado')
+        ->and(Payment::query()->where('refund_of_id', $payment->id)->count())->toBe(2);
+});
+
 it('keeps payments append-only, in the model and in the database', function () {
     $payment = $this->cashier->receive($this->order, PaymentMethod::Cash, Money::parse('100,00'));
 

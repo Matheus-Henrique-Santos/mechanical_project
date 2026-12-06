@@ -16,7 +16,7 @@ final class ReceiptPdf
 
     public function render(Payment $payment): string
     {
-        $payment->loadMissing(['serviceOrder.customer', 'serviceOrder.vehicle', 'serviceOrder.items', 'workshop', 'receiver', 'refund']);
+        $payment->loadMissing(['serviceOrder.customer', 'serviceOrder.vehicle', 'serviceOrder.items', 'workshop', 'receiver', 'refunds']);
 
         $options = new Options;
         $options->setIsRemoteEnabled(false);
