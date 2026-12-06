@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Forms;
 
+use App\Enums\ContactChannel;
 use App\Enums\CustomerType;
 use App\Models\Customer;
 use App\Rules\ValidCnpj;
@@ -26,6 +27,8 @@ class CustomerForm extends Form
 
     public string $email = '';
 
+    public string $preferredChannel = 'email';
+
     public string $notes = '';
 
     public function edit(Customer $customer): void
@@ -37,6 +40,7 @@ class CustomerForm extends Form
         $this->document = (string) $customer->formattedDocument();
         $this->phone = (string) $customer->formattedPhone();
         $this->email = (string) $customer->email;
+        $this->preferredChannel = $customer->preferred_channel->value;
         $this->notes = (string) $customer->notes;
     }
 
@@ -59,6 +63,7 @@ class CustomerForm extends Form
             'document' => $this->normalizedDocument(),
             'phone' => $this->normalizedPhone(),
             'email' => $this->email !== '' ? $this->email : null,
+            'preferred_channel' => ContactChannel::from($this->preferredChannel),
             'notes' => trim($this->notes) !== '' ? trim($this->notes) : null,
         ])->save();
 
@@ -99,6 +104,7 @@ class CustomerForm extends Form
                 }
             }],
             'email' => ['nullable', 'email', 'max:120'],
+            'preferredChannel' => ['required', Rule::enum(ContactChannel::class)],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
@@ -114,6 +120,7 @@ class CustomerForm extends Form
             'name.max' => 'Use no máximo :max caracteres.',
             'type.*' => 'Escolha pessoa física ou jurídica.',
             'email.email' => 'Informe um e-mail válido.',
+            'preferredChannel.*' => 'Escolha e-mail ou WhatsApp.',
             'notes.max' => 'Use no máximo :max caracteres nas observações.',
         ];
     }

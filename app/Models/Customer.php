@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Audit\Auditable;
+use App\Enums\ContactChannel;
 use App\Enums\CustomerType;
 use App\Support\Cnpj;
 use App\Support\Cpf;
@@ -22,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $document normalized CPF or CNPJ
  * @property string|null $phone digits only, with area code
  * @property string|null $email
+ * @property ContactChannel $preferred_channel
  * @property string|null $notes
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -31,7 +33,10 @@ class Customer extends Model
     /** @use HasFactory<CustomerFactory> */
     use Auditable, BelongsToWorkshop, HasFactory;
 
-    protected $fillable = ['type', 'name', 'document', 'phone', 'email', 'notes'];
+    /** @var array<string, mixed> */
+    protected $attributes = ['preferred_channel' => 'email'];
+
+    protected $fillable = ['type', 'name', 'document', 'phone', 'email', 'preferred_channel', 'notes'];
 
     /**
      * @return HasMany<Vehicle, $this>
@@ -109,6 +114,7 @@ class Customer extends Model
     {
         return [
             'type' => CustomerType::class,
+            'preferred_channel' => ContactChannel::class,
         ];
     }
 }

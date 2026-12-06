@@ -27,7 +27,7 @@ class SendServiceReminders extends Command
 
         $result = $dispatcher->run($today);
 
-        $this->info("{$result['due']} lembrete(s) vencido(s), {$result['notified']} e-mail(s) enfileirado(s).");
+        $this->info("{$result['due']} lembrete(s) vencido(s), {$result['notified']} aviso(s) enfileirado(s) (e-mail ou WhatsApp).");
 
         return self::SUCCESS;
     }

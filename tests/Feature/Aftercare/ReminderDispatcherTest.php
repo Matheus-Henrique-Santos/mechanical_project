@@ -4,6 +4,7 @@ use App\Aftercare\ReminderDispatcher;
 use App\Aftercare\ServiceAftercare;
 use App\Enums\PaymentMethod;
 use App\Enums\ServiceOrderStatus;
+use App\Jobs\SendNotificaMessage;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\ServiceReminder;
@@ -18,7 +19,9 @@ use App\Support\Quantity;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
@@ -71,7 +74,7 @@ it('marks a reminder due on its date and e-mails the customer once, however ofte
     ['reminder' => $reminder] = workshopWithRevision('Auto Center Lopes', 'rita@example.com');
 
     $this->artisan('reminders:send', ['--date' => '2027-06-05'])
-        ->expectsOutputToContain('1 lembrete(s) vencido(s), 1 e-mail(s) enfileirado(s).')
+        ->expectsOutputToContain('1 lembrete(s) vencido(s), 1 aviso(s) enfileirado(s) (e-mail ou WhatsApp).')
         ->assertSuccessful();
     $this->artisan('reminders:send', ['--date' => '2027-06-05'])->assertSuccessful();
     $this->artisan('reminders:send', ['--date' => '2027-06-12'])->assertSuccessful();
@@ -153,4 +156,64 @@ it('is scheduled daily without overlapping', function () {
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('10 8 * * *')
         ->and($event->withoutOverlapping)->toBeTrue();
+});
+
+it('e-mails a customer who prefers WhatsApp while notifica-api is not the driver', function () {
+    ['reminder' => $reminder] = workshopWithRevision('Auto Center Lopes', 'rita@example.com');
+    Customer::withoutGlobalScopes()->whereKey($reminder->customer_id)->update(['preferred_channel' => 'whatsapp', 'phone' => '11987650000']);
+
+    app(ReminderDispatcher::class)->run(Carbon::parse('2027-06-05'));
+
+    Notification::assertSentOnDemandTimes(ServiceReminderDue::class, 1);
+    expect(DB::table('reminder_notifications')->value('channel'))->toBe('mail');
+});
+
+it('sends WhatsApp through notifica-api once, after commit, to a customer who prefers it', function () {
+    config(['reminders.driver' => 'notifica-api']);
+    Bus::fake([SendNotificaMessage::class]);
+    ['reminder' => $reminder] = workshopWithRevision('Auto Center Lopes', null);
+    Customer::withoutGlobalScopes()->whereKey($reminder->customer_id)->update(['preferred_channel' => 'whatsapp', 'phone' => '11987650000']);
+
+    app(ReminderDispatcher::class)->run(Carbon::parse('2027-06-05'));
+    app(ReminderDispatcher::class)->run(Carbon::parse('2027-06-05'));
+
+    Bus::assertDispatchedTimes(SendNotificaMessage::class, 1);
+    Bus::assertDispatched(SendNotificaMessage::class, fn (SendNotificaMessage $job) => $job->payload['channel'] === 'whatsapp'
+        && $job->payload['to'] === '+5511987650000'
+        && $job->payload['template'] === 'service_reminder'
+        && $job->payload['data']['vehicle'] === 'Honda Fit (RIT4A21)'
+        && str_starts_with($job->payload['dedupe_key'], "service-reminder:{$reminder->id}:"));
+    Notification::assertNothingSent();
+    expect(DB::table('reminder_notifications')->sole())->channel->toBe('whatsapp')->recipient->toBe('+5511987650000');
+});
+
+it('falls back to e-mail through notifica-api when the preferred phone is not a mobile', function () {
+    config(['reminders.driver' => 'notifica-api']);
+    Bus::fake([SendNotificaMessage::class]);
+    ['reminder' => $reminder] = workshopWithRevision('Auto Center Lopes', 'rita@example.com');
+    Customer::withoutGlobalScopes()->whereKey($reminder->customer_id)->update(['preferred_channel' => 'whatsapp', 'phone' => '1133334444']);
+
+    app(ReminderDispatcher::class)->run(Carbon::parse('2027-06-05'));
+
+    Bus::assertDispatched(SendNotificaMessage::class, fn (SendNotificaMessage $job) => $job->payload['channel'] === 'email' && $job->payload['to'] === 'rita@example.com');
+});
+
+it('posts to notifica-api with the key and idempotency key, retrying 5xx and failing on 4xx', function () {
+    config(['reminders.notifica_api.url' => 'https://notifica.test', 'reminders.notifica_api.key' => 'nt_test']);
+    $payload = ['channel' => 'whatsapp', 'to' => '+5511987650000', 'template' => 'service_reminder', 'data' => ['vehicle' => 'Fit'], 'dedupe_key' => 'service-reminder:1:x:whatsapp'];
+
+    Http::fake(['notifica.test/*' => Http::sequence()->push(['error' => 'down'], 503)->push(['id' => 'm1'], 202)->push(['error' => 'bad'], 422)]);
+
+    $job = (new SendNotificaMessage($payload))->withFakeQueueInteractions();
+    expect(fn () => $job->handle())->toThrow(RuntimeException::class, '503');
+
+    $job->handle();
+    Http::assertSent(fn ($request) => $request->url() === 'https://notifica.test/v1/messages'
+        && $request->hasHeader('Authorization', 'Bearer nt_test')
+        && $request->hasHeader('Idempotency-Key', 'service-reminder:1:x:whatsapp')
+        && $request['channel'] === 'whatsapp');
+    $job->assertNotFailed();
+
+    $job->handle();
+    $job->assertFailed();
 });

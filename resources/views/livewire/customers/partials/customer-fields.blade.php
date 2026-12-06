@@ -44,6 +44,26 @@
         @error($form.'.email') <p id="@errorId($form.'.email')" class="field-error">{{ $message }}</p> @enderror
     </div>
 
+    <fieldset>
+        <legend class="field-label">Lembretes de revisão por</legend>
+        <div class="grid grid-cols-2 gap-2">
+            @foreach (\App\Enums\ContactChannel::options() as $value => $label)
+                <label @class([
+                    'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-medium transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand-200',
+                    'border-brand-400 bg-brand-50 text-brand-700 ring-4 ring-brand-100' => $data->preferredChannel === $value,
+                    'border-ink-200 text-ink-600 hover:bg-ink-50' => $data->preferredChannel !== $value,
+                ])>
+                    <input type="radio" class="sr-only" value="{{ $value }}" wire:model.live="{{ $form }}.preferredChannel">
+                    {{ $label }}
+                </label>
+            @endforeach
+        </div>
+        @if ($data->preferredChannel === 'whatsapp' && config('reminders.driver') !== 'notifica-api')
+            <p class="mt-1.5 text-xs text-ink-500">WhatsApp ainda não está ligado nesta oficina: os lembretes seguem por e-mail.</p>
+        @endif
+        @error($form.'.preferredChannel') <p id="@errorId($form.'.preferredChannel')" class="field-error">{{ $message }}</p> @enderror
+    </fieldset>
+
     <div>
         <label for="customer-notes" class="field-label">Observações <span class="font-normal text-ink-500">(opcional)</span></label>
         <textarea id="customer-notes" rows="2" wire:model="{{ $form }}.notes" class="field-input" @error($form.'.notes') aria-invalid="true" aria-describedby="@errorId($form.'.notes')" @enderror></textarea>

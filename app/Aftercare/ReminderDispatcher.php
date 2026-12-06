@@ -2,22 +2,25 @@
 
 namespace App\Aftercare;
 
+use App\Aftercare\Channels\ReminderChannels;
+use App\Aftercare\Channels\ReminderMessage;
 use App\Models\ServiceReminder;
 use App\Models\Workshop;
-use App\Notifications\ServiceReminderDue;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * The daily run over every workshop: marks the reminders that came due (by date or
- * by the vehicle's current mileage) and e-mails the customer. A row per reminder,
- * channel and due target is reserved before sending, so running twice, two servers
- * or a retry never send the same reminder twice; snoozing earns one new message.
+ * by the vehicle's current mileage) and tells the customer by e-mail or WhatsApp
+ * (see App\Aftercare\Channels). A row per reminder, channel and due target is
+ * reserved before sending, so running twice, two servers or a retry never send the
+ * same reminder twice; snoozing earns one new message.
  */
 final class ReminderDispatcher
 {
+    public function __construct(private readonly ReminderChannels $channels) {}
+
     /**
      * @return array{due: int, notified: int}
      */
@@ -55,19 +58,21 @@ final class ReminderDispatcher
 
     private function notify(ServiceReminder $reminder, Workshop $workshop): bool
     {
-        $email = $reminder->customer->email;
+        $route = $this->channels->for($reminder->customer);
 
-        if ($email === null || $email === '') {
+        if ($route === null) {
             return false;
         }
 
-        return DB::transaction(function () use ($reminder, $workshop, $email): bool {
+        [$channel, $recipient] = $route;
+
+        return DB::transaction(function () use ($reminder, $workshop, $channel, $recipient): bool {
             $reserved = DB::table('reminder_notifications')->insertOrIgnore([
                 'workshop_id' => $reminder->workshop_id,
                 'service_reminder_id' => $reminder->id,
-                'channel' => 'mail',
+                'channel' => $channel->key(),
                 'due_key' => $reminder->dueKey(),
-                'recipient' => $email,
+                'recipient' => $recipient,
                 'sent_at' => now(),
             ]);
 
@@ -77,15 +82,16 @@ final class ReminderDispatcher
 
             $vehicle = $reminder->vehicle;
 
-            // Queued after commit: a rolled back reservation never sends anything.
-            Notification::route('mail', $email)->notify(new ServiceReminderDue(
+            // Channels queue their work after commit: a rolled back reservation never sends.
+            $channel->deliver(new ReminderMessage(
+                dedupeKey: "service-reminder:{$reminder->id}:{$reminder->dueKey()}",
                 workshopName: $workshop->name,
                 workshopPhone: $workshop->formattedPhone(),
                 customerName: $reminder->customer->name,
                 vehicle: "{$vehicle->brand} {$vehicle->model} ({$vehicle->licensePlate()->formatted()})",
                 reason: $reminder->reason,
                 due: $reminder->dueDescription(),
-            ));
+            ), $recipient);
 
             return true;
         });
