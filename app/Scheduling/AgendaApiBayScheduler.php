@@ -12,7 +12,6 @@ use App\Models\Workshop;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Closure;
-use Exception;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -249,7 +248,7 @@ final readonly class AgendaApiBayScheduler implements BayScheduler
             ->retry(
                 $this->retries + 1,
                 $this->retrySleepMs,
-                fn (Exception $exception): bool => $exception instanceof ConnectionException
+                fn (Throwable $exception): bool => $exception instanceof ConnectionException
                     || ($exception instanceof RequestException && $exception->response->serverError()),
                 throw: false,
             );

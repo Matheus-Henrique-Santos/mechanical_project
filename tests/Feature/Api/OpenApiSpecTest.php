@@ -64,6 +64,13 @@ it('protects every API route with a token and an ability', function () {
     }
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
+        // Webhooks come from servers, not people: an HMAC signature replaces the token (see AgendaWebhookTest).
+        if (str_starts_with($route->uri(), 'api/webhooks/')) {
+            expect($route->gatherMiddleware())->toContain('throttle:60,1')->not->toContain('auth:sanctum');
+
+            continue;
+        }
+
         if (str_starts_with($route->uri(), 'api/')) {
             expect($route->gatherMiddleware())->toContain('auth:sanctum', 'throttle:api');
         }

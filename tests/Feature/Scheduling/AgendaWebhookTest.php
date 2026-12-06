@@ -8,6 +8,7 @@ use App\Models\Workshop;
 use App\Scheduling\WebhookSignature;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-07 07:00');
@@ -31,7 +32,7 @@ beforeEach(function () {
 /**
  * @param  array<string, mixed>  $payload
  */
-function deliverAgendaWebhook(array $payload, ?string $signature = null): Illuminate\Testing\TestResponse
+function deliverAgendaWebhook(array $payload, ?string $signature = null): TestResponse
 {
     $body = json_encode($payload, JSON_THROW_ON_ERROR);
     $signature ??= WebhookSignature::sign($body, 'whsec_test', now()->getTimestamp());
