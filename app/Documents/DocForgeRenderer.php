@@ -2,12 +2,11 @@
 
 namespace App\Documents;
 
+use Closure;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * Renders through the doc-forge service (HTML → PDF with a headless browser).
@@ -17,9 +16,12 @@ use Throwable;
  *   with "Accept: application/pdf" → 200 PDF bytes (synchronous render)
  *   | 4xx {error: {code, message}} | 5xx.
  * Rendering is pure (same HTML, same PDF), so connection errors and 5xx are
- * retried. A 4xx, a body that is not a PDF or a failure after the retries ends in
- * DocumentRenderingFailed — or, when fallback is on, in the dompdf copy, so the
- * download never depends on the service being up.
+ * retried — but only inside a total time budget, so a slow service never holds a
+ * request (or a worker) for timeout × attempts: each attempt gets what is left of
+ * the budget and no attempt starts with less than a second to go. A 4xx, a body
+ * that is not a PDF or a failure after the retries ends in DocumentRenderingFailed
+ * — or, when fallback is on, in the dompdf copy, so the download never depends on
+ * the service being up.
  */
 final readonly class DocForgeRenderer implements DocumentRenderer
 {
@@ -30,6 +32,9 @@ final readonly class DocForgeRenderer implements DocumentRenderer
         private int $timeout = 10,
         private int $retries = 2,
         private int $retrySleepMs = 200,
+        private int $budgetMs = 12_000,
+        /** @var (Closure(): int)|null milliseconds on a monotonic clock; injectable for tests */
+        private ?Closure $clock = null,
     ) {}
 
     public function render(string $html, Paper $paper): string
@@ -53,29 +58,51 @@ final readonly class DocForgeRenderer implements DocumentRenderer
             throw DocumentRenderingFailed::because('doc-forge sem DOC_FORGE_URL/DOC_FORGE_KEY');
         }
 
-        try {
-            $response = Http::baseUrl($this->url)
-                ->withToken($this->key)
-                ->accept('application/pdf')
-                ->asJson()
-                ->timeout($this->timeout)
-                ->retry(
-                    $this->retries + 1,
-                    $this->retrySleepMs,
-                    fn (Throwable $exception): bool => $exception instanceof ConnectionException
-                        || ($exception instanceof RequestException && $exception->response->serverError()),
-                    throw: false,
-                )
-                ->post('/v1/renders', [
-                    'html' => $html,
-                    'paper' => ['format' => $paper->value],
-                    'options' => ['print_background' => true],
-                ]);
-        } catch (ConnectionException $exception) {
-            throw DocumentRenderingFailed::because('doc-forge fora do ar', $exception);
+        $deadline = $this->now() + $this->budgetMs;
+        $attempt = 0;
+
+        while (true) {
+            $attempt++;
+            $failure = null;
+
+            try {
+                $response = Http::baseUrl($this->url)
+                    ->withToken($this->key)
+                    ->accept('application/pdf')
+                    ->asJson()
+                    ->timeout(max(1, min($this->timeout, intdiv($deadline - $this->now(), 1000))))
+                    ->post('/v1/renders', [
+                        'html' => $html,
+                        'paper' => ['format' => $paper->value],
+                        'options' => ['print_background' => true],
+                    ]);
+            } catch (ConnectionException $exception) {
+                $response = null;
+                $failure = $exception;
+            }
+
+            $retryable = $response === null || $response->serverError();
+            $timeLeft = $deadline - $this->now() - $this->retrySleepMs;
+
+            if (! $retryable || $attempt > $this->retries || $timeLeft < 1000) {
+                break;
+            }
+
+            if ($this->retrySleepMs > 0) {
+                usleep($this->retrySleepMs * 1000);
+            }
+        }
+
+        if ($response === null) {
+            throw DocumentRenderingFailed::because('doc-forge fora do ar', $failure);
         }
 
         return $this->pdfFrom($response);
+    }
+
+    private function now(): int
+    {
+        return $this->clock !== null ? ($this->clock)() : intdiv(hrtime(true), 1_000_000);
     }
 
     private function pdfFrom(Response $response): string

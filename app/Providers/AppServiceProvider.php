@@ -62,6 +62,7 @@ class AppServiceProvider extends ServiceProvider
                 (int) config('documents.doc_forge.timeout'),
                 (int) config('documents.doc_forge.retries'),
                 (int) config('documents.doc_forge.retry_sleep_ms'),
+                (int) config('documents.doc_forge.budget') * 1000,
             ),
             default => throw new InvalidArgumentException('DOCUMENTS_DRIVER deve ser "dompdf" ou "doc-forge".'),
         });

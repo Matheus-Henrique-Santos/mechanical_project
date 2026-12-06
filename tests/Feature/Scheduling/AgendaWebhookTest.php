@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Workshop;
 use App\Scheduling\WebhookSignature;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 
@@ -86,4 +87,23 @@ it('does not exist while the agenda is local', function () {
     config(['scheduling.driver' => 'local']);
 
     deliverAgendaWebhook(['type' => 'booking.cancelled', 'data' => ['id' => 'bk_1']])->assertNotFound();
+});
+
+it('only removes the booking when the event names its own workshop and bay', function () {
+    $ref = "torque:workshop:{$this->workshop->id}:bay:{$this->booking->bay_id}";
+
+    deliverAgendaWebhook(['type' => 'booking.cancelled', 'data' => ['id' => 'bk_1', 'external_ref' => "torque:workshop:999:bay:{$this->booking->bay_id}"]])
+        ->assertStatus(202)->assertJson(['status' => 'ignored']);
+    expect(Booking::query()->withoutGlobalScopes()->count())->toBe(2);
+
+    deliverAgendaWebhook(['type' => 'booking.cancelled', 'data' => ['id' => 'bk_1', 'external_ref' => $ref]])->assertOk();
+    expect(Booking::query()->withoutGlobalScopes()->pluck('external_id')->all())->toBe(['bk_2']);
+});
+
+it('never mirrors one external booking twice', function () {
+    $this->actingAs(User::factory()->for($this->workshop)->advisor()->create());
+    $agenda = app(BayAgenda::class);
+
+    expect(fn () => $agenda->book($this->booking->bay()->firstOrFail(), CarbonImmutable::parse('2026-12-07 11:00'), CarbonImmutable::parse('2026-12-07 12:00'), externalId: 'bk_1'))
+        ->toThrow(QueryException::class);
 });

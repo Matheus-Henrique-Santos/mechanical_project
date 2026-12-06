@@ -19,6 +19,8 @@ return [
         // Extra attempts on connection errors and 5xx answers.
         'retries' => (int) env('DOC_FORGE_RETRIES', 2),
         'retry_sleep_ms' => 200,
+        // Seconds the whole render may take, attempts included, before giving up (or falling back).
+        'budget' => (int) env('DOC_FORGE_BUDGET', 12),
     ],
 
 ];
