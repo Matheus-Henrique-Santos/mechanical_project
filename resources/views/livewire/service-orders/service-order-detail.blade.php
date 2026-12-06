@@ -95,7 +95,7 @@
                                     <td class="px-5 py-3 text-right font-medium text-ink-900 tabular-nums">{{ $item->net()->format() }}</td>
                                     @if ($editable)
                                         <td class="px-3 py-3 text-right">
-                                            <button type="button" wire:click="removeItem({{ $item->id }})" wire:confirm="Remover &quot;{{ $item->description }}&quot; da ordem de serviço?" class="rounded-lg p-1.5 text-ink-500 transition hover:bg-danger-50 hover:text-danger-700" aria-label="Remover {{ $item->description }}">
+                                            <button type="button" wire:click="removeItem({{ $item->id }})" wire:confirm="Remover &quot;{{ $item->description }}&quot; da ordem de serviço?{{ $item->isIssued() ? ' A peça volta ao estoque.' : '' }}" class="rounded-lg p-1.5 text-ink-500 transition hover:bg-danger-50 hover:text-danger-700" aria-label="Remover {{ $item->description }}">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
                                             </button>
                                         </td>

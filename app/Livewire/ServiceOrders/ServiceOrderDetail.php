@@ -131,7 +131,9 @@ class ServiceOrderDetail extends Component
     {
         Gate::authorize('manage-service-orders');
 
-        $this->attempt(fn () => $desk->removeItem($this->order, $itemId), 'Item removido.');
+        /** @var User $user */
+        $user = auth()->user();
+        $this->attempt(fn () => $desk->removeItem($this->order, $itemId, $user), 'Item removido.');
     }
 
     public function openCancel(): void

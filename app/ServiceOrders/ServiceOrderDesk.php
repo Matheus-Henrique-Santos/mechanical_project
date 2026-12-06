@@ -134,13 +134,29 @@ final class ServiceOrderDesk
         return $this->addLine($order, QuoteItemKind::Service, $service->id, $service->name, $quantity, $service->price);
     }
 
-    public function removeItem(ServiceOrder $order, int $itemId): void
+    /**
+     * Takes a line off an open order. A part already issued goes back on the shelf
+     * at the cost it left with, under the same reference a cancellation would use,
+     * so the return happens once. Removing a line that is already gone (double
+     * click, retry) changes nothing.
+     */
+    public function removeItem(ServiceOrder $order, int $itemId, ?User $actor = null): void
     {
-        $this->change($order, function (ServiceOrder $locked) use ($itemId): void {
+        $this->change($order, function (ServiceOrder $locked) use ($itemId, $actor): void {
             $this->guardOpen($locked);
 
-            $item = $locked->items()->whereKey($itemId)->firstOrFail();
+            $item = $locked->items()->whereKey($itemId)->first();
+
+            if ($item === null) {
+                return;
+            }
+
             $before = self::quotedSubtotal($locked);
+
+            if ($item->stock_movement_id !== null) {
+                $exit = StockMovement::query()->findOrFail($item->stock_movement_id);
+                $this->ledger->returnIssued($exit, "Item removido da OS {$locked->formattedNumber()}", $item->stockReference().':return', $actor);
+            }
 
             $item->delete();
             $locked->load('items');

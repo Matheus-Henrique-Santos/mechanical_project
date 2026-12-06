@@ -210,3 +210,38 @@ it('reports the cancellation through the API and filters by it', function () {
         ->assertJsonPath('data.0.cancellation_reason', 'Desistiu')
         ->assertJsonPath('data.0.cancelled_at', '2026-12-07T08:00:00-03:00');
 });
+
+it('puts an issued part back on the shelf when its line is removed, once', function () {
+    $this->desk->moveTo($this->order, ServiceOrderStatus::InProgress, $this->advisor);
+    $item = $this->order->items->sole();
+    expect(filterBalance($this->filter))->toBe('3.000');
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $this->order])
+        ->call('removeItem', $item->id)
+        ->assertSee('Item removido.')
+        ->call('removeItem', $item->id);
+
+    expect(filterBalance($this->filter))->toBe('5.000')
+        ->and($this->order->fresh()->items)->toHaveCount(0)
+        ->and($this->filter->fresh()->cost->cents)->toBe(2000);
+
+    $return = StockMovement::query()->where('reference', "service-order-item:{$item->id}:return")->sole();
+    expect($return)
+        ->type->toBe(StockMovementType::Entry)
+        ->reason->toBe('Item removido da OS 000001')
+        ->user_id->toBe($this->advisor->id)
+        ->and($return->unit_cost->cents)->toBe(2000);
+
+    // Cancelling afterwards has nothing left to return.
+    $this->desk->cancel($this->order, 'Cliente desistiu', $this->advisor);
+    expect(filterBalance($this->filter))->toBe('5.000');
+});
+
+it('removes a line that was never issued without touching the stock', function () {
+    $item = $this->order->items->sole();
+
+    $this->desk->removeItem($this->order, $item->id, $this->advisor);
+
+    expect(filterBalance($this->filter))->toBe('5.000')
+        ->and(StockMovement::query()->where('type', StockMovementType::Entry)->count())->toBe(1);
+});
