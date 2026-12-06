@@ -11,6 +11,7 @@ use Illuminate\Auth\Access\Response;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +37,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Fail loudly in development on lazy loading, unknown attributes and silently discarded fills.
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        // @errorId('form.name') → id of that field's error message (see FieldError).
+        Blade::directive('errorId', fn (string $field): string => "<?php echo e(\\App\\Support\\FieldError::id({$field})); ?>");
 
         // Owners and advisors see who is on the team; only owners change it.
         Gate::define('view-team', fn (User $user): bool => $user->role->canViewTeam());

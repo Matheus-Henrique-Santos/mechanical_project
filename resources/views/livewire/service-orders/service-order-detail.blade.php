@@ -25,7 +25,7 @@
         <div class="space-y-6">
             @if ($order->complaint)
                 <section class="card p-5" aria-labelledby="complaint-title">
-                    <h2 id="complaint-title" class="text-xs font-medium tracking-wide text-ink-400 uppercase">Relato do cliente</h2>
+                    <h2 id="complaint-title" class="text-xs font-medium tracking-wide text-ink-500 uppercase">Relato do cliente</h2>
                     <p class="mt-1.5 text-sm whitespace-pre-line text-ink-800">{{ $order->complaint }}</p>
                 </section>
             @endif
@@ -68,7 +68,7 @@
                                     <td class="px-5 py-3 text-right font-medium text-ink-900 tabular-nums">{{ $item->net()->format() }}</td>
                                     @if ($editable)
                                         <td class="px-3 py-3 text-right">
-                                            <button type="button" wire:click="removeItem({{ $item->id }})" class="rounded-lg p-1.5 text-ink-400 transition hover:bg-danger-50 hover:text-danger-700" aria-label="Remover {{ $item->description }}">
+                                            <button type="button" wire:click="removeItem({{ $item->id }})" class="rounded-lg p-1.5 text-ink-500 transition hover:bg-danger-50 hover:text-danger-700" aria-label="Remover {{ $item->description }}">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
                                             </button>
                                         </td>
@@ -95,7 +95,7 @@
                             <label for="item-catalog" class="field-label">{{ $kind === 'part' ? 'Peça' : 'Serviço' }}</label>
                             <label for="item-catalog-search" class="sr-only">Buscar {{ $kind === 'part' ? 'peça por nome ou SKU' : 'serviço por nome' }}</label>
                             <input id="item-catalog-search" type="search" wire:model.live.debounce.300ms="catalogSearch" placeholder="{{ $kind === 'part' ? 'Buscar por nome ou SKU' : 'Buscar por nome' }}" class="field-input mb-2" autocomplete="off">
-                            <select id="item-catalog" wire:model="catalogId" class="field-input" @error('catalogId') aria-invalid="true" @enderror>
+                            <select id="item-catalog" wire:model="catalogId" class="field-input" @error('catalogId') aria-invalid="true" aria-describedby="@errorId('catalogId')" @enderror>
                                 <option value="">{{ $options->isEmpty() ? 'Nada encontrado' : 'Escolha…' }}</option>
                                 @foreach ($options->take(\App\Livewire\ServiceOrders\ServiceOrderDetail::CATALOG_OPTIONS) as $option)
                                     <option value="{{ $option->id }}">{{ $option->name }}{{ $kind === 'part' ? ' ('.$option->sku.')' : '' }} · {{ $option->price->format() }}</option>
@@ -104,12 +104,12 @@
                             @if ($options->count() > \App\Livewire\ServiceOrders\ServiceOrderDetail::CATALOG_OPTIONS)
                                 <p class="mt-1 text-xs text-ink-500">Mostrando os {{ \App\Livewire\ServiceOrders\ServiceOrderDetail::CATALOG_OPTIONS }} primeiros: busque para achar os demais.</p>
                             @endif
-                            @error('catalogId') <p class="field-error">{{ $message }}</p> @enderror
+                            @error('catalogId') <p id="@errorId('catalogId')" class="field-error">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label for="item-quantity" class="field-label">Qtd.</label>
-                            <input id="item-quantity" type="text" inputmode="decimal" wire:model="quantity" class="field-input tabular-nums" @error('quantity') aria-invalid="true" @enderror>
-                            @error('quantity') <p class="field-error">{{ $message }}</p> @enderror
+                            <input id="item-quantity" type="text" inputmode="decimal" wire:model="quantity" class="field-input tabular-nums" @error('quantity') aria-invalid="true" aria-describedby="@errorId('quantity')" @enderror>
+                            @error('quantity') <p id="@errorId('quantity')" class="field-error">{{ $message }}</p> @enderror
                         </div>
                         <x-button type="submit" wire:loading.attr="disabled" wire:target="addItem">Adicionar</x-button>
                     </form>
@@ -163,18 +163,18 @@
                     ] as [$label, $moment])
                         <li class="flex items-center gap-3">
                             <span @class(['size-2.5 shrink-0 rounded-full', 'bg-brand-600' => $moment, 'bg-ink-200' => ! $moment]) aria-hidden="true"></span>
-                            <span @class(['flex-1', 'text-ink-800' => $moment, 'text-ink-400' => ! $moment])>{{ $label }}</span>
+                            <span @class(['flex-1', 'text-ink-800' => $moment, 'text-ink-500' => ! $moment])>{{ $label }}</span>
                             <span class="text-ink-500 tabular-nums">{{ $moment?->format('d/m H:i') ?? '—' }}</span>
                         </li>
                     @endforeach
                 </ol>
                 <dl class="mt-5 space-y-3 border-t border-ink-200/70 pt-4">
                     <div>
-                        <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Quilometragem na entrada</dt>
+                        <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Quilometragem na entrada</dt>
                         <dd class="mt-0.5 text-ink-800 tabular-nums">{{ $order->mileage !== null ? number_format($order->mileage, 0, '', '.').' km' : 'Não informada' }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Origem</dt>
+                        <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Origem</dt>
                         <dd class="mt-0.5 text-ink-800">
                             @if ($order->quote && $manages)
                                 <a href="{{ route('quotes.show', $order->quote) }}" class="font-medium text-brand-700 hover:underline">Orçamento {{ $order->quote->formattedNumber() }}</a>

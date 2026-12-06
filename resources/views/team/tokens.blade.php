@@ -69,7 +69,7 @@
                         @foreach ($abilities as $value => $label)
                             <label class="flex items-start gap-2 text-sm text-ink-700">
                                 <input type="checkbox" name="abilities[]" value="{{ $value }}" class="mt-0.5 size-4 rounded border-ink-300 text-brand-600" @checked(in_array($value, old('abilities', []), true))>
-                                <span>{{ $label }} <span class="text-xs text-ink-400">({{ $value }})</span></span>
+                                <span>{{ $label }} <span class="text-xs text-ink-500">({{ $value }})</span></span>
                             </label>
                         @endforeach
                     </div>
@@ -79,13 +79,13 @@
 
                 <div>
                     <label for="expires_in_days" class="field-label">Validade</label>
-                    <select id="expires_in_days" name="expires_in_days" class="field-input">
+                    <select id="expires_in_days" name="expires_in_days" class="field-input" @error('expires_in_days') aria-invalid="true" aria-describedby="@errorId('expires_in_days')" @enderror>
                         <option value="">Não expira</option>
                         @foreach ($expiryOptions as $days)
                             <option value="{{ $days }}" @selected((string) old('expires_in_days', '90') === (string) $days)>{{ $days }} dias</option>
                         @endforeach
                     </select>
-                    @error('expires_in_days') <p class="field-error">{{ $message }}</p> @enderror
+                    @error('expires_in_days') <p id="@errorId('expires_in_days')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 <x-button type="submit" class="w-full">Criar token</x-button>

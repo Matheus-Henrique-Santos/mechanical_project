@@ -23,20 +23,20 @@
             <h2 id="contact-title" class="text-sm font-semibold text-ink-900">Contato</h2>
             <dl class="mt-4 space-y-3 text-sm">
                 <div>
-                    <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">{{ $customer->type->documentLabel() }}</dt>
+                    <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">{{ $customer->type->documentLabel() }}</dt>
                     <dd class="mt-0.5 text-ink-800 tabular-nums">{{ $customer->formattedDocument() ?? 'Não informado' }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Telefone</dt>
+                    <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Telefone</dt>
                     <dd class="mt-0.5 text-ink-800 tabular-nums">{{ $customer->formattedPhone() ?? 'Não informado' }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">E-mail</dt>
+                    <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">E-mail</dt>
                     <dd class="mt-0.5 break-all text-ink-800">{{ $customer->email ?? 'Não informado' }}</dd>
                 </div>
                 @if ($customer->notes)
                     <div>
-                        <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Observações</dt>
+                        <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Observações</dt>
                         <dd class="mt-0.5 whitespace-pre-line text-ink-800">{{ $customer->notes }}</dd>
                     </div>
                 @endif
@@ -72,7 +72,7 @@
                             </div>
 
                             <div class="mt-5">
-                                <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Quilometragem</p>
+                                <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Quilometragem</p>
                                 <p class="mt-0.5 text-xl font-semibold text-ink-900 tabular-nums">
                                     {{ $vehicle->mileage !== null ? number_format($vehicle->mileage, 0, ',', '.').' km' : '—' }}
                                 </p>
@@ -83,7 +83,7 @@
 
                             @if (isset($warranties[$vehicle->id]))
                                 <div class="mt-5">
-                                    <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Garantias vigentes</p>
+                                    <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Garantias vigentes</p>
                                     <ul class="mt-2 space-y-1.5">
                                         @foreach ($warranties[$vehicle->id] as $warranty)
                                             <li class="flex items-start justify-between gap-3 rounded-xl bg-success-50 px-3 py-2 text-sm">
@@ -118,34 +118,34 @@
                 <div class="grid gap-5 sm:grid-cols-2">
                     <div>
                         <label for="vehicle-plate" class="field-label">Placa</label>
-                        <input id="vehicle-plate" type="text" wire:model="vehicleForm.plate" class="field-input font-mono uppercase tracking-wider" placeholder="ABC1D23" maxlength="8" autofocus @error('vehicleForm.plate') aria-invalid="true" @enderror>
-                        @error('vehicleForm.plate') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="vehicle-plate" type="text" wire:model="vehicleForm.plate" class="field-input font-mono uppercase tracking-wider" placeholder="ABC1D23" maxlength="8" autofocus @error('vehicleForm.plate') aria-invalid="true" aria-describedby="@errorId('vehicleForm.plate')" @enderror>
+                        @error('vehicleForm.plate') <p id="@errorId('vehicleForm.plate')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="vehicle-year" class="field-label">Ano do modelo</label>
-                        <input id="vehicle-year" type="number" wire:model="vehicleForm.modelYear" class="field-input tabular-nums" placeholder="2020" @error('vehicleForm.modelYear') aria-invalid="true" @enderror>
-                        @error('vehicleForm.modelYear') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="vehicle-year" type="number" wire:model="vehicleForm.modelYear" class="field-input tabular-nums" placeholder="2020" @error('vehicleForm.modelYear') aria-invalid="true" aria-describedby="@errorId('vehicleForm.modelYear')" @enderror>
+                        @error('vehicleForm.modelYear') <p id="@errorId('vehicleForm.modelYear')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="vehicle-brand" class="field-label">Marca</label>
-                        <input id="vehicle-brand" type="text" wire:model="vehicleForm.brand" class="field-input" placeholder="Volkswagen" @error('vehicleForm.brand') aria-invalid="true" @enderror>
-                        @error('vehicleForm.brand') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="vehicle-brand" type="text" wire:model="vehicleForm.brand" class="field-input" placeholder="Volkswagen" @error('vehicleForm.brand') aria-invalid="true" aria-describedby="@errorId('vehicleForm.brand')" @enderror>
+                        @error('vehicleForm.brand') <p id="@errorId('vehicleForm.brand')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="vehicle-model" class="field-label">Modelo</label>
-                        <input id="vehicle-model" type="text" wire:model="vehicleForm.model" class="field-input" placeholder="Gol 1.6" @error('vehicleForm.model') aria-invalid="true" @enderror>
-                        @error('vehicleForm.model') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="vehicle-model" type="text" wire:model="vehicleForm.model" class="field-input" placeholder="Gol 1.6" @error('vehicleForm.model') aria-invalid="true" aria-describedby="@errorId('vehicleForm.model')" @enderror>
+                        @error('vehicleForm.model') <p id="@errorId('vehicleForm.model')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label for="vehicle-color" class="field-label">Cor <span class="font-normal text-ink-400">(opcional)</span></label>
-                        <input id="vehicle-color" type="text" wire:model="vehicleForm.color" class="field-input" @error('vehicleForm.color') aria-invalid="true" @enderror>
-                        @error('vehicleForm.color') <p class="field-error">{{ $message }}</p> @enderror
+                        <label for="vehicle-color" class="field-label">Cor <span class="font-normal text-ink-500">(opcional)</span></label>
+                        <input id="vehicle-color" type="text" wire:model="vehicleForm.color" class="field-input" @error('vehicleForm.color') aria-invalid="true" aria-describedby="@errorId('vehicleForm.color')" @enderror>
+                        @error('vehicleForm.color') <p id="@errorId('vehicleForm.color')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     @if (! $vehicleForm->vehicle)
                         <div>
                             <label for="vehicle-mileage" class="field-label">Quilometragem atual</label>
-                            <input id="vehicle-mileage" type="number" min="0" wire:model="vehicleForm.mileage" class="field-input tabular-nums" @error('vehicleForm.mileage') aria-invalid="true" @enderror>
-                            @error('vehicleForm.mileage') <p class="field-error">{{ $message }}</p> @enderror
+                            <input id="vehicle-mileage" type="number" min="0" wire:model="vehicleForm.mileage" class="field-input tabular-nums" @error('vehicleForm.mileage') aria-invalid="true" aria-describedby="@errorId('vehicleForm.mileage')" @enderror>
+                            @error('vehicleForm.mileage') <p id="@errorId('vehicleForm.mileage')" class="field-error">{{ $message }}</p> @enderror
                         </div>
                     @endif
                 </div>
@@ -162,10 +162,10 @@
                 <div>
                     <label for="mileage" class="field-label">Quilometragem no hodômetro</label>
                     <div class="relative">
-                        <input id="mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" autofocus @error('mileage') aria-invalid="true" @enderror>
-                        <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-ink-400">km</span>
+                        <input id="mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" autofocus @error('mileage') aria-invalid="true" aria-describedby="@errorId('mileage')" @enderror>
+                        <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-ink-500">km</span>
                     </div>
-                    @error('mileage') <p class="field-error">{{ $message }}</p> @enderror
+                    @error('mileage') <p id="@errorId('mileage')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 @if ($mileageWarning)

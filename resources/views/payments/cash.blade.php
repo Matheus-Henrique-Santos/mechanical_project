@@ -21,11 +21,11 @@
 
     <div class="grid gap-4 sm:grid-cols-3">
         <div class="card p-5">
-            <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Recebido</p>
+            <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Recebido</p>
             <p class="mt-1 text-2xl font-semibold text-ink-900 tabular-nums">{{ $cash->received->format() }}</p>
         </div>
         <div class="card p-5">
-            <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Estornos</p>
+            <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Estornos</p>
             <p @class(['mt-1 text-2xl font-semibold tabular-nums', 'text-danger-700' => ! $cash->refunded->isZero(), 'text-ink-900' => $cash->refunded->isZero()])>{{ $cash->refunded->isZero() ? 'R$ 0,00' : '-'.$cash->refunded->format() }}</p>
         </div>
         <div class="rounded-(--radius-card) bg-brand-600 p-5 text-white shadow-(--shadow-card)">
@@ -41,7 +41,7 @@
                 @foreach (\App\Enums\PaymentMethod::cases() as $method)
                     @php($line = $cash->byMethod[$method->value])
                     <div class="flex items-center justify-between gap-3" data-method="{{ $method->value }}">
-                        <dt class="text-ink-600">{{ $method->label() }} <span class="text-xs text-ink-400">({{ $line['count'] }})</span></dt>
+                        <dt class="text-ink-600">{{ $method->label() }} <span class="text-xs text-ink-500">({{ $line['count'] }})</span></dt>
                         <dd class="font-medium text-ink-900 tabular-nums">{{ $line['total']->format() }}</dd>
                     </div>
                 @endforeach

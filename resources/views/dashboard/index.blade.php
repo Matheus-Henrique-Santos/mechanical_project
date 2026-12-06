@@ -20,7 +20,7 @@
                 </select>
             </div>
             <div>
-                <label for="de" class="field-label">De <span class="font-normal text-ink-400">(personalizado)</span></label>
+                <label for="de" class="field-label">De <span class="font-normal text-ink-500">(personalizado)</span></label>
                 <input id="de" type="date" name="de" value="{{ $period->from->toDateString() }}" class="field-input py-2">
             </div>
             <div>
@@ -34,22 +34,22 @@
     @if ($summary->showsMoney())
         <section aria-label="Indicadores do período" class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div class="card p-5">
-                <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Recebido</p>
+                <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Recebido</p>
                 <p class="mt-1 text-2xl font-semibold text-ink-900 tabular-nums">{{ $summary->received->format() }}</p>
                 <p class="mt-1 text-xs text-ink-500">Pagamentos no período, estornos descontados</p>
             </div>
             <div class="card p-5">
-                <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">OS entregues</p>
+                <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">OS entregues</p>
                 <p class="mt-1 text-2xl font-semibold text-ink-900 tabular-nums">{{ $summary->deliveredOrders }}</p>
                 <p class="mt-1 text-xs text-ink-500">Somando {{ $summary->deliveredTotal?->format() }}</p>
             </div>
             <div class="card p-5">
-                <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Ticket médio</p>
+                <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Ticket médio</p>
                 <p class="mt-1 text-2xl font-semibold text-ink-900 tabular-nums">{{ $summary->averageTicket()?->format() ?? '—' }}</p>
                 <p class="mt-1 text-xs text-ink-500">Por OS entregue</p>
             </div>
             <div class="card p-5">
-                <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Margem de peças</p>
+                <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Margem de peças</p>
                 <p @class(['mt-1 text-2xl font-semibold tabular-nums', 'text-danger-600' => ($summary->partsMargin()?->cents ?? 0) < 0, 'text-ink-900' => ($summary->partsMargin()?->cents ?? 0) >= 0])>{{ $summary->partsMargin()?->format() }}</p>
                 <p class="mt-1 text-xs text-ink-500">
                     @if ($summary->partsMarginPercent() !== null)
@@ -88,11 +88,11 @@
         @php $mine = $summary->mechanics[0] ?? ['orders' => 0, 'minutes' => 0]; @endphp
         <section aria-label="Sua produtividade" class="mt-8 grid gap-4 sm:grid-cols-2">
             <div class="card p-5">
-                <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Suas OS entregues</p>
+                <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Suas OS entregues</p>
                 <p class="mt-1 text-2xl font-semibold text-ink-900 tabular-nums">{{ $mine['orders'] }}</p>
             </div>
             <div class="card p-5">
-                <p class="text-xs font-medium tracking-wide text-ink-400 uppercase">Tempo padrão dos seus serviços</p>
+                <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Tempo padrão dos seus serviços</p>
                 <p class="mt-1 text-2xl font-semibold text-ink-900 tabular-nums">{{ $hours($mine['minutes']) }}</p>
             </div>
         </section>

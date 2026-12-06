@@ -20,34 +20,34 @@
 
     <div>
         <label for="customer-name" class="field-label">{{ $data->type === 'company' ? 'Razão social ou nome fantasia' : 'Nome' }}</label>
-        <input id="customer-name" type="text" wire:model="{{ $form }}.name" class="field-input" maxlength="120" autofocus @error($form.'.name') aria-invalid="true" @enderror>
-        @error($form.'.name') <p class="field-error">{{ $message }}</p> @enderror
+        <input id="customer-name" type="text" wire:model="{{ $form }}.name" class="field-input" maxlength="120" autofocus @error($form.'.name') aria-invalid="true" aria-describedby="@errorId($form.'.name')" @enderror>
+        @error($form.'.name') <p id="@errorId($form.'.name')" class="field-error">{{ $message }}</p> @enderror
     </div>
 
     <div class="grid gap-5 sm:grid-cols-2">
         <div>
-            <label for="customer-document" class="field-label">{{ $data->type === 'company' ? 'CNPJ' : 'CPF' }} <span class="font-normal text-ink-400">(opcional)</span></label>
+            <label for="customer-document" class="field-label">{{ $data->type === 'company' ? 'CNPJ' : 'CPF' }} <span class="font-normal text-ink-500">(opcional)</span></label>
             <input id="customer-document" type="text" wire:model="{{ $form }}.document" class="field-input tabular-nums"
-                   placeholder="{{ $data->type === 'company' ? '00.000.000/0000-00' : '000.000.000-00' }}" @error($form.'.document') aria-invalid="true" @enderror>
-            @error($form.'.document') <p class="field-error">{{ $message }}</p> @enderror
+                   placeholder="{{ $data->type === 'company' ? '00.000.000/0000-00' : '000.000.000-00' }}" @error($form.'.document') aria-invalid="true" aria-describedby="@errorId($form.'.document')" @enderror>
+            @error($form.'.document') <p id="@errorId($form.'.document')" class="field-error">{{ $message }}</p> @enderror
         </div>
         <div>
             <label for="customer-phone" class="field-label">Telefone</label>
-            <input id="customer-phone" type="tel" wire:model="{{ $form }}.phone" class="field-input tabular-nums" placeholder="(11) 98765-4321" @error($form.'.phone') aria-invalid="true" @enderror>
-            @error($form.'.phone') <p class="field-error">{{ $message }}</p> @enderror
+            <input id="customer-phone" type="tel" wire:model="{{ $form }}.phone" class="field-input tabular-nums" placeholder="(11) 98765-4321" @error($form.'.phone') aria-invalid="true" aria-describedby="@errorId($form.'.phone')" @enderror>
+            @error($form.'.phone') <p id="@errorId($form.'.phone')" class="field-error">{{ $message }}</p> @enderror
         </div>
     </div>
 
     <div>
-        <label for="customer-email" class="field-label">E-mail <span class="font-normal text-ink-400">(opcional)</span></label>
-        <input id="customer-email" type="email" wire:model="{{ $form }}.email" class="field-input" @error($form.'.email') aria-invalid="true" @enderror>
-        @error($form.'.email') <p class="field-error">{{ $message }}</p> @enderror
+        <label for="customer-email" class="field-label">E-mail <span class="font-normal text-ink-500">(opcional)</span></label>
+        <input id="customer-email" type="email" wire:model="{{ $form }}.email" class="field-input" @error($form.'.email') aria-invalid="true" aria-describedby="@errorId($form.'.email')" @enderror>
+        @error($form.'.email') <p id="@errorId($form.'.email')" class="field-error">{{ $message }}</p> @enderror
     </div>
 
     <div>
-        <label for="customer-notes" class="field-label">Observações <span class="font-normal text-ink-400">(opcional)</span></label>
-        <textarea id="customer-notes" rows="2" wire:model="{{ $form }}.notes" class="field-input" @error($form.'.notes') aria-invalid="true" @enderror></textarea>
-        @error($form.'.notes') <p class="field-error">{{ $message }}</p> @enderror
+        <label for="customer-notes" class="field-label">Observações <span class="font-normal text-ink-500">(opcional)</span></label>
+        <textarea id="customer-notes" rows="2" wire:model="{{ $form }}.notes" class="field-input" @error($form.'.notes') aria-invalid="true" aria-describedby="@errorId($form.'.notes')" @enderror></textarea>
+        @error($form.'.notes') <p id="@errorId($form.'.notes')" class="field-error">{{ $message }}</p> @enderror
     </div>
 
     <div class="flex justify-end gap-2 pt-2">

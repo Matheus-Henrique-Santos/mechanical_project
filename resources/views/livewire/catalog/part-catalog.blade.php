@@ -59,7 +59,7 @@
                 <tbody class="divide-y divide-ink-200/70">
                     @foreach ($parts as $part)
                         @php($percent = $part->marginPercent())
-                        <tr wire:key="part-{{ $part->id }}" @class(['bg-ink-50/60 text-ink-400' => ! $part->active])>
+                        <tr wire:key="part-{{ $part->id }}" @class(['bg-ink-50/60 text-ink-500' => ! $part->active])>
                             <td class="px-5 py-3.5">
                                 <span class="rounded-lg border border-ink-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-ink-800">{{ $part->sku }}</span>
                                 <p @class(['mt-1 font-semibold', 'text-ink-900' => $part->active])>{{ $part->name }}</p>
@@ -72,7 +72,7 @@
                                 <td class="hidden px-5 py-3.5 text-right text-ink-600 tabular-nums md:table-cell">{{ $part->cost->format() }}</td>
                             @endif
                             <td @class(['px-5 py-3.5 text-right font-semibold tabular-nums', 'text-ink-900' => $part->active])>
-                                {{ $part->price->format() }}<span class="font-normal text-ink-400">/{{ $part->unit->abbreviation() }}</span>
+                                {{ $part->price->format() }}<span class="font-normal text-ink-500">/{{ $part->unit->abbreviation() }}</span>
                             </td>
                             @if ($showCosts)
                                 <td class="hidden px-5 py-3.5 text-right sm:table-cell">
@@ -105,13 +105,13 @@
                 <div class="grid gap-5 sm:grid-cols-[10rem_1fr]">
                     <div>
                         <label for="part-sku" class="field-label">Código (SKU)</label>
-                        <input id="part-sku" type="text" wire:model="form.sku" class="field-input font-mono uppercase" maxlength="40" placeholder="OC-1234" autofocus @error('form.sku') aria-invalid="true" @enderror>
-                        @error('form.sku') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="part-sku" type="text" wire:model="form.sku" class="field-input font-mono uppercase" maxlength="40" placeholder="OC-1234" autofocus @error('form.sku') aria-invalid="true" aria-describedby="@errorId('form.sku')" @enderror>
+                        @error('form.sku') <p id="@errorId('form.sku')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="part-name" class="field-label">Nome</label>
-                        <input id="part-name" type="text" wire:model="form.name" class="field-input" maxlength="120" placeholder="Filtro de óleo" @error('form.name') aria-invalid="true" @enderror>
-                        @error('form.name') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="part-name" type="text" wire:model="form.name" class="field-input" maxlength="120" placeholder="Filtro de óleo" @error('form.name') aria-invalid="true" aria-describedby="@errorId('form.name')" @enderror>
+                        @error('form.name') <p id="@errorId('form.name')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                 </div>
 
@@ -119,18 +119,18 @@
                     <div>
                         <label for="part-cost" class="field-label">Custo</label>
                         <div class="relative">
-                            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-ink-400">R$</span>
-                            <input id="part-cost" type="text" inputmode="decimal" wire:model.live.debounce.400ms="form.cost" class="field-input pl-10 tabular-nums" placeholder="0,00" @error('form.cost') aria-invalid="true" @enderror>
+                            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-ink-500">R$</span>
+                            <input id="part-cost" type="text" inputmode="decimal" wire:model.live.debounce.400ms="form.cost" class="field-input pl-10 tabular-nums" placeholder="0,00" @error('form.cost') aria-invalid="true" aria-describedby="@errorId('form.cost')" @enderror>
                         </div>
-                        @error('form.cost') <p class="field-error">{{ $message }}</p> @enderror
+                        @error('form.cost') <p id="@errorId('form.cost')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="part-price" class="field-label">Preço de venda</label>
                         <div class="relative">
-                            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-ink-400">R$</span>
-                            <input id="part-price" type="text" inputmode="decimal" wire:model.live.debounce.400ms="form.price" class="field-input pl-10 tabular-nums" placeholder="0,00" @error('form.price') aria-invalid="true" @enderror>
+                            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-ink-500">R$</span>
+                            <input id="part-price" type="text" inputmode="decimal" wire:model.live.debounce.400ms="form.price" class="field-input pl-10 tabular-nums" placeholder="0,00" @error('form.price') aria-invalid="true" aria-describedby="@errorId('form.price')" @enderror>
                         </div>
-                        @error('form.price') <p class="field-error">{{ $message }}</p> @enderror
+                        @error('form.price') <p id="@errorId('form.price')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                 </div>
 
@@ -147,17 +147,17 @@
                 <div class="grid gap-5 sm:grid-cols-2">
                     <div>
                         <label for="part-unit" class="field-label">Unidade</label>
-                        <select id="part-unit" wire:model.live="form.unit" class="field-input" @error('form.unit') aria-invalid="true" @enderror>
+                        <select id="part-unit" wire:model.live="form.unit" class="field-input" @error('form.unit') aria-invalid="true" aria-describedby="@errorId('form.unit')" @enderror>
                             @foreach ($units as $value => $label)
                                 <option value="{{ $value }}">{{ $label }} ({{ $value }})</option>
                             @endforeach
                         </select>
-                        @error('form.unit') <p class="field-error">{{ $message }}</p> @enderror
+                        @error('form.unit') <p id="@errorId('form.unit')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="part-minimum" class="field-label">Estoque mínimo</label>
-                        <input id="part-minimum" type="text" inputmode="decimal" wire:model="form.minimumStock" class="field-input tabular-nums" placeholder="0" @error('form.minimumStock') aria-invalid="true" @enderror>
-                        @error('form.minimumStock') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="part-minimum" type="text" inputmode="decimal" wire:model="form.minimumStock" class="field-input tabular-nums" placeholder="0" @error('form.minimumStock') aria-invalid="true" aria-describedby="@errorId('form.minimumStock')" @enderror>
+                        @error('form.minimumStock') <p id="@errorId('form.minimumStock')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                 </div>
 

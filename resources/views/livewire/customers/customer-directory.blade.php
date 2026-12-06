@@ -51,7 +51,7 @@
                             @forelse ($customer->vehicles as $vehicle)
                                 <span class="rounded-lg border border-ink-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-ink-800">{{ $vehicle->licensePlate()->formatted() }}</span>
                             @empty
-                                <span class="text-xs text-ink-400">Sem veículos</span>
+                                <span class="text-xs text-ink-500">Sem veículos</span>
                             @endforelse
                         </div>
                     </a>

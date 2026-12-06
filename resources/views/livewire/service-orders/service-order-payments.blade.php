@@ -58,7 +58,7 @@
         <x-modal title="Receber pagamento">
             <p class="-mt-2 mb-5 text-sm text-ink-500">OS {{ $order->formattedNumber() }} · a receber <span class="font-semibold text-ink-800 tabular-nums">{{ $balance->format() }}</span></p>
             <form wire:submit="receive" class="space-y-4" novalidate>
-                <fieldset>
+                <fieldset @error('method') aria-describedby="@errorId('method')" @enderror>
                     <legend class="field-label">Forma de pagamento</legend>
                     <div class="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
                         @foreach ($methods as $value => $label)
@@ -72,13 +72,13 @@
                             </label>
                         @endforeach
                     </div>
-                    @error('method') <p class="field-error">{{ $message }}</p> @enderror
+                    @error('method') <p id="@errorId('method')" class="field-error">{{ $message }}</p> @enderror
                 </fieldset>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="payment-amount" class="field-label">Valor (R$)</label>
-                        <input id="payment-amount" type="text" inputmode="decimal" wire:model="amount" class="field-input tabular-nums" autofocus @error('amount') aria-invalid="true" @enderror>
-                        @error('amount') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="payment-amount" type="text" inputmode="decimal" wire:model="amount" class="field-input tabular-nums" autofocus @error('amount') aria-invalid="true" aria-describedby="@errorId('amount')" @enderror>
+                        @error('amount') <p id="@errorId('amount')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     @if ($method === 'credit')
                         <div>
@@ -105,8 +105,8 @@
             <form wire:submit="refund" class="space-y-4" novalidate>
                 <div>
                     <label for="refund-reason" class="field-label">Motivo</label>
-                    <input id="refund-reason" type="text" wire:model="reason" maxlength="200" class="field-input" autofocus placeholder="Ex.: cobrado em duplicidade" @error('reason') aria-invalid="true" @enderror>
-                    @error('reason') <p class="field-error">{{ $message }}</p> @enderror
+                    <input id="refund-reason" type="text" wire:model="reason" maxlength="200" class="field-input" autofocus placeholder="Ex.: cobrado em duplicidade" @error('reason') aria-invalid="true" aria-describedby="@errorId('reason')" @enderror>
+                    @error('reason') <p id="@errorId('reason')" class="field-error">{{ $message }}</p> @enderror
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <x-button variant="secondary" wire:click="closeModal">Cancelar</x-button>

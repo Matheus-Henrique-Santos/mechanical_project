@@ -149,17 +149,17 @@
                     <div @class(['grid gap-5', 'sm:grid-cols-2' => $modal === 'entry'])>
                         <div>
                             <label for="stock-quantity" class="field-label">{{ $modal === 'adjust' ? 'Quantidade contada' : 'Quantidade' }} ({{ $current->unit->abbreviation() }})</label>
-                            <input id="stock-quantity" type="text" inputmode="decimal" wire:model="quantity" class="field-input tabular-nums" placeholder="{{ $current->unit->allowsFractions() ? '2,5' : '4' }}" autofocus @error('quantity') aria-invalid="true" @enderror>
-                            @error('quantity') <p class="field-error">{{ $message }}</p> @enderror
+                            <input id="stock-quantity" type="text" inputmode="decimal" wire:model="quantity" class="field-input tabular-nums" placeholder="{{ $current->unit->allowsFractions() ? '2,5' : '4' }}" autofocus @error('quantity') aria-invalid="true" aria-describedby="@errorId('quantity')" @enderror>
+                            @error('quantity') <p id="@errorId('quantity')" class="field-error">{{ $message }}</p> @enderror
                         </div>
                         @if ($modal === 'entry')
                             <div>
                                 <label for="stock-unit-cost" class="field-label">Custo unitário</label>
                                 <div class="relative">
-                                    <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-ink-400">R$</span>
-                                    <input id="stock-unit-cost" type="text" inputmode="decimal" wire:model="unitCost" class="field-input pl-10 tabular-nums" @error('unitCost') aria-invalid="true" @enderror>
+                                    <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-ink-500">R$</span>
+                                    <input id="stock-unit-cost" type="text" inputmode="decimal" wire:model="unitCost" class="field-input pl-10 tabular-nums" @error('unitCost') aria-invalid="true" aria-describedby="@errorId('unitCost')" @enderror>
                                 </div>
-                                @error('unitCost') <p class="field-error">{{ $message }}</p> @enderror
+                                @error('unitCost') <p id="@errorId('unitCost')" class="field-error">{{ $message }}</p> @enderror
                             </div>
                         @endif
                     </div>
@@ -167,11 +167,11 @@
                     <div>
                         <label for="stock-reason" class="field-label">
                             {{ match ($modal) { 'entry' => 'Nota fiscal ou fornecedor', 'exit' => 'Destino', default => 'Motivo' } }}
-                            @if ($modal === 'entry') <span class="font-normal text-ink-400">(opcional)</span> @endif
+                            @if ($modal === 'entry') <span class="font-normal text-ink-500">(opcional)</span> @endif
                         </label>
                         <input id="stock-reason" type="text" wire:model="reason" class="field-input" maxlength="200"
-                               placeholder="{{ match ($modal) { 'entry' => 'NF 12345 · Distribuidora Centro', 'exit' => 'Venda no balcão, avaria…', default => 'Inventário mensal' } }}" @error('reason') aria-invalid="true" @enderror>
-                        @error('reason') <p class="field-error">{{ $message }}</p> @enderror
+                               placeholder="{{ match ($modal) { 'entry' => 'NF 12345 · Distribuidora Centro', 'exit' => 'Venda no balcão, avaria…', default => 'Inventário mensal' } }}" @error('reason') aria-invalid="true" aria-describedby="@errorId('reason')" @enderror>
+                        @error('reason') <p id="@errorId('reason')" class="field-error">{{ $message }}</p> @enderror
                     </div>
 
                     @if ($modal === 'entry')

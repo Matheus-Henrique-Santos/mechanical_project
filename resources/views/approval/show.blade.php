@@ -55,7 +55,7 @@
                 <div class="flex justify-between"><dt class="text-ink-500">Itens</dt><dd class="tabular-nums">{{ $totals->subtotal()->format() }}</dd></div>
                 @unless ($totals->discount->isZero())
                     <div class="flex justify-between">
-                        <dt class="text-ink-500">Desconto da oficina <span class="text-xs text-ink-400">(proporcional aos itens aprovados)</span></dt>
+                        <dt class="text-ink-500">Desconto da oficina <span class="text-xs text-ink-500">(proporcional aos itens aprovados)</span></dt>
                         <dd class="text-danger-700 tabular-nums">-{{ $totals->discount->format() }}</dd>
                     </div>
                 @endunless

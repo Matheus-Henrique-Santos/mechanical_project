@@ -83,12 +83,12 @@
                         <x-input name="email" type="email" label="E-mail" autocomplete="off" />
                         <div>
                             <label for="role" class="field-label">Papel</label>
-                            <select id="role" name="role" class="field-input" @error('role') aria-invalid="true" @enderror>
+                            <select id="role" name="role" class="field-input" @error('role') aria-invalid="true" aria-describedby="@errorId('role')" @enderror>
                                 @foreach ($roles as $value => $label)
                                     <option value="{{ $value }}" @selected(old('role', 'mechanic') === $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
-                            @error('role') <p class="field-error">{{ $message }}</p> @enderror
+                            @error('role') <p id="@errorId('role')" class="field-error">{{ $message }}</p> @enderror
                         </div>
                         <x-button type="submit" class="w-full">Enviar convite</x-button>
                     </form>

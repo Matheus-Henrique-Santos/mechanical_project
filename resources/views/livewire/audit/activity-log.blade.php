@@ -64,7 +64,7 @@
                                     <dt class="shrink-0 text-ink-500">{{ $field['field'] }}:</dt>
                                     <dd class="min-w-0 truncate text-ink-800">
                                         @if ($activity->action === \App\Enums\AuditAction::Updated)
-                                            <span class="text-ink-400 line-through">{{ $field['before'] }}</span> → {{ $field['after'] }}
+                                            <span class="text-ink-500 line-through">{{ $field['before'] }}</span> → {{ $field['after'] }}
                                         @elseif ($activity->action === \App\Enums\AuditAction::Deleted)
                                             {{ $field['before'] }}
                                         @else

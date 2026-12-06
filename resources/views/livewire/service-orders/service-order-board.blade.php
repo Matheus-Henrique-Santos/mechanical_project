@@ -72,7 +72,7 @@
                             @endif
                         </li>
                     @empty
-                        <li class="grid flex-1 place-items-center rounded-2xl border border-dashed border-ink-300/80 px-4 py-8 text-center text-sm text-ink-400">Nenhum carro aqui</li>
+                        <li class="grid flex-1 place-items-center rounded-2xl border border-dashed border-ink-300/80 px-4 py-8 text-center text-sm text-ink-500">Nenhum carro aqui</li>
                     @endforelse
                 </ul>
             </section>
@@ -110,7 +110,7 @@
                             <button type="button" wire:click="$set('customerId', null)" class="font-medium text-brand-700 hover:underline">Trocar</button>
                         </div>
                     @else
-                        <input id="order-customer" type="search" wire:model.live.debounce.300ms="customerSearch" class="field-input" placeholder="Nome, CPF/CNPJ ou placa" autofocus autocomplete="off" @error('customerId') aria-invalid="true" @enderror>
+                        <input id="order-customer" type="search" wire:model.live.debounce.300ms="customerSearch" class="field-input" placeholder="Nome, CPF/CNPJ ou placa" autofocus autocomplete="off" @error('customerId') aria-invalid="true" aria-describedby="@errorId('customerId')" @enderror>
                         @if ($customers->isNotEmpty())
                             <ul class="mt-2 divide-y divide-ink-200/70 overflow-hidden rounded-xl border border-ink-200">
                                 @foreach ($customers as $customer)
@@ -126,7 +126,7 @@
                             <p class="mt-2 text-sm text-ink-500">Nenhum cliente encontrado. <a href="{{ route('customers.index') }}" class="font-medium text-brand-700 hover:underline">Cadastrar cliente</a></p>
                         @endif
                     @endif
-                    @error('customerId') <p class="field-error">{{ $message }}</p> @enderror
+                    @error('customerId') <p id="@errorId('customerId')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 @if ($customerId)
@@ -135,21 +135,21 @@
                         @if ($vehicles->isEmpty())
                             <p class="text-sm text-ink-500">Este cliente ainda não tem veículo. <a href="{{ route('customers.show', $customerId) }}" class="font-medium text-brand-700 hover:underline">Cadastrar veículo</a></p>
                         @else
-                            <select id="order-vehicle" wire:model="vehicleId" class="field-input" @error('vehicleId') aria-invalid="true" @enderror>
+                            <select id="order-vehicle" wire:model="vehicleId" class="field-input" @error('vehicleId') aria-invalid="true" aria-describedby="@errorId('vehicleId')" @enderror>
                                 <option value="">Escolha…</option>
                                 @foreach ($vehicles as $vehicle)
                                     <option value="{{ $vehicle->id }}">{{ $vehicle->licensePlate()->formatted() }} · {{ $vehicle->brand }} {{ $vehicle->model }}</option>
                                 @endforeach
                             </select>
                         @endif
-                        @error('vehicleId') <p class="field-error">{{ $message }}</p> @enderror
+                        @error('vehicleId') <p id="@errorId('vehicleId')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                 @endif
 
                 <div>
-                    <label for="order-complaint" class="field-label">Relato do cliente <span class="font-normal text-ink-400">(opcional)</span></label>
-                    <textarea id="order-complaint" rows="3" wire:model="complaint" class="field-input" placeholder="Ex.: barulho na suspensão ao passar em lombada" @error('complaint') aria-invalid="true" @enderror></textarea>
-                    @error('complaint') <p class="field-error">{{ $message }}</p> @enderror
+                    <label for="order-complaint" class="field-label">Relato do cliente <span class="font-normal text-ink-500">(opcional)</span></label>
+                    <textarea id="order-complaint" rows="3" wire:model="complaint" class="field-input" placeholder="Ex.: barulho na suspensão ao passar em lombada" @error('complaint') aria-invalid="true" aria-describedby="@errorId('complaint')" @enderror></textarea>
+                    @error('complaint') <p id="@errorId('complaint')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2">

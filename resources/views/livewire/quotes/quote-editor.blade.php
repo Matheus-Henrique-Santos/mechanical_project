@@ -61,7 +61,7 @@
                                     <td class="px-5 py-3 text-right font-semibold text-ink-900 tabular-nums">{{ $item->net()->format() }}</td>
                                     @if ($quote->isDraft())
                                         <td class="px-3 py-3 text-right">
-                                            <button type="button" wire:click="removeItem({{ $item->id }})" class="rounded-lg p-1.5 text-ink-400 transition hover:bg-danger-50 hover:text-danger-600" aria-label="Remover {{ $item->description }}">
+                                            <button type="button" wire:click="removeItem({{ $item->id }})" class="rounded-lg p-1.5 text-ink-500 transition hover:bg-danger-50 hover:text-danger-600" aria-label="Remover {{ $item->description }}">
                                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-4" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
                                             </button>
                                         </td>
@@ -96,7 +96,7 @@
                             </div>
                             <div>
                                 <label for="catalog-id" class="field-label">{{ $kind === 'part' ? 'Peça' : 'Serviço' }}</label>
-                                <select id="catalog-id" wire:model="catalogId" class="field-input" @error('catalogId') aria-invalid="true" @enderror>
+                                <select id="catalog-id" wire:model="catalogId" class="field-input" @error('catalogId') aria-invalid="true" aria-describedby="@errorId('catalogId')" @enderror>
                                     <option value="">Escolha…</option>
                                     @foreach ($options as $option)
                                         <option value="{{ $option->id }}">
@@ -104,23 +104,23 @@
                                         </option>
                                     @endforeach
                                 </select>
-                                @error('catalogId') <p class="field-error">{{ $message }}</p> @enderror
+                                @error('catalogId') <p id="@errorId('catalogId')" class="field-error">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
                         <div class="grid gap-4 sm:grid-cols-[8rem_10rem_auto] sm:items-end">
                             <div>
                                 <label for="item-quantity" class="field-label">Quantidade</label>
-                                <input id="item-quantity" type="text" inputmode="decimal" wire:model="quantity" class="field-input tabular-nums" @error('quantity') aria-invalid="true" @enderror>
+                                <input id="item-quantity" type="text" inputmode="decimal" wire:model="quantity" class="field-input tabular-nums" @error('quantity') aria-invalid="true" aria-describedby="@errorId('quantity')" @enderror>
                             </div>
                             <div>
-                                <label for="item-discount" class="field-label">Desconto <span class="font-normal text-ink-400">(R$)</span></label>
-                                <input id="item-discount" type="text" inputmode="decimal" wire:model="lineDiscount" class="field-input tabular-nums" placeholder="0,00" @error('lineDiscount') aria-invalid="true" @enderror>
+                                <label for="item-discount" class="field-label">Desconto <span class="font-normal text-ink-500">(R$)</span></label>
+                                <input id="item-discount" type="text" inputmode="decimal" wire:model="lineDiscount" class="field-input tabular-nums" placeholder="0,00" @error('lineDiscount') aria-invalid="true" aria-describedby="@errorId('lineDiscount')" @enderror>
                             </div>
                             <x-button type="submit" wire:loading.attr="disabled" wire:target="addItem">Adicionar</x-button>
                         </div>
-                        @error('quantity') <p class="field-error">{{ $message }}</p> @enderror
-                        @error('lineDiscount') <p class="field-error">{{ $message }}</p> @enderror
+                        @error('quantity') <p id="@errorId('quantity')" class="field-error">{{ $message }}</p> @enderror
+                        @error('lineDiscount') <p id="@errorId('lineDiscount')" class="field-error">{{ $message }}</p> @enderror
                     </form>
                 </section>
             @endif
@@ -133,7 +133,7 @@
                     <div class="flex justify-between"><dt class="text-ink-500">Serviços</dt><dd class="tabular-nums">{{ $totals->services->format() }}</dd></div>
                     <div class="flex justify-between"><dt class="text-ink-500">Peças</dt><dd class="tabular-nums">{{ $totals->parts->format() }}</dd></div>
                     @unless ($totals->lineDiscounts->isZero())
-                        <div class="flex justify-between text-xs"><dt class="text-ink-400">já com descontos nos itens de</dt><dd class="text-ink-400 tabular-nums">{{ $totals->lineDiscounts->format() }}</dd></div>
+                        <div class="flex justify-between text-xs"><dt class="text-ink-500">já com descontos nos itens de</dt><dd class="text-ink-500 tabular-nums">{{ $totals->lineDiscounts->format() }}</dd></div>
                     @endunless
                     @unless ($totals->discount->isZero())
                         <div class="flex justify-between"><dt class="text-ink-500">Desconto no orçamento</dt><dd class="text-danger-700 tabular-nums">-{{ $totals->discount->format() }}</dd></div>
@@ -145,11 +145,11 @@
                     <form wire:submit="applyDiscount" class="mt-5 flex items-end gap-2" novalidate>
                         <div class="flex-1">
                             <label for="quote-discount" class="field-label">Desconto no orçamento (R$)</label>
-                            <input id="quote-discount" type="text" inputmode="decimal" wire:model="discount" class="field-input tabular-nums" placeholder="0,00" @error('discount') aria-invalid="true" @enderror>
+                            <input id="quote-discount" type="text" inputmode="decimal" wire:model="discount" class="field-input tabular-nums" placeholder="0,00" @error('discount') aria-invalid="true" aria-describedby="@errorId('discount')" @enderror>
                         </div>
                         <x-button type="submit" variant="secondary">Aplicar</x-button>
                     </form>
-                    @error('discount') <p class="field-error">{{ $message }}</p> @enderror
+                    @error('discount') <p id="@errorId('discount')" class="field-error">{{ $message }}</p> @enderror
                 @endif
             </section>
 
@@ -203,18 +203,18 @@
                             <dt>Total aprovado</dt><dd class="tabular-nums">{{ $approvedTotals->total()->format() }}</dd>
                         </div>
                         @unless ($approvedTotals->discount->isZero())
-                            <div class="flex justify-between text-xs"><dt class="text-ink-400">desconto proporcional aos itens aprovados</dt><dd class="text-ink-400 tabular-nums">-{{ $approvedTotals->discount->format() }}</dd></div>
+                            <div class="flex justify-between text-xs"><dt class="text-ink-500">desconto proporcional aos itens aprovados</dt><dd class="text-ink-500 tabular-nums">-{{ $approvedTotals->discount->format() }}</dd></div>
                         @endunless
                         <div>
-                            <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Respondido em</dt>
+                            <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Respondido em</dt>
                             <dd class="mt-0.5 text-ink-800">{{ $quote->decided_at?->format('d/m/Y H:i') }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Endereço IP</dt>
+                            <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Endereço IP</dt>
                             <dd class="mt-0.5 font-mono text-xs text-ink-800">{{ $quote->decided_ip ?? 'Não registrado' }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Navegador</dt>
+                            <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Navegador</dt>
                             <dd class="mt-0.5 text-xs break-words text-ink-800">{{ $quote->decided_user_agent ?? 'Não registrado' }}</dd>
                         </div>
                     </dl>
@@ -225,22 +225,22 @@
                 <h2 id="details-title" class="font-semibold text-ink-900">Detalhes</h2>
                 <dl class="mt-4 space-y-3">
                     <div>
-                        <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Validade</dt>
+                        <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Validade</dt>
                         <dd class="mt-0.5 text-ink-800">{{ $quote->valid_until->format('d/m/Y') }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Quilometragem</dt>
+                        <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Quilometragem</dt>
                         <dd class="mt-0.5 text-ink-800 tabular-nums">{{ $quote->mileage !== null ? number_format($quote->mileage, 0, '', '.').' km' : 'Não informada' }}</dd>
                     </div>
                     @if ($quote->sent_at)
                         <div>
-                            <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Enviado em</dt>
+                            <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Enviado em</dt>
                             <dd class="mt-0.5 text-ink-800">{{ $quote->sent_at->format('d/m/Y H:i') }}</dd>
                         </div>
                     @endif
                     @if ($quote->notes)
                         <div>
-                            <dt class="text-xs font-medium tracking-wide text-ink-400 uppercase">Observações</dt>
+                            <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Observações</dt>
                             <dd class="mt-0.5 whitespace-pre-line text-ink-800">{{ $quote->notes }}</dd>
                         </div>
                     @endif

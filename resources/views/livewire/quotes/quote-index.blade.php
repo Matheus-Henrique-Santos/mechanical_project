@@ -72,7 +72,7 @@
                             <button type="button" wire:click="$set('customerId', null)" class="font-medium text-brand-700 hover:underline">Trocar</button>
                         </div>
                     @else
-                        <input id="quote-customer" type="search" wire:model.live.debounce.300ms="customerSearch" class="field-input" placeholder="Nome, CPF/CNPJ ou placa" autofocus autocomplete="off" @error('customerId') aria-invalid="true" @enderror>
+                        <input id="quote-customer" type="search" wire:model.live.debounce.300ms="customerSearch" class="field-input" placeholder="Nome, CPF/CNPJ ou placa" autofocus autocomplete="off" @error('customerId') aria-invalid="true" aria-describedby="@errorId('customerId')" @enderror>
                         @if ($customers->isNotEmpty())
                             <ul class="mt-2 divide-y divide-ink-200/70 overflow-hidden rounded-xl border border-ink-200">
                                 @foreach ($customers as $customer)
@@ -88,7 +88,7 @@
                             <p class="mt-2 text-sm text-ink-500">Nenhum cliente encontrado. <a href="{{ route('customers.index') }}" class="font-medium text-brand-700 hover:underline">Cadastrar cliente</a></p>
                         @endif
                     @endif
-                    @error('customerId') <p class="field-error">{{ $message }}</p> @enderror
+                    @error('customerId') <p id="@errorId('customerId')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 @if ($customerId)
@@ -97,27 +97,27 @@
                         @if ($vehicles->isEmpty())
                             <p class="text-sm text-ink-500">Este cliente ainda não tem veículo. <a href="{{ route('customers.show', $customerId) }}" class="font-medium text-brand-700 hover:underline">Cadastrar veículo</a></p>
                         @else
-                            <select id="quote-vehicle" wire:model="vehicleId" class="field-input" @error('vehicleId') aria-invalid="true" @enderror>
+                            <select id="quote-vehicle" wire:model="vehicleId" class="field-input" @error('vehicleId') aria-invalid="true" aria-describedby="@errorId('vehicleId')" @enderror>
                                 <option value="">Escolha…</option>
                                 @foreach ($vehicles as $vehicle)
                                     <option value="{{ $vehicle->id }}">{{ $vehicle->licensePlate()->formatted() }} · {{ $vehicle->brand }} {{ $vehicle->model }}</option>
                                 @endforeach
                             </select>
                         @endif
-                        @error('vehicleId') <p class="field-error">{{ $message }}</p> @enderror
+                        @error('vehicleId') <p id="@errorId('vehicleId')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                 @endif
 
                 <div>
                     <label for="quote-valid-days" class="field-label">Validade (dias)</label>
-                    <input id="quote-valid-days" type="number" min="1" max="90" wire:model="validDays" class="field-input w-32 tabular-nums" @error('validDays') aria-invalid="true" @enderror>
-                    @error('validDays') <p class="field-error">{{ $message }}</p> @enderror
+                    <input id="quote-valid-days" type="number" min="1" max="90" wire:model="validDays" class="field-input w-32 tabular-nums" @error('validDays') aria-invalid="true" aria-describedby="@errorId('validDays')" @enderror>
+                    @error('validDays') <p id="@errorId('validDays')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
-                    <label for="quote-notes" class="field-label">Observações <span class="font-normal text-ink-400">(opcional, sai no PDF)</span></label>
-                    <textarea id="quote-notes" rows="2" wire:model="notes" class="field-input" @error('notes') aria-invalid="true" @enderror></textarea>
-                    @error('notes') <p class="field-error">{{ $message }}</p> @enderror
+                    <label for="quote-notes" class="field-label">Observações <span class="font-normal text-ink-500">(opcional, sai no PDF)</span></label>
+                    <textarea id="quote-notes" rows="2" wire:model="notes" class="field-input" @error('notes') aria-invalid="true" aria-describedby="@errorId('notes')" @enderror></textarea>
+                    @error('notes') <p id="@errorId('notes')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2">

@@ -52,7 +52,7 @@
                 </thead>
                 <tbody class="divide-y divide-ink-200/70">
                     @foreach ($services as $service)
-                        <tr wire:key="service-{{ $service->id }}" @class(['bg-ink-50/60 text-ink-400' => ! $service->active])>
+                        <tr wire:key="service-{{ $service->id }}" @class(['bg-ink-50/60 text-ink-500' => ! $service->active])>
                             <td class="px-5 py-3.5">
                                 <p @class(['font-semibold', 'text-ink-900' => $service->active])>{{ $service->name }}</p>
                                 <p class="text-xs text-ink-500 sm:hidden">{{ $service->formattedDuration() }}</p>
@@ -92,28 +92,28 @@
             <form wire:submit="save" class="space-y-5" novalidate>
                 <div>
                     <label for="service-name" class="field-label">Nome</label>
-                    <input id="service-name" type="text" wire:model="form.name" class="field-input" maxlength="120" placeholder="Alinhamento e balanceamento" autofocus @error('form.name') aria-invalid="true" @enderror>
-                    @error('form.name') <p class="field-error">{{ $message }}</p> @enderror
+                    <input id="service-name" type="text" wire:model="form.name" class="field-input" maxlength="120" placeholder="Alinhamento e balanceamento" autofocus @error('form.name') aria-invalid="true" aria-describedby="@errorId('form.name')" @enderror>
+                    @error('form.name') <p id="@errorId('form.name')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div class="grid gap-5 sm:grid-cols-2">
                     <div>
                         <label for="service-price" class="field-label">Preço</label>
                         <div class="relative">
-                            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-ink-400">R$</span>
-                            <input id="service-price" type="text" inputmode="decimal" wire:model="form.price" class="field-input pl-10 tabular-nums" placeholder="0,00" @error('form.price') aria-invalid="true" @enderror>
+                            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-ink-500">R$</span>
+                            <input id="service-price" type="text" inputmode="decimal" wire:model="form.price" class="field-input pl-10 tabular-nums" placeholder="0,00" @error('form.price') aria-invalid="true" aria-describedby="@errorId('form.price')" @enderror>
                         </div>
-                        @error('form.price') <p class="field-error">{{ $message }}</p> @enderror
+                        @error('form.price') <p id="@errorId('form.price')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="service-minutes" class="field-label">Tempo padrão (minutos)</label>
-                        <input id="service-minutes" type="number" min="1" max="6000" step="5" wire:model="form.minutes" class="field-input tabular-nums" @error('form.minutes') aria-invalid="true" @enderror>
-                        @error('form.minutes') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="service-minutes" type="number" min="1" max="6000" step="5" wire:model="form.minutes" class="field-input tabular-nums" @error('form.minutes') aria-invalid="true" aria-describedby="@errorId('form.minutes')" @enderror>
+                        @error('form.minutes') <p id="@errorId('form.minutes')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                 </div>
 
                 <fieldset class="rounded-2xl border border-ink-200/70 p-4">
-                    <legend class="px-1 text-sm font-semibold text-ink-800">Garantia e revisão <span class="font-normal text-ink-400">(opcional)</span></legend>
+                    <legend class="px-1 text-sm font-semibold text-ink-800">Garantia e revisão <span class="font-normal text-ink-500">(opcional)</span></legend>
                     <p class="mb-4 text-xs text-ink-500">Contadas a partir da entrega do carro, o que vier primeiro. A revisão gera um lembrete para o cliente voltar.</p>
                     <div class="grid gap-4 sm:grid-cols-2">
                         @foreach ([
@@ -124,8 +124,8 @@
                         ] as $field => [$label, $placeholder])
                             <div>
                                 <label for="service-{{ $field }}" class="field-label">{{ $label }}</label>
-                                <input id="service-{{ $field }}" type="number" min="1" wire:model="form.{{ $field }}" class="field-input tabular-nums" placeholder="{{ $placeholder }}" @error('form.'.$field) aria-invalid="true" @enderror>
-                                @error('form.'.$field) <p class="field-error">{{ $message }}</p> @enderror
+                                <input id="service-{{ $field }}" type="number" min="1" wire:model="form.{{ $field }}" class="field-input tabular-nums" placeholder="{{ $placeholder }}" @error('form.'.$field) aria-invalid="true" aria-describedby="@errorId('form.'.$field)" @enderror>
+                                @error('form.'.$field) <p id="@errorId('form.'.$field)" class="field-error">{{ $message }}</p> @enderror
                             </div>
                         @endforeach
                     </div>

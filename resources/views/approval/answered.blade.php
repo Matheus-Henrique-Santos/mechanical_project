@@ -38,10 +38,10 @@
             @foreach ($quote->items as $item)
                 <li class="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                     <div class="min-w-0">
-                        <p @class(['font-medium', 'text-ink-900' => $item->approved, 'text-ink-400 line-through' => ! $item->approved])>{{ $item->description }}</p>
+                        <p @class(['font-medium', 'text-ink-900' => $item->approved, 'text-ink-500 line-through' => ! $item->approved])>{{ $item->description }}</p>
                         <p class="text-xs {{ $item->approved ? 'text-success-700' : 'text-danger-700' }}">{{ $item->approved ? 'Aprovado' : 'Recusado' }}</p>
                     </div>
-                    <p @class(['tabular-nums', 'font-semibold text-ink-900' => $item->approved, 'text-ink-400' => ! $item->approved])>{{ $item->net()->format() }}</p>
+                    <p @class(['tabular-nums', 'font-semibold text-ink-900' => $item->approved, 'text-ink-500' => ! $item->approved])>{{ $item->net()->format() }}</p>
                 </li>
             @endforeach
         </ul>

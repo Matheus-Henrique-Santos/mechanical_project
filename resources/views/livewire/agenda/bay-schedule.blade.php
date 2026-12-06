@@ -119,7 +119,7 @@
                                         @if ($canManage && $bay->active && ! $past)
                                             <li>
                                                 <button type="button" wire:click="newBooking({{ $bay->id }}, '{{ $day->format('Y-m-d') }}')"
-                                                        class="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-ink-300/80 px-2 py-1.5 text-xs font-medium text-ink-400 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                                                        class="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-ink-300/80 px-2 py-1.5 text-xs font-medium text-ink-500 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
                                                         aria-label="Reservar {{ $bay->name }} em {{ $day->format('d/m') }}">
                                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-3.5" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
                                                     Reservar
@@ -146,35 +146,35 @@
             <form wire:submit="saveBooking" class="space-y-5" novalidate>
                 <div>
                     <label for="booking-bay" class="field-label">Box</label>
-                    <select id="booking-bay" wire:model="bayId" class="field-input" @error('bayId') aria-invalid="true" @enderror>
+                    <select id="booking-bay" wire:model="bayId" class="field-input" @error('bayId') aria-invalid="true" aria-describedby="@errorId('bayId')" @enderror>
                         <option value="">Escolha…</option>
                         @foreach ($bays->where('active', true) as $bay)
                             <option value="{{ $bay->id }}">{{ $bay->name }} · {{ $bay->kind->label() }}</option>
                         @endforeach
                     </select>
-                    @error('bayId') <p class="field-error">{{ $message }}</p> @enderror
+                    @error('bayId') <p id="@errorId('bayId')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div>
                         <label for="booking-date" class="field-label">Data</label>
-                        <input id="booking-date" type="date" wire:model="date" class="field-input" @error('date') aria-invalid="true" @enderror>
-                        @error('date') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="booking-date" type="date" wire:model="date" class="field-input" @error('date') aria-invalid="true" aria-describedby="@errorId('date')" @enderror>
+                        @error('date') <p id="@errorId('date')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="booking-start" class="field-label">Início</label>
-                        <input id="booking-start" type="time" step="900" min="{{ $hours->opens }}" max="{{ $hours->closes }}" wire:model="startTime" class="field-input" @error('startTime') aria-invalid="true" @enderror>
+                        <input id="booking-start" type="time" step="900" min="{{ $hours->opens }}" max="{{ $hours->closes }}" wire:model="startTime" class="field-input" @error('startTime') aria-invalid="true" aria-describedby="@errorId('startTime')" @enderror>
                     </div>
                     <div>
                         <label for="booking-end" class="field-label">Fim</label>
-                        <input id="booking-end" type="time" step="900" min="{{ $hours->opens }}" max="{{ $hours->closes }}" wire:model="endTime" class="field-input" @error('endTime') aria-invalid="true" @enderror>
+                        <input id="booking-end" type="time" step="900" min="{{ $hours->opens }}" max="{{ $hours->closes }}" wire:model="endTime" class="field-input" @error('endTime') aria-invalid="true" aria-describedby="@errorId('endTime')" @enderror>
                     </div>
                 </div>
-                @error('startTime') <p class="field-error -mt-3">{{ $message }}</p> @enderror
-                @error('endTime') <p class="field-error -mt-3">{{ $message }}</p> @enderror
+                @error('startTime') <p id="@errorId('startTime')" class="field-error -mt-3">{{ $message }}</p> @enderror
+                @error('endTime') <p id="@errorId('endTime')" class="field-error -mt-3">{{ $message }}</p> @enderror
 
                 <div>
-                    <label for="booking-order" class="field-label">Ordem de serviço <span class="font-normal text-ink-400">(opcional)</span></label>
+                    <label for="booking-order" class="field-label">Ordem de serviço <span class="font-normal text-ink-500">(opcional)</span></label>
                     <label for="booking-order-search" class="sr-only">Buscar OS por número, cliente ou placa</label>
                     <input id="booking-order-search" type="search" wire:model.live.debounce.300ms="orderSearch" placeholder="Buscar por número, cliente ou placa" class="field-input mb-2" autocomplete="off">
                     <select id="booking-order" wire:model="orderId" class="field-input">
@@ -189,9 +189,9 @@
                 </div>
 
                 <div>
-                    <label for="booking-notes" class="field-label">Observação <span class="font-normal text-ink-400">(opcional)</span></label>
-                    <input id="booking-notes" type="text" wire:model="notes" maxlength="200" class="field-input" placeholder="Ex.: alinhamento e balanceamento" @error('notes') aria-invalid="true" @enderror>
-                    @error('notes') <p class="field-error">{{ $message }}</p> @enderror
+                    <label for="booking-notes" class="field-label">Observação <span class="font-normal text-ink-500">(opcional)</span></label>
+                    <input id="booking-notes" type="text" wire:model="notes" maxlength="200" class="field-input" placeholder="Ex.: alinhamento e balanceamento" @error('notes') aria-invalid="true" aria-describedby="@errorId('notes')" @enderror>
+                    @error('notes') <p id="@errorId('notes')" class="field-error">{{ $message }}</p> @enderror
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -218,7 +218,7 @@
                     @foreach ($allBays as $bay)
                         <li wire:key="manage-bay-{{ $bay->id }}" class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                             <span class="min-w-0">
-                                <span @class(['block truncate font-semibold', 'text-ink-900' => $bay->active, 'text-ink-400 line-through' => ! $bay->active])>{{ $bay->name }}</span>
+                                <span @class(['block truncate font-semibold', 'text-ink-900' => $bay->active, 'text-ink-500 line-through' => ! $bay->active])>{{ $bay->name }}</span>
                                 <span class="text-xs text-ink-500">{{ $bay->kind->label() }}@unless ($bay->active) · desativado @endunless</span>
                             </span>
                             <span class="flex shrink-0 gap-1">
@@ -235,8 +235,8 @@
                 <div class="grid gap-4 sm:grid-cols-[1fr_10rem]">
                     <div>
                         <label for="bay-name" class="field-label">Nome</label>
-                        <input id="bay-name" type="text" wire:model="bayName" maxlength="60" class="field-input" placeholder="Ex.: Elevador 1" autofocus @error('bayName') aria-invalid="true" @enderror>
-                        @error('bayName') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="bay-name" type="text" wire:model="bayName" maxlength="60" class="field-input" placeholder="Ex.: Elevador 1" autofocus @error('bayName') aria-invalid="true" aria-describedby="@errorId('bayName')" @enderror>
+                        @error('bayName') <p id="@errorId('bayName')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="bay-kind" class="field-label">Tipo</label>
@@ -260,7 +260,7 @@
     @if ($showHours)
         <x-modal title="Expediente da oficina">
             <form wire:submit="saveHours" class="space-y-5" novalidate>
-                <fieldset>
+                <fieldset @error('days') aria-describedby="@errorId('days')" @enderror>
                     <legend class="field-label">Dias de funcionamento</legend>
                     <div class="flex flex-wrap gap-2">
                         @foreach (\App\Agenda\OpeningHours::DAY_NAMES as $number => $name)
@@ -270,19 +270,19 @@
                             </label>
                         @endforeach
                     </div>
-                    @error('days') <p class="field-error">{{ $message }}</p> @enderror
+                    @error('days') <p id="@errorId('days')" class="field-error">{{ $message }}</p> @enderror
                 </fieldset>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="hours-opens" class="field-label">Abre às</label>
-                        <input id="hours-opens" type="time" step="900" wire:model="opens" class="field-input" @error('opens') aria-invalid="true" @enderror>
-                        @error('opens') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="hours-opens" type="time" step="900" wire:model="opens" class="field-input" @error('opens') aria-invalid="true" aria-describedby="@errorId('opens')" @enderror>
+                        @error('opens') <p id="@errorId('opens')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="hours-closes" class="field-label">Fecha às</label>
-                        <input id="hours-closes" type="time" step="900" wire:model="closes" class="field-input" @error('closes') aria-invalid="true" @enderror>
-                        @error('closes') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="hours-closes" type="time" step="900" wire:model="closes" class="field-input" @error('closes') aria-invalid="true" aria-describedby="@errorId('closes')" @enderror>
+                        @error('closes') <p id="@errorId('closes')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                 </div>
                 <p class="text-xs text-ink-500">Reservas já feitas fora do novo expediente continuam na agenda; as novas seguem o horário atualizado.</p>
