@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Agenda\BayAgenda;
 use App\Api\WorkshopTokens;
+use App\Audit\AuditContext;
 use App\Enums\ServiceOrderStatus;
 use App\Models\ServiceOrder;
 use App\Models\User;
@@ -33,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Scoped: reset at the start of every request and queued job, so a workshop never leaks into the next one.
         $this->app->scoped(CurrentWorkshop::class);
+        $this->app->scoped(AuditContext::class);
 
         // Where the bay agenda lives (config/scheduling.php); without the service everything stays local.
         $this->app->bind(BayScheduler::class, fn ($app): BayScheduler => match (config('scheduling.driver')) {

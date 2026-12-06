@@ -6,8 +6,10 @@ use App\Models\Customer;
 use App\Models\Part;
 use App\Models\Payment;
 use App\Models\Quote;
+use App\Models\QuoteItem;
 use App\Models\Service;
 use App\Models\ServiceOrder;
+use App\Models\ServiceOrderItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Model;
@@ -24,7 +26,9 @@ enum AuditSubject: string
     case Part = 'part';
     case Service = 'service';
     case Quote = 'quote';
+    case QuoteItem = 'quote_item';
     case ServiceOrder = 'service_order';
+    case ServiceOrderItem = 'service_order_item';
     case Payment = 'payment';
     case Member = 'member';
 
@@ -36,7 +40,9 @@ enum AuditSubject: string
             Part::class => self::Part,
             Service::class => self::Service,
             Quote::class => self::Quote,
+            QuoteItem::class => self::QuoteItem,
             ServiceOrder::class => self::ServiceOrder,
+            ServiceOrderItem::class => self::ServiceOrderItem,
             Payment::class => self::Payment,
             User::class => self::Member,
             default => throw new InvalidArgumentException('['.$model::class.'] is not an audited model.'),
@@ -51,7 +57,9 @@ enum AuditSubject: string
             self::Part => 'Peça',
             self::Service => 'Serviço',
             self::Quote => 'Orçamento',
+            self::QuoteItem => 'Item de orçamento',
             self::ServiceOrder => 'Ordem de serviço',
+            self::ServiceOrderItem => 'Item de OS',
             self::Payment => 'Recebimento',
             self::Member => 'Membro da equipe',
         };

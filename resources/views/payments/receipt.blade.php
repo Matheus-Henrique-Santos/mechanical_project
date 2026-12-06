@@ -48,6 +48,7 @@
     <div class="amount">
         <div class="label">Valor recebido</div>
         <strong>{{ $payment->amount->format() }}</strong>
+        <div class="muted">({{ $payment->amount->inWords() }})</div>
         <div class="muted">{{ $payment->description() }}</div>
     </div>
 

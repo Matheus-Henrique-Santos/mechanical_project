@@ -9,6 +9,7 @@
                 @foreach ($members as $id => $name)
                     <option value="{{ $id }}">{{ $name }}</option>
                 @endforeach
+                <option value="cliente">{{ \App\Audit\AuditContext::CUSTOMER_LINK }}</option>
                 <option value="sistema">Sistema</option>
             </select>
         </div>

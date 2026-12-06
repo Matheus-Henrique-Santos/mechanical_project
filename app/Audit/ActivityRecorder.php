@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class ActivityRecorder
 {
-    public function __construct(private readonly AuthFactory $auth) {}
+    public function __construct(private readonly AuthFactory $auth, private readonly AuditContext $context) {}
 
     public function created(Model $subject): void
     {
@@ -77,7 +77,8 @@ final class ActivityRecorder
         $activity->forceFill([
             'workshop_id' => (int) $workshopId,
             'user_id' => $actor?->id,
-            'user_name' => $actor?->name,
+            // No member signed in: the context may still say who acted (the customer's link).
+            'user_name' => $actor?->name ?? $this->context->actor(),
             'action' => $action,
             'subject_type' => AuditSubject::of($subject),
             'subject_id' => (int) $subject->getKey(),

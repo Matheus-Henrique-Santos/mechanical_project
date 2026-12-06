@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Casts\AsQuantity;
 use App\Enums\QuoteItemKind;
@@ -36,7 +37,7 @@ use Illuminate\Support\Carbon;
  */
 class ServiceOrderItem extends Model
 {
-    use BelongsToWorkshop;
+    use Auditable, BelongsToWorkshop;
 
     protected $fillable = ['quote_item_id', 'kind', 'part_id', 'service_id', 'description', 'quantity', 'unit_price', 'discount', 'position'];
 
@@ -107,5 +108,21 @@ class ServiceOrderItem extends Model
             'warranty_until' => 'date',
             'warranty_until_km' => 'integer',
         ];
+    }
+
+    /** "Troca de óleo (OS 000012)": the parent number is read, never lazy loaded. */
+    public function auditLabel(): string
+    {
+        $number = ServiceOrder::query()->whereKey($this->service_order_id)->value('number');
+
+        return $this->description.' (OS '.str_pad((string) $number, 6, '0', STR_PAD_LEFT).')';
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function auditExclude(): array
+    {
+        return ['service_order_id', 'quote_item_id', 'position', 'stock_movement_id'];
     }
 }

@@ -124,6 +124,12 @@ final class Money implements JsonSerializable, Stringable
         return ($this->isNegative() ? '-' : '').self::digits(abs($this->cents));
     }
 
+    /** "mil, duzentos e trinta e quatro reais e cinquenta e seis centavos" */
+    public function inWords(): string
+    {
+        return MoneyInWords::of($this);
+    }
+
     public function __toString(): string
     {
         return $this->format();

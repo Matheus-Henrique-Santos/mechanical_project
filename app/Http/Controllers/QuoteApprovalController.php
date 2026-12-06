@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Audit\AuditContext;
 use App\Enums\QuoteStatus;
 use App\Exceptions\QuoteRuleViolation;
 use App\Models\Quote;
@@ -46,7 +47,7 @@ class QuoteApprovalController extends Controller
         });
     }
 
-    public function store(Request $request, int $quote, QuoteBook $book, QuoteAnswerNotifier $notifier): RedirectResponse|Response
+    public function store(Request $request, int $quote, QuoteBook $book, QuoteAnswerNotifier $notifier, AuditContext $audit): RedirectResponse|Response
     {
         $model = $this->resolve($request, $quote);
 
@@ -66,13 +67,16 @@ class QuoteApprovalController extends Controller
             $answers[(int) $itemId] = $answer === 'approve';
         }
 
-        return $this->tenant->runAs($model->workshop, function () use ($request, $model, $answers, $book, $notifier): RedirectResponse|Response {
+        return $this->tenant->runAs($model->workshop, function () use ($request, $model, $answers, $book, $notifier, $audit): RedirectResponse|Response {
             if (! $model->isAnswered() && $this->expired($request, $model)) {
                 return response()->view('approval.expired', ['quote' => $model->load(['customer', 'vehicle'])], 410);
             }
 
             try {
-                $answered = $book->answer($model, $answers, $request->ip(), $request->userAgent());
+                $answered = $audit->as(
+                    AuditContext::CUSTOMER_LINK,
+                    fn (): bool => $book->answer($model, $answers, $request->ip(), $request->userAgent()),
+                );
             } catch (QuoteRuleViolation $violation) {
                 return redirect()->to($request->fullUrl())->withErrors(['items' => $violation->getMessage()]);
             }

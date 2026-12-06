@@ -6,6 +6,7 @@ use App\Audit\Exceptions\ImmutableActivity;
 use App\Enums\AuditAction;
 use App\Enums\AuditSubject;
 use App\Support\Money;
+use App\Support\Quantity;
 use App\Tenancy\BelongsToWorkshop;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -67,7 +68,7 @@ class Activity extends Model
         'revision_km' => 'Revisão (km)',
         'active' => 'Ativo',
         'status' => 'Situação',
-        'discount' => 'Desconto geral',
+        'discount' => 'Desconto',
         'valid_until' => 'Validade',
         'mechanic_id' => 'Mecânico (id)',
         'complaint' => 'Reclamação do cliente',
@@ -79,7 +80,19 @@ class Activity extends Model
         'deactivated_at' => 'Desativado em',
         'customer_id' => 'Cliente (id)',
         'vehicle_id' => 'Veículo (id)',
+        'description' => 'Descrição',
+        'kind' => 'Tipo de item',
+        'quantity' => 'Quantidade',
+        'unit_price' => 'Preço unitário',
+        'approved' => 'Aprovado pelo cliente',
+        'part_id' => 'Peça (id)',
+        'service_id' => 'Serviço (id)',
+        'warranty_until' => 'Garantia até',
+        'warranty_until_km' => 'Garantia até (km)',
     ];
+
+    /** numeric(12,3) in the database ("1.500"), shown as a quantity ("1,5"). */
+    private const QUANTITY_FIELDS = ['quantity'];
 
     /** Integer cents in the database, shown as money. */
     private const MONEY_FIELDS = ['price', 'cost', 'discount', 'amount', 'unit_price'];
@@ -135,6 +148,7 @@ class Activity extends Model
             is_bool($value) => $value ? 'Sim' : 'Não',
             $value === self::REDACTED => 'alterado (valor oculto)',
             in_array($field, self::MONEY_FIELDS, true) && is_numeric($value) => Money::fromCents((int) $value)->format(),
+            in_array($field, self::QUANTITY_FIELDS, true) && is_numeric($value) => Quantity::fromDecimal((string) $value)->format(),
             is_scalar($value) => (string) $value,
             default => (string) json_encode($value, JSON_UNESCAPED_UNICODE),
         };

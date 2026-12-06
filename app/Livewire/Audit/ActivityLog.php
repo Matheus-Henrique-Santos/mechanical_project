@@ -3,6 +3,7 @@
 namespace App\Livewire\Audit;
 
 use App\Audit\Activity;
+use App\Audit\AuditContext;
 use App\Enums\AuditSubject;
 use App\Models\User;
 use App\Tenancy\CurrentWorkshop;
@@ -27,7 +28,7 @@ class ActivityLog extends Component
     /** Days in the period filter are the workshop's local days (timestamps are stored in that zone). */
     public const TIMEZONE = 'America/Sao_Paulo';
 
-    /** Member id, "sistema" for writes without a member, or empty for everyone. */
+    /** Member id, "sistema" for writes without anyone behind them, "cliente" for the customer's link, or empty for everyone. */
     #[Url(as: 'usuario', except: '')]
     public string $member = '';
 
@@ -79,7 +80,8 @@ class ActivityLog extends Component
         $until = $this->date($this->until)?->endOfDay();
 
         return Activity::query()
-            ->when($this->member === 'sistema', fn ($query) => $query->whereNull('user_id'))
+            ->when($this->member === 'sistema', fn ($query) => $query->whereNull('user_id')->whereNull('user_name'))
+            ->when($this->member === 'cliente', fn ($query) => $query->whereNull('user_id')->where('user_name', AuditContext::CUSTOMER_LINK))
             ->when(ctype_digit($this->member), fn ($query) => $query->where('user_id', (int) $this->member))
             ->when($subject !== null, fn ($query) => $query->where('subject_type', $subject))
             ->when($from !== null, fn ($query) => $query->where('created_at', '>=', $from))

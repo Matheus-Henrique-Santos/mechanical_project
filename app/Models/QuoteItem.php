@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Casts\AsQuantity;
 use App\Enums\QuoteItemKind;
@@ -32,7 +33,7 @@ use Illuminate\Support\Carbon;
  */
 class QuoteItem extends Model
 {
-    use BelongsToWorkshop;
+    use Auditable, BelongsToWorkshop;
 
     protected $fillable = ['kind', 'part_id', 'service_id', 'description', 'quantity', 'unit_price', 'discount', 'position'];
 
@@ -59,5 +60,21 @@ class QuoteItem extends Model
             'discount' => AsMoney::class,
             'approved' => 'boolean',
         ];
+    }
+
+    /** "Troca de óleo (orçamento 000012)": the parent number is read, never lazy loaded. */
+    public function auditLabel(): string
+    {
+        $number = Quote::query()->whereKey($this->quote_id)->value('number');
+
+        return $this->description.' (orçamento '.str_pad((string) $number, 6, '0', STR_PAD_LEFT).')';
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function auditExclude(): array
+    {
+        return ['quote_id', 'position'];
     }
 }
