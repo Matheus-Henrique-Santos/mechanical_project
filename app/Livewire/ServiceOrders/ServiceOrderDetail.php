@@ -3,7 +3,9 @@
 namespace App\Livewire\ServiceOrders;
 
 use App\Enums\ServiceOrderStatus;
+use App\Exceptions\BookingRuleViolation;
 use App\Exceptions\ServiceOrderRuleViolation;
+use App\Exceptions\StockRuleViolation;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\ServiceOrders\Concerns\MovesServiceOrders;
 use App\Models\Part;
@@ -208,7 +210,7 @@ class ServiceOrderDetail extends Component
     {
         try {
             $change();
-        } catch (ServiceOrderRuleViolation $violation) {
+        } catch (ServiceOrderRuleViolation|BookingRuleViolation|StockRuleViolation $violation) {
             $this->complain($violation->getMessage());
 
             return;
