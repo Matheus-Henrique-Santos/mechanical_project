@@ -187,3 +187,42 @@ it('says the agenda is not configured instead of calling it without a key', func
     expect(fn () => app(BayScheduler::class)->book(new BookingRequest($this->lift, remoteAt('09:00'), remoteAt('10:00'))))
         ->toThrow(SchedulingUnavailable::class, 'A agenda externa não está configurada');
 });
+
+it('answers a twin request with the booking it mirrored first and keeps the remote one', function () {
+    $this->lift->forceFill(['external_resource_id' => 'res_1'])->save();
+    Http::fake([
+        'agenda.test/v1/bookings' => function () {
+            // The twin request (same key) mirrors the same remote booking while this one waits.
+            $this->agenda->book($this->lift, remoteAt('09:00'), remoteAt('10:00'), idempotencyKey: 'form-1', externalId: 'bk_1');
+
+            return Http::response(['id' => 'bk_1'], 201);
+        },
+        'agenda.test/v1/bookings/*' => Http::response(['status' => 'cancelled']),
+    ]);
+
+    $booking = $this->scheduler->book(new BookingRequest($this->lift, remoteAt('09:00'), remoteAt('10:00'), idempotencyKey: 'form-1'));
+
+    expect($booking->external_id)->toBe('bk_1')
+        ->and(Booking::query()->count())->toBe(1);
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/cancel'));
+});
+
+it('drops the remote booking it created when moving a booking the agenda did not know fails locally', function () {
+    // Booked before the driver was switched on, so it has no external id yet.
+    $old = $this->agenda->book($this->lift, remoteAt('09:00'), remoteAt('10:00'));
+    $this->agenda->book($this->lift, remoteAt('11:00'), remoteAt('12:00'));
+    $this->lift->forceFill(['external_resource_id' => 'res_1'])->save();
+    Http::fake([
+        'agenda.test/v1/bookings' => Http::response(['id' => 'bk_7'], 201),
+        'agenda.test/v1/bookings/bk_7/cancel' => Http::response(['status' => 'cancelled']),
+        'agenda.test/v1/bookings/bk_7' => Http::response(['id' => 'bk_7']),
+    ]);
+
+    expect(fn () => $this->scheduler->move($old, $this->lift, remoteAt('11:00'), remoteAt('12:00')))
+        ->toThrow(BookingRuleViolation::class);
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://agenda.test/v1/bookings/bk_7/cancel');
+    Http::assertNotSent(fn (Request $request): bool => $request->method() === 'PATCH');
+    expect($old->fresh()->external_id)->toBeNull()
+        ->and($old->fresh()->starts_at->format('H:i'))->toBe('09:00');
+});
