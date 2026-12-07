@@ -18,7 +18,7 @@ class ServiceForm extends Form
 
     public string $minutes = '60';
 
-    /** Optional aftercare terms, as typed (empty = none). */
+
     public string $warrantyDays = '';
 
     public string $warrantyKm = '';

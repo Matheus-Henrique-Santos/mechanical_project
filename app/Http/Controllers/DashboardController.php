@@ -18,7 +18,6 @@ class DashboardController extends Controller
 
         $from = $this->text($request, 'de');
         $to = $this->text($request, 'ate');
-        // Picking both dates is choosing a custom range, even with the select left as it was.
         $preset = $this->text($request, 'periodo') ?? ($from !== null && $to !== null ? 'personalizado' : null);
 
         $period = ReportPeriod::resolve($preset, $from, $to, Carbon::today());
@@ -30,10 +29,6 @@ class DashboardController extends Controller
         ]);
     }
 
-    /**
-     * A query value as text, or null. Anything else (e.g. ?de[]=x) is ignored
-     * instead of turning into an array-to-string error.
-     */
     private function text(Request $request, string $key): ?string
     {
         $value = $request->query($key);
