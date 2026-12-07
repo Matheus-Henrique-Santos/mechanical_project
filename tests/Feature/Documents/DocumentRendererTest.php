@@ -96,3 +96,36 @@ it('prints with dompdf when doc-forge fails and fallback is on', function () {
     expect(substr($pdf, 0, 5))->toBe('%PDF-')->and($pdf)->not->toBe(FAKE_PDF);
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'rendering locally'));
 });
+
+it('stops retrying when the time budget runs out and falls back', function () {
+    $clock = 0;
+    // Each answer takes 7 s: with a 12 s budget only two attempts fit, not the three allowed.
+    Http::fake(function () use (&$clock) {
+        $clock += 7_000;
+
+        return Http::response('busy', 503);
+    });
+
+    $renderer = new DocForgeRenderer('https://forge.test', 'df_test_key', new DompdfRenderer, timeout: 10, retries: 2, retrySleepMs: 0, budgetMs: 12_000, clock: function () use (&$clock): int {
+        return $clock;
+    });
+
+    expect(substr($renderer->render(SAMPLE_HTML, Paper::A4), 0, 5))->toBe('%PDF-');
+    Http::assertSentCount(2);
+});
+
+it('does not start another attempt with less than a second left', function () {
+    $clock = 0;
+    Http::fake(function () use (&$clock) {
+        $clock += 11_500;
+
+        return Http::response('busy', 503);
+    });
+
+    $renderer = new DocForgeRenderer('https://forge.test', 'df_test_key', timeout: 10, retries: 2, retrySleepMs: 0, budgetMs: 12_000, clock: function () use (&$clock): int {
+        return $clock;
+    });
+
+    expect(fn () => $renderer->render(SAMPLE_HTML, Paper::A4))->toThrow(DocumentRenderingFailed::class, '503');
+    Http::assertSentCount(1);
+});

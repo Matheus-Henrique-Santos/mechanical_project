@@ -24,10 +24,12 @@ use App\Models\Workshop;
 use App\Payments\Cashier;
 use App\Quotes\QuoteTotals;
 use App\Scheduling\BayScheduler;
+use App\Scheduling\SchedulingUnavailable;
 use App\Support\Money;
 use App\Support\Quantity;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The only writer of service orders.
@@ -134,13 +136,27 @@ final class ServiceOrderDesk
         return $this->addLine($order, QuoteItemKind::Service, $service->id, $service->name, $quantity, $service->price);
     }
 
-    public function removeItem(ServiceOrder $order, int $itemId): void
+    /**
+     * Takes a line off the order while the car is still being worked on (open, in
+     * progress or waiting for parts): a part found unnecessary, or the one the order
+     * is waiting for. A part already taken off the shelf goes back through the stock
+     * ledger at the cost it left with, keyed by the line, the same key cancelling uses,
+     * so the parts are never returned twice.
+     */
+    public function removeItem(ServiceOrder $order, int $itemId, ?User $actor = null): void
     {
-        $this->change($order, function (ServiceOrder $locked) use ($itemId): void {
-            $this->guardOpen($locked);
+        $this->change($order, function (ServiceOrder $locked) use ($itemId, $actor): void {
+            if (! $locked->status->cancellable()) {
+                throw ServiceOrderRuleViolation::linesLocked($locked->status);
+            }
 
             $item = $locked->items()->whereKey($itemId)->firstOrFail();
             $before = self::quotedSubtotal($locked);
+
+            if ($item->stock_movement_id !== null) {
+                $exit = StockMovement::query()->findOrFail($item->stock_movement_id);
+                $this->ledger->returnIssued($exit, "Item removido da OS {$locked->formattedNumber()}", $item->stockReference().':return', $actor);
+            }
 
             $item->delete();
             $locked->load('items');
@@ -271,7 +287,9 @@ final class ServiceOrderDesk
                 throw ServiceOrderRuleViolation::paidBeforeCancelling($paid);
             }
 
-            foreach ($locked->items as $item) {
+            // Parts are locked in one order (by part) so two cancellations sharing parts
+            // wait for each other instead of deadlocking.
+            foreach ($locked->items->sortBy(fn (ServiceOrderItem $item): array => [$item->part_id ?? 0, $item->id]) as $item) {
                 if ($item->stock_movement_id === null) {
                     continue;
                 }
@@ -286,7 +304,21 @@ final class ServiceOrderDesk
                 ->where('service_order_id', $locked->id)
                 ->where('ends_at', '>', $now)
                 ->get()
-                ->each(fn (Booking $booking) => $this->scheduler->cancel($booking));
+                ->each(function (Booking $booking) use ($locked): void {
+                    try {
+                        $this->scheduler->cancel($booking);
+                    } catch (SchedulingUnavailable $unreachable) {
+                        // Rolling back would not bring back the bays already released over
+                        // there. A slot the external agenda still holds only refuses new
+                        // bookings (never double-books), so free it here and log it.
+                        Log::warning('Service order cancelled while the external agenda was unreachable', [
+                            'service_order' => $locked->id,
+                            'booking' => $booking->id,
+                            'external_id' => $booking->external_id,
+                        ]);
+                        $booking->delete();
+                    }
+                });
 
             $locked->status = ServiceOrderStatus::Cancelled;
             $locked->cancelled_at = $now;

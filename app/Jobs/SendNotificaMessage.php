@@ -6,18 +6,22 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
  * POST /v1/messages on notifica-api. Connection errors and 5xx are retried with
- * backoff under the same Idempotency-Key; a 4xx is a bad request that retrying
- * will not fix, so the job fails at once.
+ * backoff under the same Idempotency-Key. 408 and 429 mean "not now": the job goes
+ * back to the queue for as long as Retry-After asks (capped at an hour). Any other
+ * 4xx is a bad request that retrying will not fix, so the job fails at once.
  */
 class SendNotificaMessage implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
+
+    private const MAX_RETRY_AFTER = 3600;
 
     public int $tries = 5;
 
@@ -46,8 +50,33 @@ class SendNotificaMessage implements ShouldQueue
             throw new RuntimeException("notifica-api respondeu {$response->status()}; nova tentativa.");
         }
 
+        if (in_array($response->status(), [408, 429], true)) {
+            $this->release($this->retryAfter($response));
+
+            return;
+        }
+
         if ($response->clientError()) {
             $this->fail(new RuntimeException("notifica-api recusou o lembrete ({$response->status()}): {$response->body()}"));
         }
+    }
+
+    /** Seconds to wait as the server asked (delta or HTTP date), else the usual backoff. */
+    private function retryAfter(Response $response): int
+    {
+        $header = trim($response->header('Retry-After'));
+        $seconds = null;
+
+        if (ctype_digit($header)) {
+            $seconds = (int) $header;
+        } elseif ($header !== '' && ($at = strtotime($header)) !== false) {
+            $seconds = $at - now()->getTimestamp();
+        }
+
+        if ($seconds === null) {
+            $seconds = $this->backoff[min(max($this->attempts() - 1, 0), count($this->backoff) - 1)];
+        }
+
+        return max(1, min($seconds, self::MAX_RETRY_AFTER));
     }
 }

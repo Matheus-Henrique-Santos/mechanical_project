@@ -217,3 +217,22 @@ it('posts to notifica-api with the key and idempotency key, retrying 5xx and fai
     $job->handle();
     $job->assertFailed();
 });
+
+it('puts the message back on the queue when notifica-api asks to wait', function (int $status, array $headers, int $delay) {
+    Carbon::setTestNow('2027-06-05 10:00:00');
+    config(['reminders.notifica_api.url' => 'https://notifica.test', 'reminders.notifica_api.key' => 'nt_test']);
+    $payload = ['channel' => 'email', 'to' => 'rita@example.com', 'template' => 'service_reminder', 'data' => [], 'dedupe_key' => 'service-reminder:1:x:email'];
+
+    Http::fake(['notifica.test/*' => Http::response(['error' => 'slow down'], $status, $headers)]);
+
+    $job = (new SendNotificaMessage($payload))->withFakeQueueInteractions();
+    $job->handle();
+
+    $job->assertNotFailed();
+    $job->assertReleased(delay: $delay);
+})->with([
+    '429 with seconds' => [429, ['Retry-After' => '120'], 120],
+    '429 with an http date' => [429, ['Retry-After' => 'Sat, 05 Jun 2027 13:05:00 GMT'], 300],
+    '429 asking for a day is capped at an hour' => [429, ['Retry-After' => '86400'], 3600],
+    '408 without the header uses the backoff' => [408, [], 10],
+]);

@@ -114,6 +114,14 @@ final readonly class AgendaApiBayScheduler implements BayScheduler
                 $externalId,
             );
         } catch (Throwable $exception) {
+            // A twin request with the same key got the same remote booking and mirrored it
+            // first: that booking is the answer, and releasing it would free a taken slot.
+            $twin = $request->idempotencyKey !== null ? $this->agenda->bookingWithKey($request->idempotencyKey) : null;
+
+            if ($twin !== null && $twin->external_id === $externalId) {
+                return LocalBayScheduler::replay($twin, $request);
+            }
+
             $this->cancelRemoteQuietly($externalId);
 
             throw $exception;
@@ -129,7 +137,9 @@ final readonly class AgendaApiBayScheduler implements BayScheduler
         $previousBay = $booking->bay()->firstOrFail();
         [$previousStart, $previousEnd] = [$booking->starts_at, $booking->ends_at];
 
-        if ($booking->external_id === null) {
+        $createdNow = $booking->external_id === null;
+
+        if ($createdNow) {
             // Booked before the driver was switched on: the agenda learns about it now.
             $externalId = $this->createRemote($bay, $start, $end, 'booking-'.$booking->id, $order);
             $booking->external_id = $externalId;
@@ -141,6 +151,14 @@ final readonly class AgendaApiBayScheduler implements BayScheduler
         try {
             return $this->agenda->reschedule($booking, $bay, $start, $end, $order, $notes);
         } catch (Throwable $exception) {
+            if ($createdNow) {
+                // The agenda never had the old slot: drop what this call created there.
+                $booking->external_id = null;
+                $this->cancelRemoteQuietly($externalId);
+
+                throw $exception;
+            }
+
             try {
                 $this->patchRemote($externalId, $previousBay, $previousStart, $previousEnd);
             } catch (Throwable $undo) {

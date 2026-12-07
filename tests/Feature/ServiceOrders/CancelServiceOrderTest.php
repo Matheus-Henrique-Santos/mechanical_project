@@ -27,6 +27,7 @@ use App\Support\Quantity;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -135,6 +136,30 @@ it('frees the bays booked from now on and keeps the past ones', function () {
         ->and(Booking::query()->whereKey($future->id)->exists())->toBeFalse()
         ->and(fn () => $scheduler->book(new BookingRequest($lift, Carbon::parse('2026-12-09 09:00'), Carbon::parse('2026-12-09 10:00'), $this->order)))
         ->toThrow(BookingRuleViolation::class, 'cancelada');
+});
+
+it('cancels the order even when the external agenda fails halfway, freeing every bay here', function () {
+    $agenda = app(BayAgenda::class);
+    $lift = $agenda->addBay('Elevador 1', BayKind::Lift);
+    $first = $agenda->book($lift, Carbon::parse('2026-12-08 09:00'), Carbon::parse('2026-12-08 10:00'), $this->order, externalId: 'bk_1');
+    $second = $agenda->book($lift, Carbon::parse('2026-12-08 10:00'), Carbon::parse('2026-12-08 11:00'), $this->order, externalId: 'bk_2');
+    config([
+        'scheduling.driver' => 'agenda-api',
+        'scheduling.agenda_api.url' => 'https://agenda.test',
+        'scheduling.agenda_api.key' => 'ag_test_key',
+        'scheduling.agenda_api.retries' => 0,
+    ]);
+    Http::fake([
+        'agenda.test/v1/bookings/bk_1/cancel' => Http::response(['status' => 'cancelled']),
+        'agenda.test/v1/bookings/bk_2/cancel' => Http::response('', 503),
+    ]);
+
+    // Rolling back here would leave bk_1 released over there but still booked locally.
+    app(ServiceOrderDesk::class)->cancel($this->order, 'Desistiu');
+
+    expect($this->order->fresh()->status)->toBe(ServiceOrderStatus::Cancelled)
+        ->and(Booking::query()->whereKey([$first->id, $second->id])->count())->toBe(0)
+        ->and(filterBalance($this->filter))->toBe('5.000');
 });
 
 it('refuses a cancelled order without a reason in the database', function () {
