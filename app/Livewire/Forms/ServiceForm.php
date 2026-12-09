@@ -18,7 +18,6 @@ class ServiceForm extends Form
 
     public string $minutes = '60';
 
-
     public string $warrantyDays = '';
 
     public string $warrantyKm = '';
