@@ -124,7 +124,10 @@ it('downloads the quote as a PDF', function () {
 
 it('downloads the quote through doc-forge when it is the documents driver', function () {
     config(['documents.driver' => 'doc-forge', 'documents.doc_forge.url' => 'https://forge.test', 'documents.doc_forge.key' => 'df_test']);
-    Http::fake(['forge.test/v1/renders' => Http::response("%PDF-1.7\nforge", 200)]);
+    Http::fake([
+        'forge.test/v1/renders' => Http::response(['id' => 'f-1', 'contentType' => 'application/pdf'], 201),
+        'forge.test/v1/files/f-1/content' => Http::response("%PDF-1.7\nforge", 200, ['Content-Type' => 'application/pdf']),
+    ]);
     $this->actingAs($this->advisor);
     $quote = draftFor($this->customer, $this->vehicle);
     app(QuoteBook::class)->addService($quote, Service::factory()->for($this->workshop)->create(['name' => 'Alinhamento']), Quantity::fromMilli(1000), Money::zero());
@@ -134,7 +137,8 @@ it('downloads the quote through doc-forge when it is the documents driver', func
         ->assertHeader('Content-Type', 'application/pdf')
         ->assertContent("%PDF-1.7\nforge");
 
-    Http::assertSent(fn (Request $request): bool => $request['paper'] === ['format' => 'A4']
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && ($request['options']['format'] ?? null) === 'A4'
         && str_contains((string) $request['html'], 'Alinhamento'));
 });
 
