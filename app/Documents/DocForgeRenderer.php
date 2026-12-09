@@ -4,6 +4,7 @@ namespace App\Documents;
 
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -11,17 +12,20 @@ use Illuminate\Support\Facades\Log;
 /**
  * Renders through the doc-forge service (HTML → PDF with a headless browser).
  *
- * Contract used (doc-forge v1, bearer API key "df_…"):
- * - POST /v1/renders  {html, paper: {format}, options: {print_background: true}}
- *   with "Accept: application/pdf" → 200 PDF bytes (synchronous render)
- *   | 4xx {error: {code, message}} | 5xx.
+ * Contract used (doc-forge v1, bearer API key "df_…", scopes renders:write and files:read):
+ * - POST /v1/renders {html, options: {format: A4|A5, printBackground: true}}
+ *   → 201 {id, contentType, …} (the PDF is stored as a file)
+ *   | 4xx application/problem+json {code, detail} | 5xx.
+ * - GET /v1/files/{id}/content → 200 PDF bytes. The file is fetched through the
+ *   API instead of the signed downloadUrl, whose storage host is often not
+ *   reachable from this container.
  * Rendering is pure (same HTML, same PDF), so connection errors and 5xx are
- * retried — but only inside a total time budget, so a slow service never holds a
- * request (or a worker) for timeout × attempts: each attempt gets what is left of
- * the budget and no attempt starts with less than a second to go. A 4xx, a body
- * that is not a PDF or a failure after the retries ends in DocumentRenderingFailed
- * — or, when fallback is on, in the dompdf copy, so the download never depends on
- * the service being up.
+ * retried on both calls — but only inside one total time budget, so a slow
+ * service never holds a request (or a worker) for timeout × attempts: each
+ * attempt gets what is left of the budget and no attempt starts with less than
+ * a second to go. A 4xx, a body that is not a PDF or a failure after the retries
+ * ends in DocumentRenderingFailed — or, when fallback is on, in the dompdf copy,
+ * so the download never depends on the service being up.
  */
 final readonly class DocForgeRenderer implements DocumentRenderer
 {
@@ -58,7 +62,40 @@ final readonly class DocForgeRenderer implements DocumentRenderer
             throw DocumentRenderingFailed::because('doc-forge sem DOC_FORGE_URL/DOC_FORGE_KEY');
         }
 
+        $key = $this->key;
         $deadline = $this->now() + $this->budgetMs;
+
+        $rendered = $this->call($key, $deadline, fn (PendingRequest $http): Response => $http->acceptJson()->asJson()->post('/v1/renders', [
+            'html' => $html,
+            'options' => ['format' => $paper->value, 'printBackground' => true],
+        ]));
+        $this->ensureSuccessful($rendered);
+
+        $fileId = $rendered->json('id');
+        if (! is_string($fileId) || $fileId === '') {
+            throw DocumentRenderingFailed::because('doc-forge não informou o arquivo gerado');
+        }
+
+        $content = $this->call($key, $deadline, fn (PendingRequest $http): Response => $http
+            ->accept('application/pdf')
+            ->get('/v1/files/'.rawurlencode($fileId).'/content'));
+        $this->ensureSuccessful($content);
+
+        $body = $content->body();
+        if (! str_starts_with($body, '%PDF-')) {
+            throw DocumentRenderingFailed::because('doc-forge não devolveu um PDF');
+        }
+
+        return $body;
+    }
+
+    /**
+     * Sends one call, retrying connection errors and 5xx while the shared budget allows.
+     *
+     * @param  Closure(PendingRequest): Response  $send
+     */
+    private function call(string $key, int $deadline, Closure $send): Response
+    {
         $attempt = 0;
 
         while (true) {
@@ -66,16 +103,9 @@ final readonly class DocForgeRenderer implements DocumentRenderer
             $failure = null;
 
             try {
-                $response = Http::baseUrl($this->url)
-                    ->withToken($this->key)
-                    ->accept('application/pdf')
-                    ->asJson()
-                    ->timeout(max(1, min($this->timeout, intdiv($deadline - $this->now(), 1000))))
-                    ->post('/v1/renders', [
-                        'html' => $html,
-                        'paper' => ['format' => $paper->value],
-                        'options' => ['print_background' => true],
-                    ]);
+                $response = $send(Http::baseUrl($this->url)
+                    ->withToken($key)
+                    ->timeout(max(1, min($this->timeout, intdiv($deadline - $this->now(), 1000)))));
             } catch (ConnectionException $exception) {
                 $response = null;
                 $failure = $exception;
@@ -97,7 +127,7 @@ final readonly class DocForgeRenderer implements DocumentRenderer
             throw DocumentRenderingFailed::because('doc-forge fora do ar', $failure);
         }
 
-        return $this->pdfFrom($response);
+        return $response;
     }
 
     private function now(): int
@@ -105,22 +135,18 @@ final readonly class DocForgeRenderer implements DocumentRenderer
         return $this->clock !== null ? ($this->clock)() : intdiv(hrtime(true), 1_000_000);
     }
 
-    private function pdfFrom(Response $response): string
+    private function ensureSuccessful(Response $response): void
     {
-        if (! $response->successful()) {
-            Log::warning('doc-forge: unexpected answer', ['status' => $response->status(), 'body' => mb_substr($response->body(), 0, 500)]);
-
-            throw DocumentRenderingFailed::because($response->serverError()
-                ? "doc-forge respondeu {$response->status()}"
-                : 'doc-forge recusou o documento: '.(string) ($response->json('error.message') ?? $response->status()));
+        if ($response->successful()) {
+            return;
         }
 
-        $body = $response->body();
+        Log::warning('doc-forge: unexpected answer', ['status' => $response->status(), 'body' => mb_substr($response->body(), 0, 500)]);
 
-        if (! str_starts_with($body, '%PDF-')) {
-            throw DocumentRenderingFailed::because('doc-forge não devolveu um PDF');
-        }
+        $reason = $response->json('detail') ?? $response->json('error.message') ?? $response->status();
 
-        return $body;
+        throw DocumentRenderingFailed::because($response->serverError()
+            ? "doc-forge respondeu {$response->status()}"
+            : 'doc-forge recusou o documento: '.(is_scalar($reason) ? (string) $reason : $response->status()));
     }
 }
