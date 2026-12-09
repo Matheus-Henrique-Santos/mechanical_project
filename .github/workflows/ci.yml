@@ -292,6 +292,93 @@ jobs:
         if: failure()
         run: docker compose logs --no-color
 
+  ecosystem:
+    name: Ecosystem e2e (agenda-api + notifica-api + doc-forge)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The services are built from their public source (no registry needed).
+      - uses: actions/checkout@v7
+        with:
+          repository: Matheus-Henrique-Santos/agenda-api
+          path: .eco/agenda-api
+      - uses: actions/checkout@v7
+        with:
+          repository: Matheus-Henrique-Santos/notifica-api
+          path: .eco/notifica-api
+      - uses: actions/checkout@v7
+        with:
+          repository: Matheus-Henrique-Santos/doc-forge
+          path: .eco/doc-forge
+
+      - name: Start the shared services and join them to the "eco" network
+        run: |
+          docker network create eco
+          for service in agenda-api notifica-api doc-forge; do
+            docker compose -f ".eco/$service/compose.yaml" up -d --build --wait --wait-timeout 300 &
+          done
+          wait
+          for service in agenda-api notifica-api doc-forge; do
+            docker compose -f ".eco/$service/compose.yaml" ps --status running --services | grep -qx api
+          done
+          docker network connect --alias agenda eco "$(docker compose -f .eco/agenda-api/compose.yaml ps -q api)"
+          docker network connect --alias notifica eco "$(docker compose -f .eco/notifica-api/compose.yaml ps -q api)"
+          docker network connect --alias docforge eco "$(docker compose -f .eco/doc-forge/compose.yaml ps -q api)"
+
+      - name: Register Torque in the services (webhook secret, reminder template)
+        run: |
+          secret=$(curl -fsS http://127.0.0.1:8110/v1/webhooks \
+            -H 'Authorization: Bearer ag_dev_matheus_123' -H 'Content-Type: application/json' \
+            -d '{"url":"http://torque/api/webhooks/agenda","events":["booking.cancelled"]}' | jq -r .secret)
+          case "$secret" in whsec_*) ;; *) echo "no webhook secret"; exit 1 ;; esac
+          echo "::add-mask::$secret"
+          echo "AGENDA_API_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV"
+
+          curl -fsS -X PUT http://127.0.0.1:8090/v1/templates/service_reminder \
+            -H 'Authorization: Bearer nt_dev_matheus_123' -H 'Content-Type: application/json' \
+            -d '{"subject":"Revisão do {{.vehicle}}","text":"Olá, {{.customer_name}}! {{.reason}}: {{.due}}. {{.workshop_name}} {{.workshop_phone}}","html":"<p>Olá, <b>{{.customer_name}}</b>!</p><p>{{.reason}}: {{.due}}.</p><p>{{.workshop_name}} · {{.workshop_phone}}</p>"}' > /dev/null
+
+      - name: Start Torque with SCHEDULING_DRIVER=agenda-api, NOTIFY_DRIVER=notifica-api, DOCUMENTS_DRIVER=doc-forge
+        run: docker compose -f compose.yaml -f compose.eco.yaml up -d --build --wait --wait-timeout 300
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Main flows, then the flows through the services
+        working-directory: e2e
+        env:
+          ECO: '1'
+        run: npx playwright test
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eco-e2e-screenshots
+          path: |
+            e2e/screenshots
+            e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose -f compose.yaml -f compose.eco.yaml logs --no-color --tail 200
+          for service in agenda-api notifica-api doc-forge; do
+            docker compose -f ".eco/$service/compose.yaml" logs --no-color --tail 100 api
+          done
+
   audit:
     name: Dependency audit (high/critical fail)
     runs-on: ubuntu-latest

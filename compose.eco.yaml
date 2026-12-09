@@ -1,0 +1,51 @@
+# Torque plugged into the shared services (agenda-api, notifica-api, doc-forge).
+# Used by the "Ecosystem" CI job; it also works on a developer machine:
+#
+#   docker network create eco
+#   (in each service repo) docker compose up -d --build --wait
+#   docker network connect --alias agenda   eco agenda-api-api-1
+#   docker network connect --alias notifica eco notifica-api-api-1
+#   docker network connect --alias docforge eco doc-forge-api-1
+#   AGENDA_API_WEBHOOK_SECRET=whsec_... docker compose -f compose.yaml -f compose.eco.yaml up -d --build --wait
+#
+# The keys below are the public development keys each service prints on "./dev.sh";
+# they are refused by the services in production.
+
+x-eco-env: &eco-env
+  SCHEDULING_DRIVER: agenda-api
+  AGENDA_API_URL: http://agenda:8110
+  AGENDA_API_KEY: ag_dev_matheus_123
+  AGENDA_API_WEBHOOK_SECRET: ${AGENDA_API_WEBHOOK_SECRET:?register the Torque webhook in agenda-api first}
+  NOTIFY_DRIVER: notifica-api
+  NOTIFICA_API_URL: http://notifica:8090
+  NOTIFICA_API_KEY: nt_dev_matheus_123
+  DOCUMENTS_DRIVER: doc-forge
+  # No silent dompdf fallback here: a PDF must come from doc-forge or the request fails.
+  DOCUMENTS_FALLBACK: "false"
+  DOC_FORGE_URL: http://docforge:8100
+  DOC_FORGE_KEY: df_dev_matheus_123
+
+services:
+  app:
+    environment:
+      <<: *eco-env
+    networks:
+      default: {}
+      eco:
+        # agenda-api delivers its webhooks to http://torque/api/webhooks/agenda
+        aliases: [torque]
+
+  queue:
+    environment:
+      <<: *eco-env
+    networks: [default, eco]
+
+  scheduler:
+    environment:
+      <<: *eco-env
+    networks: [default, eco]
+
+networks:
+  eco:
+    name: eco
+    external: true

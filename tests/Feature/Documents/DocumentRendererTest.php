@@ -30,23 +30,52 @@ it('binds doc-forge when configured and refuses unknown drivers', function () {
     app(DocumentRenderer::class);
 })->throws(InvalidArgumentException::class);
 
-it('sends the html and paper to doc-forge and returns the pdf bytes', function () {
-    Http::fake(['forge.test/v1/renders' => Http::response(FAKE_PDF, 200, ['Content-Type' => 'application/pdf'])]);
+function rendered(string $id = 'f1'): array
+{
+    return ['id' => $id, 'filename' => 'arquivo.pdf', 'contentType' => 'application/pdf', 'source' => 'render', 'pages' => 1];
+}
+
+it('renders through doc-forge and downloads the pdf through the api', function () {
+    Http::fake([
+        'forge.test/v1/renders' => Http::response(rendered('f-42'), 201),
+        'forge.test/v1/files/f-42/content' => Http::response(FAKE_PDF, 200, ['Content-Type' => 'application/pdf']),
+    ]);
 
     expect(docForge()->render(SAMPLE_HTML, Paper::A5))->toBe(FAKE_PDF);
 
-    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
-        && $request->hasHeader('Authorization', 'Bearer df_test_key')
-        && $request->hasHeader('Accept', 'application/pdf')
-        && $request['html'] === SAMPLE_HTML
-        && $request['paper'] === ['format' => 'A5']);
+    Http::assertSentInOrder([
+        fn (Request $request): bool => $request->method() === 'POST'
+            && $request->url() === 'https://forge.test/v1/renders'
+            && $request->hasHeader('Authorization', 'Bearer df_test_key')
+            && $request['html'] === SAMPLE_HTML
+            && $request['options'] === ['format' => 'A5', 'printBackground' => true]
+            && ! isset($request['paper']),
+        fn (Request $request): bool => $request->method() === 'GET'
+            && $request->url() === 'https://forge.test/v1/files/f-42/content'
+            && $request->hasHeader('Authorization', 'Bearer df_test_key'),
+    ]);
 });
 
-it('retries 5xx answers', function () {
-    Http::fake(['forge.test/v1/renders' => Http::sequence()
-        ->push('busy', 503)
-        ->push('restarting', 500)
-        ->push(FAKE_PDF, 200)]);
+it('retries 5xx answers on the render', function () {
+    Http::fake([
+        'forge.test/v1/renders' => Http::sequence()
+            ->push('busy', 503)
+            ->push('restarting', 500)
+            ->push(rendered(), 201),
+        'forge.test/v1/files/*' => Http::response(FAKE_PDF, 200),
+    ]);
+
+    expect(docForge()->render(SAMPLE_HTML, Paper::A4))->toBe(FAKE_PDF);
+    Http::assertSentCount(4);
+});
+
+it('retries 5xx answers on the download', function () {
+    Http::fake([
+        'forge.test/v1/renders' => Http::response(rendered(), 201),
+        'forge.test/v1/files/*' => Http::sequence()
+            ->push('storage down', 503)
+            ->push(FAKE_PDF, 200),
+    ]);
 
     expect(docForge()->render(SAMPLE_HTML, Paper::A4))->toBe(FAKE_PDF);
     Http::assertSentCount(3);
@@ -65,19 +94,34 @@ it('fails with a 503 after the retries when there is no fallback', function () {
     Http::assertSentCount(3);
 });
 
-it('does not retry a refused document', function () {
-    Http::fake(['forge.test/v1/renders' => Http::response(['error' => ['code' => 'too_large', 'message' => 'HTML acima de 5 MB']], 422)]);
+it('does not retry a refused document and shows the problem detail', function () {
+    Http::fake(['forge.test/v1/renders' => Http::response(
+        ['status' => 413, 'code' => 'payload_too_large', 'detail' => 'HTML acima de 2 MB'],
+        413,
+        ['Content-Type' => 'application/problem+json'],
+    )]);
 
     expect(fn () => docForge()->render(SAMPLE_HTML, Paper::A4))
-        ->toThrow(DocumentRenderingFailed::class, 'HTML acima de 5 MB');
+        ->toThrow(DocumentRenderingFailed::class, 'HTML acima de 2 MB');
     Http::assertSentCount(1);
 });
 
-it('refuses an answer that is not a pdf', function () {
-    Http::fake(['forge.test/v1/renders' => Http::response('<html>login</html>', 200)]);
+it('refuses a download that is not a pdf', function () {
+    Http::fake([
+        'forge.test/v1/renders' => Http::response(rendered(), 201),
+        'forge.test/v1/files/*' => Http::response('<html>login</html>', 200),
+    ]);
 
     docForge()->render(SAMPLE_HTML, Paper::A4);
 })->throws(DocumentRenderingFailed::class, 'não devolveu um PDF');
+
+it('refuses a render answer without the file id', function () {
+    Http::fake(['forge.test/v1/renders' => Http::response(['status' => 'ok'], 201)]);
+
+    expect(fn () => docForge()->render(SAMPLE_HTML, Paper::A4))
+        ->toThrow(DocumentRenderingFailed::class, 'não informou o arquivo');
+    Http::assertSentCount(1);
+});
 
 it('fails when doc-forge is not configured', function () {
     Http::fake();
