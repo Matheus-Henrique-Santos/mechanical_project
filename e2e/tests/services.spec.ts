@@ -81,7 +81,7 @@ test('a bay booking lives in agenda-api, a slot taken there is refused here, and
     await bookOnScreen(page, date, '11:00', '11:30', 'Ecossistema: conflito');
     await expect(page.getByRole('dialog').getByText('Este box já está reservado nesse horário.')).toBeVisible();
     await shot(page, '21-eco-slot-taken-in-agenda');
-    await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
+    await page.getByRole('dialog').getByText('Fechar', { exact: true }).click();
 
     // Cancelled in agenda-api → signed webhook → the mirror disappears from Torque's agenda.
     const cancel = await request.post(`${AGENDA}/v1/bookings/${remote.id}/cancel`, {
