@@ -110,6 +110,21 @@ TORQUE_WEBHOOK_URL="http://torque/api/webhooks/agenda"
 
 eco_dir() { echo "${ECO_DIR:-..}/$1"; }
 
+# compose de um serviço, sem as portas do Torque: APP_PORT/MAILPIT_PORT exportadas acima
+# também valem na interpolação do compose.yaml dele e o fariam publicar a porta 8030.
+service_compose() {
+    local file=$1
+    shift
+    env -u APP_PORT -u MAILPIT_PORT docker compose -f "$file" "$@"
+}
+
+# compose do Torque com os serviços para ps/down: funciona mesmo antes de existir o segredo do webhook.
+torque_eco_compose() {
+    local secret
+    secret=$(env_file_value AGENDA_API_WEBHOOK_SECRET)
+    AGENDA_API_WEBHOOK_SECRET="${AGENDA_API_WEBHOOK_SECRET:-${secret:-nenhum}}" "${ECO_COMPOSE[@]}" "$@"
+}
+
 eco_alias() {
     case "$1" in
         agenda-api) echo agenda ;;
@@ -175,7 +190,7 @@ eco_up() {
     echo "Subindo agenda-api, notifica-api e doc-forge (a primeira vez demora alguns minutos)..."
     for service in $ECO_SERVICES; do
         dir=$(eco_locate "$service")
-        docker compose -f "$dir/compose.yaml" up -d --build --wait --wait-timeout 600 &
+        service_compose "$dir/compose.yaml" up -d --build --wait --wait-timeout 600 &
         pids+=($!)
     done
     for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
@@ -183,7 +198,7 @@ eco_up() {
 
     for service in $ECO_SERVICES; do
         dir=$(eco_dir "$service")
-        container=$(docker compose -f "$dir/compose.yaml" ps -q api)
+        container=$(service_compose "$dir/compose.yaml" ps -q api)
         [ -n "$container" ] || fail "O container 'api' de $service não está rodando."
         if ! docker inspect -f '{{json .NetworkSettings.Networks}}' "$container" | grep -q '"eco"'; then
             docker network connect --alias "$(eco_alias "$service")" eco "$container"
@@ -213,10 +228,10 @@ eco_up() {
 
 eco_down() {
     local service dir
-    "${ECO_COMPOSE[@]}" down
+    torque_eco_compose down
     for service in $ECO_SERVICES; do
         dir=$(eco_dir "$service")
-        [ -f "$dir/compose.yaml" ] && docker compose -f "$dir/compose.yaml" down
+        [ -f "$dir/compose.yaml" ] && service_compose "$dir/compose.yaml" down
     done
     docker network rm eco > /dev/null 2>&1 || true
     echo "Ecossistema parado. Os bancos foram mantidos; ./dev.sh eco up sobe de novo."
@@ -226,14 +241,14 @@ eco_status() {
     local service dir ok=0
     for service in $ECO_SERVICES; do
         dir=$(eco_dir "$service")
-        if [ -f "$dir/compose.yaml" ] && [ -n "$(docker compose -f "$dir/compose.yaml" ps --status running -q api 2> /dev/null)" ]; then
+        if [ -f "$dir/compose.yaml" ] && [ -n "$(service_compose "$dir/compose.yaml" ps --status running -q api 2> /dev/null)" ]; then
             echo "$service: rodando ($dir)"
         else
             echo "$service: parado"
             ok=1
         fi
     done
-    "${ECO_COMPOSE[@]}" ps
+    torque_eco_compose ps
     if app_answers; then echo "Torque respondendo em $URL"; else echo "Torque não está respondendo em $URL"; ok=1; fi
     return "$ok"
 }
