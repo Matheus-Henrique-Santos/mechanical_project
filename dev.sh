@@ -5,7 +5,10 @@
 #   ./dev.sh reset      apaga o banco e sobe de novo do zero (pede confirmação; -y pula)
 #   ./dev.sh logs       acompanha os logs (ex.: ./dev.sh logs queue)
 #   ./dev.sh status     mostra os containers e se o app responde
+#   ./dev.sh eco up|down|status   Torque ligado aos serviços agenda-api, notifica-api e doc-forge
 # Pré-requisito: Docker com o plugin Compose v2 (Docker Desktop com WSL2 ou Docker Engine).
+# O modo eco usa as pastas irmãs ../agenda-api, ../notifica-api e ../doc-forge (ou ECO_DIR);
+# a que faltar é clonada do GitHub. Precisa também de git e jq.
 # Portas: APP_PORT e MAILPIT_PORT no .env (padrão 8030 e 8055), ou na linha de comando:
 #   APP_PORT=9000 ./dev.sh
 set -euo pipefail
@@ -15,13 +18,13 @@ cd "$(dirname "$0")"
 fail() { echo "ERRO: $*" >&2; exit 1; }
 
 usage() {
-    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 ACTION="${1:-up}"
 [ $# -gt 0 ] && shift
 case "$ACTION" in
-    up | down | reset | logs | status) ;;
+    up | down | reset | logs | status | eco) ;;
     -h | --help | help) usage; exit 0 ;;
     *) usage >&2; fail "Comando desconhecido: '$ACTION'." ;;
 esac
@@ -95,6 +98,146 @@ up() {
     fail "O app não respondeu em $URL/up. Veja os logs acima."
 }
 
+
+# ---------------------------------------------------------------------------
+# Modo ecossistema: os três serviços sobem pelos próprios compose.yaml, entram na rede
+# Docker "eco" com os apelidos que o compose.eco.yaml usa (agenda, notifica, docforge)
+# e o Torque sobe por cima com os drivers reais. Rodar de novo não duplica nada.
+# ---------------------------------------------------------------------------
+ECO_SERVICES="agenda-api notifica-api doc-forge"
+ECO_COMPOSE=(docker compose -f compose.yaml -f compose.eco.yaml)
+TORQUE_WEBHOOK_URL="http://torque/api/webhooks/agenda"
+
+eco_dir() { echo "${ECO_DIR:-..}/$1"; }
+
+eco_alias() {
+    case "$1" in
+        agenda-api) echo agenda ;;
+        notifica-api) echo notifica ;;
+        doc-forge) echo docforge ;;
+    esac
+}
+
+# Pasta irmã do serviço; se não existir, clona o repositório público.
+eco_locate() {
+    local dir
+    dir=$(eco_dir "$1")
+    if [ ! -f "$dir/compose.yaml" ]; then
+        [ -e "$dir" ] && fail "A pasta $dir existe mas não tem compose.yaml. Aponte ECO_DIR para onde estão os serviços."
+        command -v git > /dev/null 2>&1 || fail "git não encontrado (preciso clonar $1). Instale com 'sudo apt install git'."
+        echo "Clonando $1 em $dir ..." >&2
+        git clone --depth 1 "https://github.com/Matheus-Henrique-Santos/$1.git" "$dir" > /dev/null
+    fi
+    echo "$dir"
+}
+
+# Grava/atualiza VAR=valor no .env sem mexer nas outras linhas.
+env_file_set() {
+    if grep -qE "^$1=" .env; then
+        sed -i.bak "s|^$1=.*|$1=$2|" .env && rm -f .env.bak
+    else
+        printf '\n%s=%s\n' "$1" "$2" >> .env
+    fi
+}
+
+eco_register() {
+    local agenda='http://127.0.0.1:8110' notifica='http://127.0.0.1:8090'
+    local auth='Authorization: Bearer ag_dev_matheus_123' secret ids id
+
+    # Webhook do cancelamento: reaproveita o que já existe se o segredo dele está no .env;
+    # senão (1ª vez ou .env novo) remove os antigos desta URL e cadastra outro.
+    secret=$(env_file_value AGENDA_API_WEBHOOK_SECRET)
+    ids=$(curl -fsS "$agenda/v1/webhooks" -H "$auth" \
+        | jq -r --arg url "$TORQUE_WEBHOOK_URL" '(.data // .)[] | select(.url == $url) | .id')
+    if [ -n "$ids" ] && [[ "$secret" == whsec_* ]]; then
+        echo "Webhook da agenda-api já cadastrado."
+    else
+        for id in $ids; do curl -fsS -X DELETE "$agenda/v1/webhooks/$id" -H "$auth" > /dev/null; done
+        secret=$(curl -fsS "$agenda/v1/webhooks" -H "$auth" -H 'Content-Type: application/json' \
+            -d "{\"url\":\"$TORQUE_WEBHOOK_URL\",\"events\":[\"booking.cancelled\"]}" | jq -r .secret)
+        [[ "$secret" == whsec_* ]] || fail "A agenda-api não devolveu o segredo do webhook."
+        env_file_set AGENDA_API_WEBHOOK_SECRET "$secret"
+        echo "Webhook da agenda-api cadastrado (segredo gravado no .env)."
+    fi
+
+    # PUT é idempotente: cria ou atualiza o template do lembrete de revisão.
+    curl -fsS -X PUT "$notifica/v1/templates/service_reminder" \
+        -H 'Authorization: Bearer nt_dev_matheus_123' -H 'Content-Type: application/json' \
+        -d '{"subject":"Revisão do {{.vehicle}}","text":"Olá, {{.customer_name}}! {{.reason}}: {{.due}}. {{.workshop_name}} {{.workshop_phone}}","html":"<p>Olá, <b>{{.customer_name}}</b>!</p><p>{{.reason}}: {{.due}}.</p><p>{{.workshop_name}} · {{.workshop_phone}}</p>"}' \
+        > /dev/null
+}
+
+eco_up() {
+    command -v jq > /dev/null 2>&1 || fail "jq não encontrado (o modo eco lê as respostas JSON dos serviços). Instale com 'sudo apt install jq'."
+    local service dir container pids=() failed=0
+    docker network inspect eco > /dev/null 2>&1 || docker network create eco > /dev/null
+
+    echo "Subindo agenda-api, notifica-api e doc-forge (a primeira vez demora alguns minutos)..."
+    for service in $ECO_SERVICES; do
+        dir=$(eco_locate "$service")
+        docker compose -f "$dir/compose.yaml" up -d --build --wait --wait-timeout 600 &
+        pids+=($!)
+    done
+    for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+    [ "$failed" -eq 0 ] || fail "Algum serviço não ficou saudável. Veja: ./dev.sh eco status"
+
+    for service in $ECO_SERVICES; do
+        dir=$(eco_dir "$service")
+        container=$(docker compose -f "$dir/compose.yaml" ps -q api)
+        [ -n "$container" ] || fail "O container 'api' de $service não está rodando."
+        if ! docker inspect -f '{{json .NetworkSettings.Networks}}' "$container" | grep -q '"eco"'; then
+            docker network connect --alias "$(eco_alias "$service")" eco "$container"
+        fi
+    done
+
+    eco_register
+
+    echo "Subindo o Torque com os drivers dos serviços..."
+    "${ECO_COMPOSE[@]}" up -d --build --wait --wait-timeout 600
+    for _ in $(seq 1 60); do
+        if app_answers; then
+            echo
+            echo "Pronto (ecossistema): $URL   login Matheus / 123"
+            echo "  agenda-api    http://localhost:8110/docs    chave ag_dev_matheus_123"
+            echo "  notifica-api  http://localhost:8090/docs    chave nt_dev_matheus_123   e-mails: http://localhost:8095"
+            echo "  doc-forge     http://localhost:8100/docs    chave df_dev_matheus_123"
+            echo "  E-mails do próprio Torque: http://localhost:$MAILPIT_PORT"
+            echo "Parar tudo: ./dev.sh eco down"
+            return 0
+        fi
+        sleep 2
+    done
+    "${ECO_COMPOSE[@]}" logs --tail=80 app >&2
+    fail "O app não respondeu em $URL/up. Veja os logs acima."
+}
+
+eco_down() {
+    local service dir
+    "${ECO_COMPOSE[@]}" down
+    for service in $ECO_SERVICES; do
+        dir=$(eco_dir "$service")
+        [ -f "$dir/compose.yaml" ] && docker compose -f "$dir/compose.yaml" down
+    done
+    docker network rm eco > /dev/null 2>&1 || true
+    echo "Ecossistema parado. Os bancos foram mantidos; ./dev.sh eco up sobe de novo."
+}
+
+eco_status() {
+    local service dir ok=0
+    for service in $ECO_SERVICES; do
+        dir=$(eco_dir "$service")
+        if [ -f "$dir/compose.yaml" ] && [ -n "$(docker compose -f "$dir/compose.yaml" ps --status running -q api 2> /dev/null)" ]; then
+            echo "$service: rodando ($dir)"
+        else
+            echo "$service: parado"
+            ok=1
+        fi
+    done
+    "${ECO_COMPOSE[@]}" ps
+    if app_answers; then echo "Torque respondendo em $URL"; else echo "Torque não está respondendo em $URL"; ok=1; fi
+    return "$ok"
+}
+
 case "$ACTION" in
     up)
         up
@@ -114,6 +257,14 @@ case "$ACTION" in
         ;;
     logs)
         docker compose logs -f --tail=100 "$@"
+        ;;
+    eco)
+        case "${1:-up}" in
+            up) eco_up ;;
+            down) eco_down ;;
+            status) eco_status ;;
+            *) fail "Use: ./dev.sh eco up|down|status" ;;
+        esac
         ;;
     status)
         docker compose ps

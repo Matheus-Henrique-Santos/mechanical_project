@@ -1,12 +1,8 @@
 # Torque plugged into the shared services (agenda-api, notifica-api, doc-forge).
-# Used by the "Ecosystem" CI job; it also works on a developer machine:
-#
-#   docker network create eco
-#   (in each service repo) docker compose up -d --build --wait
-#   docker network connect --alias agenda   eco agenda-api-api-1
-#   docker network connect --alias notifica eco notifica-api-api-1
-#   docker network connect --alias docforge eco doc-forge-api-1
-#   AGENDA_API_WEBHOOK_SECRET=whsec_... docker compose -f compose.yaml -f compose.eco.yaml up -d --build --wait
+# Start everything with "./dev.sh eco up": it brings the services up from their own
+# compose.yaml, joins them to the external "eco" network with the aliases used below,
+# registers the agenda webhook (secret saved to .env) and the reminder template, then
+# runs "docker compose -f compose.yaml -f compose.eco.yaml up". The CI job uses it too.
 #
 # The keys below are the public development keys each service prints on "./dev.sh";
 # they are refused by the services in production.

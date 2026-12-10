@@ -312,35 +312,24 @@ jobs:
           repository: Matheus-Henrique-Santos/doc-forge
           path: .eco/doc-forge
 
-      - name: Start the shared services and join them to the "eco" network
+      # Same script a developer runs on the PC: it finds the services in ECO_DIR (cloning
+      # what is missing), joins them to the "eco" network, registers the agenda webhook and
+      # the reminder template, and starts Torque with the real drivers.
+      - name: Start the ecosystem with ./dev.sh eco up
+        env:
+          ECO_DIR: .eco
+        run: ./dev.sh eco up
+
+      - name: Running it again changes nothing
+        env:
+          ECO_DIR: .eco
         run: |
-          docker network create eco
-          for service in agenda-api notifica-api doc-forge; do
-            docker compose -f ".eco/$service/compose.yaml" up -d --build --wait --wait-timeout 300 &
-          done
-          wait
-          for service in agenda-api notifica-api doc-forge; do
-            docker compose -f ".eco/$service/compose.yaml" ps --status running --services | grep -qx api
-          done
-          docker network connect --alias agenda eco "$(docker compose -f .eco/agenda-api/compose.yaml ps -q api)"
-          docker network connect --alias notifica eco "$(docker compose -f .eco/notifica-api/compose.yaml ps -q api)"
-          docker network connect --alias docforge eco "$(docker compose -f .eco/doc-forge/compose.yaml ps -q api)"
-
-      - name: Register Torque in the services (webhook secret, reminder template)
-        run: |
-          secret=$(curl -fsS http://127.0.0.1:8110/v1/webhooks \
-            -H 'Authorization: Bearer ag_dev_matheus_123' -H 'Content-Type: application/json' \
-            -d '{"url":"http://torque/api/webhooks/agenda","events":["booking.cancelled"]}' | jq -r .secret)
-          case "$secret" in whsec_*) ;; *) echo "no webhook secret"; exit 1 ;; esac
-          echo "::add-mask::$secret"
-          echo "AGENDA_API_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV"
-
-          curl -fsS -X PUT http://127.0.0.1:8090/v1/templates/service_reminder \
-            -H 'Authorization: Bearer nt_dev_matheus_123' -H 'Content-Type: application/json' \
-            -d '{"subject":"Revisão do {{.vehicle}}","text":"Olá, {{.customer_name}}! {{.reason}}: {{.due}}. {{.workshop_name}} {{.workshop_phone}}","html":"<p>Olá, <b>{{.customer_name}}</b>!</p><p>{{.reason}}: {{.due}}.</p><p>{{.workshop_name}} · {{.workshop_phone}}</p>"}' > /dev/null
-
-      - name: Start Torque with SCHEDULING_DRIVER=agenda-api, NOTIFY_DRIVER=notifica-api, DOCUMENTS_DRIVER=doc-forge
-        run: docker compose -f compose.yaml -f compose.eco.yaml up -d --build --wait --wait-timeout 300
+          before=$(grep '^AGENDA_API_WEBHOOK_SECRET=whsec_' .env)
+          ./dev.sh eco up
+          test "$(grep '^AGENDA_API_WEBHOOK_SECRET=' .env)" = "$before"
+          test "$(curl -fsS http://127.0.0.1:8110/v1/webhooks -H 'Authorization: Bearer ag_dev_matheus_123' \
+            | jq '[(.data // .)[] | select(.url == "http://torque/api/webhooks/agenda")] | length')" = 1
+          ./dev.sh eco status
 
       - uses: actions/setup-node@v7
         with:
@@ -374,6 +363,7 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: |
+          ./dev.sh eco status || true
           docker compose -f compose.yaml -f compose.eco.yaml logs --no-color --tail 200
           for service in agenda-api notifica-api doc-forge; do
             docker compose -f ".eco/$service/compose.yaml" logs --no-color --tail 100 api
