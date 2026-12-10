@@ -187,6 +187,24 @@ jobs:
           pwsh -NoProfile -File ./dev.ps1 -Acao Down
           test "$(grep -c '^compose down$' "$RUNNER_TEMP/calls")" = 2
 
+          # Eco: an unknown sub-command is refused; "down" in both scripts stops the same things
+          # (Torque, each service found in ECO_DIR, the network) and clones nothing.
+          if pwsh -NoProfile -File ./dev.ps1 Eco Bogus; then exit 1; fi
+          if ./dev.sh eco bogus; then exit 1; fi
+          eco="$RUNNER_TEMP/eco"
+          for service in agenda-api notifica-api doc-forge; do mkdir -p "$eco/$service"; touch "$eco/$service/compose.yaml"; done
+          rm -f "$RUNNER_TEMP/calls"
+          ECO_DIR="$eco" ./dev.sh eco down
+          grep -E ' down$|^network rm' "$RUNNER_TEMP/calls" > "$RUNNER_TEMP/eco-down-sh"
+          rm -f "$RUNNER_TEMP/calls"
+          ECO_DIR="$eco" pwsh -NoProfile -File ./dev.ps1 Eco Down
+          grep -E ' down$|^network rm' "$RUNNER_TEMP/calls" > "$RUNNER_TEMP/eco-down-ps"
+          cat "$RUNNER_TEMP/eco-down-sh"
+          test "$(wc -l < "$RUNNER_TEMP/eco-down-sh")" = 5
+          grep -q "^compose -f $eco/doc-forge/compose.yaml down$" "$RUNNER_TEMP/eco-down-sh"
+          diff "$RUNNER_TEMP/eco-down-sh" "$RUNNER_TEMP/eco-down-ps"
+          test -z "$(find "$eco" -mindepth 2 -name .git)"
+
   smoke:
     name: Docker Compose smoke test
     runs-on: ubuntu-latest
@@ -330,6 +348,24 @@ jobs:
           test "$(curl -fsS http://127.0.0.1:8110/v1/webhooks -H 'Authorization: Bearer ag_dev_matheus_123' \
             | jq '[(.data // .)[] | select(.url == "http://torque/api/webhooks/agenda")] | length')" = 1
           ./dev.sh eco status
+
+      # Same flow from PowerShell (pwsh on the runner; the script is Windows PowerShell 5.1 safe):
+      # with the secret gone from .env it replaces the webhook, then a second run changes nothing.
+      # The e2e below proves the new secret reaches Torque (cancellation webhook).
+      - name: dev.ps1 Eco re-registers a lost webhook secret and is idempotent
+        env:
+          ECO_DIR: .eco
+        run: |
+          before=$(grep '^AGENDA_API_WEBHOOK_SECRET=whsec_' .env)
+          sed -i '/^AGENDA_API_WEBHOOK_SECRET=/d' .env
+          pwsh -NoProfile -File ./dev.ps1 Eco
+          after=$(grep '^AGENDA_API_WEBHOOK_SECRET=whsec_' .env)
+          test "$after" != "$before"
+          pwsh -NoProfile -File ./dev.ps1 Eco Up
+          test "$(grep '^AGENDA_API_WEBHOOK_SECRET=' .env)" = "$after"
+          test "$(curl -fsS http://127.0.0.1:8110/v1/webhooks -H 'Authorization: Bearer ag_dev_matheus_123' \
+            | jq '[.data[] | select(.url == "http://torque/api/webhooks/agenda" and .active)] | length')" = 1
+          pwsh -NoProfile -File ./dev.ps1 Eco Status
 
       - uses: actions/setup-node@v7
         with:

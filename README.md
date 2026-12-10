@@ -113,10 +113,14 @@ e `php artisan schedule:work` (no Docker os dois já sobem sozinhos).
 **Com os serviços compartilhados** ([agenda-api](https://github.com/Matheus-Henrique-Santos/agenda-api), [notifica-api](https://github.com/Matheus-Henrique-Santos/notifica-api) e [doc-forge](https://github.com/Matheus-Henrique-Santos/doc-forge)) — um comando sobe os três e o Torque com `SCHEDULING_DRIVER=agenda-api`, `NOTIFY_DRIVER=notifica-api` e `DOCUMENTS_DRIVER=doc-forge`:
 
 ```bash
-./dev.sh eco up       # também: ./dev.sh eco status e ./dev.sh eco down
+./dev.sh eco up       # WSL/Linux; também: ./dev.sh eco status e ./dev.sh eco down
 ```
 
-O script procura os serviços em pastas irmãs (`../agenda-api`, `../notifica-api`, `../doc-forge`, ou na pasta de `ECO_DIR`) e clona do GitHub a que faltar; sobe cada um pelo próprio `compose.yaml`, coloca os três na rede Docker `eco` com os apelidos que o `compose.eco.yaml` usa, cadastra na agenda-api o webhook de cancelamento (o segredo `whsec_…` vai para o `.env`) e no notifica-api o template do lembrete de revisão, e sobe o Torque por cima. Rodar de novo não duplica o webhook nem troca o segredo. Precisa de `git` e `jq` (`sudo apt install git jq`). No Windows, rode-o pelo WSL por enquanto.
+```powershell
+.\dev.ps1 Eco        # Windows (PowerShell 5.1 ou 7); também: .\dev.ps1 Eco Status e .\dev.ps1 Eco Down
+```
+
+O script procura os serviços em pastas irmãs (`../agenda-api`, `../notifica-api`, `../doc-forge`, ou na pasta de `ECO_DIR`) e clona do GitHub a que faltar; sobe cada um pelo próprio `compose.yaml`, coloca os três na rede Docker `eco` com os apelidos que o `compose.eco.yaml` usa, cadastra na agenda-api o webhook de cancelamento (o segredo `whsec_…` vai para o `.env`) e no notifica-api o template do lembrete de revisão, e sobe o Torque por cima. Rodar de novo não duplica o webhook nem troca o segredo. No WSL precisa de `git` e `jq` (`sudo apt install git jq`); no Windows, só do `git` (`winget install Git.Git`) para clonar o que faltar — `$env:ECO_DIR` aponta outra pasta. Os dois scripts fazem o mesmo e usam o mesmo `.env`.
 
 | Serviço | Onde | Chave de desenvolvimento |
 |---|---|---|
@@ -124,7 +128,7 @@ O script procura os serviços em pastas irmãs (`../agenda-api`, `../notifica-ap
 | notifica-api | <http://localhost:8090/docs> (e-mails em <http://localhost:8095>) | `nt_dev_matheus_123` |
 | doc-forge | <http://localhost:8100/docs> | `df_dev_matheus_123` |
 
-O job **Ecosystem e2e** do CI usa o mesmo `./dev.sh eco up` (com o código-fonte dos três serviços), confere que rodar de novo não muda nada e roda os fluxos principais e mais três provas com Playwright: a reserva de box feita na tela é confirmada na agenda-api, um horário ocupado direto na agenda é recusado aqui e o cancelamento feito lá some daqui pelo webhook assinado; o PDF do orçamento vem do doc-forge (sem fallback para o dompdf); e o lembrete de revisão chega ao Mailpit do notifica-api.
+O job **Ecosystem e2e** do CI usa o mesmo `./dev.sh eco up` (com o código-fonte dos três serviços), confere que rodar de novo não muda nada, roda o `dev.ps1 Eco` com o segredo apagado do `.env` (ele troca o webhook e o Torque passa a usar o novo) e roda os fluxos principais e mais três provas com Playwright: a reserva de box feita na tela é confirmada na agenda-api, um horário ocupado direto na agenda é recusado aqui e o cancelamento feito lá some daqui pelo webhook assinado; o PDF do orçamento vem do doc-forge (sem fallback para o dompdf); e o lembrete de revisão chega ao Mailpit do notifica-api.
 
 ## API
 
