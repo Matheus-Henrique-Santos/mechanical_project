@@ -160,10 +160,11 @@ eco_register() {
     local auth='Authorization: Bearer ag_dev_matheus_123' secret ids id
 
     # Webhook do cancelamento: reaproveita o que já existe se o segredo dele está no .env;
-    # senão (1ª vez ou .env novo) remove os antigos desta URL e cadastra outro.
+    # senão (1ª vez ou .env novo) remove os antigos desta URL e cadastra outro. A lista traz
+    # também os desativados (DELETE só desativa): contam apenas os ativos.
     secret=$(env_file_value AGENDA_API_WEBHOOK_SECRET)
     ids=$(curl -fsS "$agenda/v1/webhooks" -H "$auth" \
-        | jq -r --arg url "$TORQUE_WEBHOOK_URL" '(.data // .)[] | select(.url == $url) | .id')
+        | jq -r --arg url "$TORQUE_WEBHOOK_URL" '(.data // .)[] | select(.url == $url and .active != false) | .id')
     if [ -n "$ids" ] && [[ "$secret" == whsec_* ]]; then
         echo "Webhook da agenda-api já cadastrado."
     else
