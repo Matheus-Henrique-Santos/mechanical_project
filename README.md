@@ -6,8 +6,8 @@ Gestão de oficinas mecânicas: clientes e veículos, orçamento aprovado pelo c
 acompanha o carro no pátio e baixa as peças do estoque, agenda dos boxes, recebimentos com caixa do dia e relatórios — cada oficina com os seus
 dados isolados.
 
-Reconstruído sobre Laravel 13 a partir de um protótipo de 2025 ([diagnóstico](docs/DIAGNOSTICO.md)); os 15 itens do
-[ROADMAP](ROADMAP.md) estão entregues.
+Reconstruído sobre Laravel 13 a partir de um protótipo de 2025; as 15 entregas planejadas estão concluídas, cada uma
+com testes e CI verde.
 
 ```mermaid
 flowchart LR
