@@ -130,6 +130,9 @@ jobs:
             [System.Management.Automation.Language.Parser]::ParseFile("$PWD/dev.ps1", [ref]$null, [ref]$errors) | Out-Null
             if ($errors) { $errors | ForEach-Object { Write-Host $_ }; exit 1 }'
 
+      - name: Unit tests of the local validation runner (e2e/validate.mjs)
+        run: node --test e2e/validate.test.mjs
+
       - name: PSScriptAnalyzer finds no errors in dev.ps1
         shell: pwsh
         run: |
@@ -281,28 +284,51 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
 
-      - name: Run the main flows
-        working-directory: e2e
-        run: npx playwright test
+      # Same command Matheus runs on the PC: the stack is already up, so it only runs the suite
+      # and writes screenshots, the HTML report and resultado.json to validacao/<date>/.
+      - name: Run the main flows with ./dev.sh validate
+        run: |
+          set -o pipefail
+          ./dev.sh validate | tee validate.txt
+          grep -q 'Validação: 7/7 fluxos ok' validate.txt
+
+      - name: Running it again on the same database still passes (a PC keeps its data)
+        run: |
+          set -o pipefail
+          sleep 60   # a new minute, so a new validacao/<date> folder
+          ./dev.sh validate | tee validate-again.txt
+          grep -q 'Validação: 7/7 fluxos ok' validate-again.txt
+          test "$(find validacao -mindepth 1 -maxdepth 1 -type d | wc -l)" = 2
+          for run in validacao/*/; do
+            test -f "$run/relatorio/index.html"
+            test -f "$run/resultado.json"
+            test -f "$run/screenshots/03-dashboard.png"
+          done
+
+      - name: A failing flow makes the runner exit non-zero and name it
+        run: |
+          if node e2e/validate.mjs --base-url http://127.0.0.1:9 --out "$RUNNER_TEMP/failed" > failed.txt 2>&1; then
+            cat failed.txt; exit 1
+          fi
+          tail -n 8 failed.txt
+          grep -q 'FALHOU' failed.txt
+          grep -q 'não rodaram' failed.txt
 
       - name: Print the screenshots into the log (base64 tar)
         if: always()
-        working-directory: e2e
         run: |
-          if [ -d screenshots ]; then
+          if [ -d validacao ]; then
             echo "----- BEGIN E2E SCREENSHOTS -----"
-            tar -czf - screenshots | base64 -w 76
+            tar -czf - validacao/*/screenshots | base64 -w 76
             echo "----- END E2E SCREENSHOTS -----"
           fi
 
-      - name: Upload screenshots
+      - name: Upload screenshots and reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-screenshots
-          path: |
-            e2e/screenshots
-            e2e/test-results
+          path: validacao
           if-no-files-found: ignore
           retention-days: 14
 
@@ -379,20 +405,20 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
 
-      - name: Main flows, then the flows through the services
-        working-directory: e2e
+      - name: Main flows, then the flows through the services (./dev.sh validate eco)
         env:
-          ECO: '1'
-        run: npx playwright test
+          ECO_DIR: .eco
+        run: |
+          set -o pipefail
+          ./dev.sh validate eco | tee validate.txt
+          grep -q 'Validação: 10/10 fluxos ok' validate.txt
 
-      - name: Upload screenshots
+      - name: Upload screenshots and reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: eco-e2e-screenshots
-          path: |
-            e2e/screenshots
-            e2e/test-results
+          path: validacao
           if-no-files-found: ignore
           retention-days: 14
 

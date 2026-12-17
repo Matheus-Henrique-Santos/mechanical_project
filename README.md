@@ -130,6 +130,39 @@ O script procura os serviços em pastas irmãs (`../agenda-api`, `../notifica-ap
 
 O job **Ecosystem e2e** do CI usa o mesmo `./dev.sh eco up` (com o código-fonte dos três serviços), confere que rodar de novo não muda nada, roda o `dev.ps1 Eco` com o segredo apagado do `.env` (ele troca o webhook e o Torque passa a usar o novo) e roda os fluxos principais e mais três provas com Playwright: a reserva de box feita na tela é confirmada na agenda-api, um horário ocupado direto na agenda é recusado aqui e o cancelamento feito lá some daqui pelo webhook assinado; o PDF do orçamento vem do doc-forge (sem fallback para o dompdf); e o lembrete de revisão chega ao Mailpit do notifica-api.
 
+## Validar no seu PC
+
+Um comando sobe a stack (se ainda não estiver no ar) e percorre, num Chromium de verdade, os mesmos fluxos do e2e do CI com o login **Matheus / 123**: login (senha errada e certa), cadastro de cliente com CPF inválido e válido, orçamento → resposta do cliente pelo link assinado no celular → ordem de serviço → baixa no estoque → recebimento por Pix → entrega → caixa do dia, token de API criado na tela e as permissões dele, e todas as telas no desktop e no celular sem rolagem lateral.
+
+```bash
+./dev.sh validate          # WSL/Linux
+./dev.sh validate eco      # idem, com agenda-api, notifica-api e doc-forge reais (+3 fluxos)
+```
+
+```powershell
+.\dev.ps1 Validate         # Windows (PowerShell 5.1 ou 7)
+.\dev.ps1 Validate Eco
+```
+
+Precisa, além do Docker, do **Node.js 20+** (Windows: `winget install OpenJS.NodeJS.LTS`; WSL: `nvm install --lts`). Na primeira vez o script instala as dependências de `e2e/` e baixa o Chromium do Playwright (~150 MB, alguns minutos); depois a validação leva cerca de 1–2 minutos (3–4 com `eco`). No WSL, se o Chromium reclamar de biblioteca do sistema: `cd e2e && sudo npx playwright install-deps chromium`, uma vez.
+
+Ao final aparece o resumo e onde está o resultado, numa pasta nova por execução (fora do Git):
+
+```text
+Validação: 7/7 fluxos ok · 3 pulados (os do ecossistema rodam com "validate eco")
+Relatório: validacao/2026-12-17_1645/relatorio/index.html
+Prints:    validacao/2026-12-17_1645/screenshots
+```
+
+| Em `validacao/<data>/` | O que é |
+|---|---|
+| `relatorio/index.html` | relatório do Playwright: cada fluxo, passo a passo, com tempo e erro; abra no navegador |
+| `screenshots/` | um print de cada tela importante, numerados na ordem do fluxo (`03-dashboard.png`, `13-order-delivered.png`, `30-phone-…`) |
+| `falhas/` | só quando algo falha: print da tela no momento do erro e o *trace* (`npx playwright show-trace <arquivo>.zip`, dentro de `e2e/`) |
+| `resultado.json` | o mesmo resultado em JSON |
+
+O código de saída é 0 quando tudo passou e diferente de 0 quando algum fluxo falhou ("FALHOU" com o nome do fluxo) ou não rodou por vir depois de uma falha. A validação cria dados novos (cliente, orçamento, ordem, token) a cada execução e pode rodar quantas vezes quiser no mesmo banco; para voltar ao zero, `./dev.sh reset -y`. O CI roda exatamente o `./dev.sh validate` (duas vezes no mesmo banco) e o `./dev.sh validate eco`.
+
 ## API
 
 ```bash

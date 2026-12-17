@@ -24,6 +24,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /.eco/
+/validacao/
 
 # Configuração local de ferramentas e notas de trabalho: fora do repositório público
 .claude/
