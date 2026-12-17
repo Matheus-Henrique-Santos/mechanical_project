@@ -18,6 +18,23 @@ export async function signIn(page: Page, login = DEV_LOGIN.username, password = 
     await expect(page).toHaveURL(/\/painel$/);
 }
 
+/**
+ * A valid CPF built from a numeric seed (the first 9 digits, zero-padded, plus both check
+ * digits): each run registers its own customer, since a CPF is unique per workshop.
+ */
+export function cpfFrom(seed: number): string {
+    const base = String(seed % 1_000_000_000).padStart(9, '0').split('').map(Number);
+    if (base.every((digit) => digit === base[0])) base[8] = (base[8] + 1) % 10;
+    const check = (digits: number[]): number => {
+        const sum = digits.reduce((total, digit, index) => total + digit * (digits.length + 1 - index), 0);
+        const rest = (sum * 10) % 11;
+        return rest === 10 ? 0 : rest;
+    };
+    const first = check(base);
+    const digits = [...base, first, check([...base, first])].join('');
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
 /** Picks the first option whose text contains `text`. */
 export async function selectByText(select: Locator, text: string): Promise<void> {
     const option = select.locator('option', { hasText: text }).first();

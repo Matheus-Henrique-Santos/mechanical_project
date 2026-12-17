@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEV_LOGIN, ensureStock, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
+import { DEV_LOGIN, cpfFrom, ensureStock, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
 
 /**
  * The main flows of Torque against the Docker stack, as the development user
@@ -11,6 +11,8 @@ test.describe.configure({ mode: 'serial' });
 
 const SUFFIX = Date.now().toString().slice(-6);
 const CUSTOMER = `Cliente E2E ${SUFFIX}`;
+// A new valid CPF on each run: the CPF is unique per workshop and a PC keeps its database.
+const CUSTOMER_CPF = cpfFrom(Number(`529${SUFFIX}`));
 
 test.beforeEach(({ page }) => {
     // Livewire actions guarded with wire:confirm open a native dialog.
@@ -52,7 +54,7 @@ test('registers a customer, refusing an invalid CPF first', async ({ page }) => 
     await expect(form.locator('[aria-invalid="true"]').first()).toBeVisible();
     await shot(page, '04-customer-invalid-cpf');
 
-    await form.getByLabel('CPF').fill('529.982.247-25');
+    await form.getByLabel('CPF').fill(CUSTOMER_CPF);
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText(CUSTOMER).first()).toBeVisible();
     await shot(page, '05-customer-saved');
