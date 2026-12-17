@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEV_LOGIN, expectNoHorizontalScroll, selectByText, shot, signIn } from './helpers';
+import { DEV_LOGIN, cpfFrom, ensureStock, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
 
 /**
  * The main flows of Torque against the Docker stack, as the development user
@@ -11,6 +11,8 @@ test.describe.configure({ mode: 'serial' });
 
 const SUFFIX = Date.now().toString().slice(-6);
 const CUSTOMER = `Cliente E2E ${SUFFIX}`;
+// A new valid CPF on each run: the CPF is unique per workshop and a PC keeps its database.
+const CUSTOMER_CPF = cpfFrom(Number(`529${SUFFIX}`));
 
 test.beforeEach(({ page }) => {
     // Livewire actions guarded with wire:confirm open a native dialog.
@@ -52,7 +54,7 @@ test('registers a customer, refusing an invalid CPF first', async ({ page }) => 
     await expect(form.locator('[aria-invalid="true"]').first()).toBeVisible();
     await shot(page, '04-customer-invalid-cpf');
 
-    await form.getByLabel('CPF').fill('529.982.247-25');
+    await form.getByLabel('CPF').fill(CUSTOMER_CPF);
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText(CUSTOMER).first()).toBeVisible();
     await shot(page, '05-customer-saved');
@@ -60,6 +62,7 @@ test('registers a customer, refusing an invalid CPF first', async ({ page }) => 
 
 test('quote → customer approves by link → service order → stock → payment → delivery', async ({ page, browser }) => {
     await signIn(page);
+    const filtersBefore = await ensureStock(page, 'FO-001', 2);
 
     // Draft quote for a demo customer and vehicle.
     await page.goto('/orcamentos');
@@ -116,9 +119,8 @@ test('quote → customer approves by link → service order → stock → paymen
     await expect(page.getByRole('button', { name: 'Marcar como pronta' })).toBeVisible();
     await shot(page, '10-order-in-progress');
 
-    // Starting the job took the filter off the shelf (12 → 11).
-    await page.goto('/estoque');
-    await expect(page.locator('tr', { hasText: 'FO-001' }).first()).toContainText('11');
+    // Starting the job took the filter off the shelf (12 → 11 on a fresh database).
+    expect(await stockBalance(page, 'FO-001')).toBe(filtersBefore - 1);
     await shot(page, '11-stock');
 
     await page.goto(orderUrl);

@@ -7,16 +7,19 @@
 #   .\dev.ps1 -Acao Status    mostra os containers e se o app responde
 #   .\dev.ps1 Eco [Up|Down|Status]  Torque ligado a agenda-api, notifica-api e doc-forge
 #       (procura ..\agenda-api, ..\notifica-api e ..\doc-forge, ou $env:ECO_DIR; clona o que faltar)
+#   .\dev.ps1 Validate [Eco]  sobe se preciso e roda os fluxos e2e (prints e relatorio em validacao\)
 # Se o PowerShell bloquear scripts: powershell -ExecutionPolicy Bypass -File .\dev.ps1
 # Portas: APP_PORT e MAILPIT_PORT no .env (padrao 8030 e 8055), ou antes de rodar:
 #   $env:APP_PORT = '9000'; .\dev.ps1
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('Up', 'Down', 'Reset', 'Logs', 'Status', 'Eco')]
+    [ValidateSet('Up', 'Down', 'Reset', 'Logs', 'Status', 'Eco', 'Validate')]
     [string] $Acao = 'Up',
+    # Eco: Up (padrao), Down ou Status. Validate: vazio (so o Torque) ou Eco.
     [Parameter(Position = 1)]
-    [ValidateSet('Up', 'Down', 'Status')]
-    [string] $EcoAcao = 'Up',
+    [Alias('EcoAcao')]
+    [ValidateSet('Up', 'Down', 'Status', 'Eco')]
+    [string] $SubAcao,
     [string] $Servico,
     [switch] $Sim
 )
@@ -329,6 +332,29 @@ function Show-EcoStatus {
     return $ok
 }
 
+# Argumentos do node para a validacao (e2e\validate.mjs instala o Playwright na 1a vez,
+# roda a suite e2e do CI contra a URL e grava validacao\<data>\).
+function Get-ValidateArguments([string] $Modo, [string] $BaseUrl) {
+    $arguments = @('e2e/validate.mjs', '--base-url', $BaseUrl)
+    if ($Modo -eq 'Eco') { $arguments += '--eco' }
+    return , $arguments
+}
+
+function Invoke-Validate([string] $Modo) {
+    if ($Modo -and $Modo -ne 'Eco') { Fail 'Use: .\dev.ps1 Validate [Eco]' }
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+        Fail "Node.js nao encontrado (a validacao usa o Playwright). Instale o Node 20+ com 'winget install OpenJS.NodeJS.LTS' e abra outro terminal."
+    }
+    if ($Modo -eq 'Eco') {
+        if (-not (Show-EcoStatus)) { Start-Eco }
+    } elseif (-not (Test-AppAnswer)) {
+        Start-Stack
+    }
+    $arguments = Get-ValidateArguments $Modo $Url
+    & node @arguments
+    exit $LASTEXITCODE
+}
+
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Fail 'Docker nao encontrado. Instale o Docker Desktop (https://www.docker.com/products/docker-desktop/) com o backend WSL2.'
 }
@@ -371,11 +397,15 @@ switch ($Acao) {
         if ($Servico) { docker compose logs -f --tail=100 $Servico } else { docker compose logs -f --tail=100 }
     }
     'Eco' {
-        switch ($EcoAcao) {
-            'Up' { Start-Eco }
+        switch ($SubAcao) {
+            { -not $_ -or $_ -eq 'Up' } { Start-Eco }
             'Down' { Stop-Eco }
             'Status' { if (-not (Show-EcoStatus)) { exit 1 } }
+            default { Fail 'Use: .\dev.ps1 Eco [Up|Down|Status]' }
         }
+    }
+    'Validate' {
+        Invoke-Validate $SubAcao
     }
     'Status' {
         docker compose ps

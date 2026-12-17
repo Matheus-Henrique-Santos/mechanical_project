@@ -4,7 +4,7 @@ BeforeAll {
     $erros = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $PSScriptRoot '..' 'dev.ps1'), [ref]$null, [ref]$erros)
-    foreach ($nome in 'Invoke-Sondagem', 'Find-EcoService', 'Set-EnvFileValue') {
+    foreach ($nome in 'Invoke-Sondagem', 'Find-EcoService', 'Set-EnvFileValue', 'Get-ValidateArguments') {
         $funcao = $ast.Find({
                 param($no)
                 $no -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $no.Name -eq $nome
@@ -83,5 +83,22 @@ Describe 'Set-EnvFileValue' {
         Set-EnvFileValue 'A' '2' $arquivo
         $bytes = [System.IO.File]::ReadAllBytes($arquivo)
         $bytes[0] | Should -Be ([byte][char]'A')
+    }
+}
+
+Describe 'Get-ValidateArguments' {
+    It 'so o Torque: chama o validate.mjs com a URL local' {
+        $r = Get-ValidateArguments '' 'http://localhost:8030'
+        $r | Should -Be @('e2e/validate.mjs', '--base-url', 'http://localhost:8030')
+    }
+
+    It 'Eco acrescenta --eco e respeita a porta do .env' {
+        $r = Get-ValidateArguments 'Eco' 'http://localhost:9123'
+        $r | Should -Be @('e2e/validate.mjs', '--base-url', 'http://localhost:9123', '--eco')
+    }
+
+    It 'devolve um array mesmo sem o modo (o splatting do node nao quebra)' {
+        (Get-ValidateArguments '' 'http://x').GetType().IsArray | Should -BeTrue
+        (Get-ValidateArguments '' 'http://x').Count | Should -Be 3
     }
 }
