@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEV_LOGIN, expectNoHorizontalScroll, selectByText, shot, signIn } from './helpers';
+import { DEV_LOGIN, ensureStock, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
 
 /**
  * The main flows of Torque against the Docker stack, as the development user
@@ -60,6 +60,7 @@ test('registers a customer, refusing an invalid CPF first', async ({ page }) => 
 
 test('quote → customer approves by link → service order → stock → payment → delivery', async ({ page, browser }) => {
     await signIn(page);
+    const filtersBefore = await ensureStock(page, 'FO-001', 2);
 
     // Draft quote for a demo customer and vehicle.
     await page.goto('/orcamentos');
@@ -116,9 +117,8 @@ test('quote → customer approves by link → service order → stock → paymen
     await expect(page.getByRole('button', { name: 'Marcar como pronta' })).toBeVisible();
     await shot(page, '10-order-in-progress');
 
-    // Starting the job took the filter off the shelf (12 → 11).
-    await page.goto('/estoque');
-    await expect(page.locator('tr', { hasText: 'FO-001' }).first()).toContainText('11');
+    // Starting the job took the filter off the shelf (12 → 11 on a fresh database).
+    expect(await stockBalance(page, 'FO-001')).toBe(filtersBefore - 1);
     await shot(page, '11-stock');
 
     await page.goto(orderUrl);
