@@ -84,6 +84,6 @@
             @endforeach
         </ul>
 
-        <div class="mt-6">{{ $activities->links() }}</div>
+        <div class="mt-6">{{ $activities->links('pagination.torque') }}</div>
     @endif
 </div>

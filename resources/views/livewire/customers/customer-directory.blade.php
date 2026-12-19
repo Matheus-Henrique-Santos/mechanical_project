@@ -59,7 +59,7 @@
             @endforeach
         </ul>
 
-        <div class="mt-6">{{ $customers->links() }}</div>
+        <div class="mt-6">{{ $customers->links('pagination.torque') }}</div>
     @endif
 
     @if ($showModal)

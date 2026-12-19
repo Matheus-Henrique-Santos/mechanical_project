@@ -102,7 +102,7 @@
             </table>
         </div>
 
-        <div class="mt-6">{{ $parts->links() }}</div>
+        <div class="mt-6">{{ $parts->links('pagination.torque') }}</div>
     @endif
 
     @if ($modal && $current)
