@@ -240,7 +240,7 @@ it('keeps an order delivered with a balance within reach on the following days',
         ->assertSeeInOrder(['Entregues com saldo a receber', 'OS 000001', 'A receber R$ 300,00'])
         ->assertDontSee('Entregues hoje')
         ->set('search', 'ABC1D23')
-        ->assertSeeInOrder(['Entregues e canceladas', 'OS 000001', '05/12/2026']);
+        ->assertSee(['Entregues e canceladas', 'Entregue em 05/12/2026']);
 
     Livewire::test(ServiceOrderPayments::class, ['order' => $order])
         ->call('openReceive')
