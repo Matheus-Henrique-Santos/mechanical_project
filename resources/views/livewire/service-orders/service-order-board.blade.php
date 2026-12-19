@@ -169,7 +169,7 @@
                         @if ($vehicles->isEmpty())
                             <p class="text-sm text-ink-500">Este cliente ainda não tem veículo. <a href="{{ route('customers.show', $customerId) }}" class="font-medium text-brand-700 hover:underline">Cadastrar veículo</a></p>
                         @else
-                            <select id="order-vehicle" wire:model="vehicleId" class="field-input" @error('vehicleId') aria-invalid="true" aria-describedby="@errorId('vehicleId')" @enderror>
+                            <select id="order-vehicle" wire:model.live="vehicleId" class="field-input" @error('vehicleId') aria-invalid="true" aria-describedby="@errorId('vehicleId')" @enderror>
                                 <option value="">Escolha…</option>
                                 @foreach ($vehicles as $vehicle)
                                     <option value="{{ $vehicle->id }}">{{ $vehicle->licensePlate()->formatted() }} · {{ $vehicle->brand }} {{ $vehicle->model }}</option>
@@ -178,6 +178,19 @@
                         @endif
                         @error('vehicleId') <p id="@errorId('vehicleId')" class="field-error">{{ $message }}</p> @enderror
                     </div>
+
+                    <div>
+                        <label for="order-mileage" class="field-label">Quilometragem na entrada <span class="font-normal text-ink-500">(opcional)</span></label>
+                        <div class="relative">
+                            <input id="order-mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" @error('mileage') aria-invalid="true" aria-describedby="@errorId('mileage')" @else aria-describedby="order-mileage-hint" @enderror>
+                            <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-ink-500">km</span>
+                        </div>
+                        @error('mileage') <p id="@errorId('mileage')" class="field-error">{{ $message }}</p> @enderror
+                        @php($chosen = $vehicles->firstWhere('id', $vehicleId))
+                        <p id="order-mileage-hint" class="mt-1 text-xs text-ink-500">{{ $chosen?->mileage !== null ? 'Última leitura: '.number_format($chosen->mileage, 0, ',', '.').' km. ' : '' }}A garantia e o próximo lembrete de revisão contam daqui.</p>
+                    </div>
+
+                    @include('livewire.partials.mileage-warning')
                 @endif
 
                 <div>

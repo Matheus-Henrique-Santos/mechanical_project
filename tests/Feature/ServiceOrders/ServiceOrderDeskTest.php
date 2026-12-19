@@ -92,6 +92,13 @@ it('opens one order per quote: opening again returns the same order', function (
         ->and(ServiceOrder::query()->count())->toBe(1);
 });
 
+it('opens the order with the odometer as it is now, not as it was on the quote', function () {
+    $quote = answeredQuote($this);
+    $this->vehicle->forceFill(['mileage' => 64_500])->save();
+
+    expect($this->desk->openFromQuote($quote)->mileage)->toBe(64_500);
+});
+
 it('refuses quotes the customer did not approve', function () {
     $draft = app(QuoteBook::class)->open($this->customer, $this->vehicle, 7);
     $rejected = answeredQuote($this, approveAnything: false);

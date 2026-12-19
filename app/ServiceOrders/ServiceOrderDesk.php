@@ -6,6 +6,7 @@ use App\Aftercare\ServiceAftercare;
 use App\Enums\QuoteItemKind;
 use App\Enums\QuoteStatus;
 use App\Enums\ServiceOrderStatus;
+use App\Exceptions\MileageWentBackwards;
 use App\Exceptions\ServiceOrderRuleViolation;
 use App\Exceptions\StockRuleViolation;
 use App\Inventory\StockLedger;
@@ -72,7 +73,10 @@ final class ServiceOrderDesk
 
             $locked->load('items');
 
-            $order = $this->newOrder($locked->workshop_id, $locked->customer_id, $locked->vehicle_id, $locked->mileage, $actor, function (ServiceOrder $order) use ($locked): void {
+            // The customer may have taken weeks to approve: the car's last reading, not the quote's copy.
+            $mileage = Vehicle::query()->findOrFail($locked->vehicle_id)->mileage ?? $locked->mileage;
+
+            $order = $this->newOrder($locked->workshop_id, $locked->customer_id, $locked->vehicle_id, $mileage, $actor, function (ServiceOrder $order) use ($locked): void {
                 $order->quote_id = $locked->id;
                 // The approved lines carry their share of the quote discount, never all of it.
                 $order->discount = $locked->approvedTotals()->discount;
@@ -100,18 +104,52 @@ final class ServiceOrderDesk
         return $order->load('items');
     }
 
-    /** A car that came in without a quote: lines are added from the catalog while the order is open. */
-    public function openWalkIn(Customer $customer, Vehicle $vehicle, ?string $complaint = null, ?User $actor = null): ServiceOrder
+    /**
+     * A car that came in without a quote: lines are added from the catalog while the
+     * order is open. $mileage is the odometer read at check-in, when it was read.
+     *
+     * @throws MileageWentBackwards
+     */
+    public function openWalkIn(Customer $customer, Vehicle $vehicle, ?string $complaint = null, ?User $actor = null, ?int $mileage = null, bool $confirmDecrease = false): ServiceOrder
     {
         if ($vehicle->customer_id !== $customer->id) {
             throw ServiceOrderRuleViolation::vehicleOfAnotherCustomer();
         }
 
-        $order = DB::transaction(fn (): ServiceOrder => $this->newOrder($customer->workshop_id, $customer->id, $vehicle->id, $vehicle->mileage, $actor, function (ServiceOrder $order) use ($complaint): void {
-            $order->complaint = $complaint !== null && trim($complaint) !== '' ? mb_substr(trim($complaint), 0, 2000) : null;
-        }));
+        $order = DB::transaction(function () use ($customer, $vehicle, $complaint, $actor, $mileage, $confirmDecrease): ServiceOrder {
+            if ($mileage !== null) {
+                $this->readOdometer($vehicle->id, $mileage, $confirmDecrease);
+            }
+
+            return $this->newOrder($customer->workshop_id, $customer->id, $vehicle->id, $mileage ?? $vehicle->mileage, $actor, function (ServiceOrder $order) use ($complaint): void {
+                $order->complaint = $complaint !== null && trim($complaint) !== '' ? mb_substr(trim($complaint), 0, 2000) : null;
+            });
+        });
 
         return $order->load('items');
+    }
+
+    /**
+     * The odometer read (or corrected) while the car is in the shop. It goes to the
+     * vehicle too: the warranties and the next revision count from there.
+     *
+     * @throws MileageWentBackwards
+     */
+    public function recordMileage(ServiceOrder $order, int $mileage, bool $confirmDecrease = false): void
+    {
+        $this->change($order, function (ServiceOrder $locked) use ($mileage, $confirmDecrease): void {
+            if ($locked->status === ServiceOrderStatus::Delivered) {
+                throw ServiceOrderRuleViolation::delivered();
+            }
+
+            if ($locked->status === ServiceOrderStatus::Cancelled) {
+                throw ServiceOrderRuleViolation::cancelled();
+            }
+
+            $this->readOdometer($locked->vehicle_id, $mileage, $confirmDecrease);
+            $locked->mileage = $mileage;
+            $locked->save();
+        });
     }
 
     public function addPart(ServiceOrder $order, Part $part, Quantity $quantity): ServiceOrderItem
@@ -348,6 +386,13 @@ final class ServiceOrderDesk
         $order->save();
 
         return $order;
+    }
+
+    private function readOdometer(int $vehicleId, int $mileage, bool $confirmDecrease): void
+    {
+        $vehicle = Vehicle::query()->whereKey($vehicleId)->lockForUpdate()->firstOrFail();
+        $vehicle->recordMileage($mileage, $confirmDecrease);
+        $vehicle->save();
     }
 
     private function addLine(ServiceOrder $order, QuoteItemKind $kind, int $catalogId, string $description, Quantity $quantity, Money $unitPrice): ServiceOrderItem

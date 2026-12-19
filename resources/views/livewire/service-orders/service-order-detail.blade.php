@@ -48,6 +48,29 @@
         </x-modal>
     @endif
 
+    @if ($showMileage)
+        <x-modal title="Quilometragem na entrada">
+            <form wire:submit="saveMileage" class="space-y-5" novalidate>
+                <div>
+                    <label for="mileage" class="field-label">Quilometragem no hodômetro</label>
+                    <div class="relative">
+                        <input id="mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" autofocus @error('mileage') aria-invalid="true" aria-describedby="@errorId('mileage')" @enderror>
+                        <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-ink-500">km</span>
+                    </div>
+                    @error('mileage') <p id="@errorId('mileage')" class="field-error">{{ $message }}</p> @enderror
+                    <p class="mt-1 text-xs text-ink-500">A leitura também vai para a ficha do veículo.</p>
+                </div>
+
+                @include('livewire.partials.mileage-warning')
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <x-button variant="secondary" wire:click="closeModal">Cancelar</x-button>
+                    <x-button type="submit" wire:loading.attr="disabled" wire:target="saveMileage">Salvar</x-button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
+
     <div class="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div class="space-y-6">
             @if ($order->complaint)
@@ -198,7 +221,15 @@
                 <dl class="mt-5 space-y-3 border-t border-ink-200/70 pt-4">
                     <div>
                         <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Quilometragem na entrada</dt>
-                        <dd class="mt-0.5 text-ink-800 tabular-nums">{{ $order->mileage !== null ? number_format($order->mileage, 0, '', '.').' km' : 'Não informada' }}</dd>
+                        <dd class="mt-0.5 flex items-center justify-between gap-3 text-ink-800 tabular-nums">
+                            {{ $order->mileage !== null ? number_format($order->mileage, 0, '', '.').' km' : 'Não informada' }}
+                            @if ($readsMileage)
+                                <button type="button" wire:click="openMileage" class="font-medium text-brand-700 hover:underline">Informar leitura</button>
+                            @endif
+                        </dd>
+                        @if ($readsMileage && $mileageOutdated)
+                            <dd class="mt-2 rounded-xl bg-accent-50 px-3 py-2 text-xs text-accent-700">O hodômetro não foi lido nesta visita. Informe antes de entregar: a garantia e o próximo lembrete de revisão contam dele.</dd>
+                        @endif
                     </div>
                     <div>
                         <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Origem</dt>
