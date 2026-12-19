@@ -326,6 +326,12 @@ it('corrects the odometer on the order page until the car is handed back', funct
         ->call('saveMileage')
         ->assertSee('Confirmo a quilometragem menor')
         ->set('confirmDecrease', true)
+        // Another number was not what they confirmed.
+        ->set('mileage', '1600')
+        ->call('saveMileage')
+        ->assertSet('showMileage', true)
+        ->set('mileage', '16000')
+        ->set('confirmDecrease', true)
         ->call('saveMileage')
         ->assertSet('showMileage', false);
 
