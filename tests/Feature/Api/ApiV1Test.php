@@ -70,7 +70,7 @@ describe('authentication', function () {
     it('answers 401 in JSON without a token, even without an Accept header', function () {
         $this->get('/api/v1/customers')
             ->assertUnauthorized()
-            ->assertExactJson(['message' => 'Unauthenticated.']);
+            ->assertExactJson(['message' => 'Token ausente, inválido ou expirado.']);
     });
 
     it('ignores a browser session: the API only takes tokens', function () {
