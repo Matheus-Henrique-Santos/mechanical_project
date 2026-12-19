@@ -13,6 +13,7 @@ use App\Support\Money;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -46,6 +47,13 @@ class ServiceOrderPayments extends Component
     public function mount(): void
     {
         Gate::authorize('receive-payments');
+    }
+
+    /** The order page above added or removed a line, or cancelled the order: what is owed changed. */
+    #[On('order-changed')]
+    public function orderChanged(): void
+    {
+        $this->order->refresh();
     }
 
     public function openReceive(Cashier $cashier): void

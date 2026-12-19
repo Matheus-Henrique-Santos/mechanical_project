@@ -217,5 +217,7 @@ class ServiceOrderDetail extends Component
         }
 
         $this->say($success);
+        // The payments card is a component of its own: it only re-reads the order when told.
+        $this->dispatch('order-changed');
     }
 }

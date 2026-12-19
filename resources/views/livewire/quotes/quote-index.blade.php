@@ -12,7 +12,7 @@
         <div class="relative w-full max-w-md">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true"><path stroke-linecap="round" d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg>
             <label for="quote-search" class="sr-only">Buscar orçamento</label>
-            <input id="quote-search" type="search" wire:model.live.debounce.300ms="search" class="field-input pl-10" placeholder="Número, cliente ou placa">
+            <input id="quote-search" type="search" wire:model.live.debounce.300ms="search" class="field-input pl-10" placeholder="Número, cliente, telefone ou placa">
         </div>
         <label for="quote-status" class="sr-only">Situação</label>
         <select id="quote-status" wire:model.live="status" class="field-input w-auto">

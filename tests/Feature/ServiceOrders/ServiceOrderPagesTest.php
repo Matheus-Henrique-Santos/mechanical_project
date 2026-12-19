@@ -5,6 +5,7 @@ use App\Enums\ServiceOrderStatus;
 use App\Inventory\StockLedger;
 use App\Livewire\ServiceOrders\ServiceOrderBoard;
 use App\Livewire\ServiceOrders\ServiceOrderDetail;
+use App\Livewire\ServiceOrders\ServiceOrderPayments;
 use App\Models\Customer;
 use App\Models\Part;
 use App\Models\Service;
@@ -213,4 +214,76 @@ it('lists the cars handed back today', function () {
     Carbon::setTestNow('2026-12-06 09:00');
 
     $this->get(route('service-orders.index'))->assertDontSee('Entregues hoje');
+});
+
+it('finds an order by the customer phone or document, without breaking on long numbers', function () {
+    $this->customer->forceFill(['phone' => '11987654321', 'document' => '52998224725'])->save();
+    orderWithLabour($this);
+
+    foreach (['11987654321', '(11) 98765-4321', '529.982.247-25', '52998224725', '1', 'abc1d23', 'bruna'] as $term) {
+        Livewire::test(ServiceOrderBoard::class)->set('search', $term)->assertOk()->assertSee('OS 000001');
+    }
+
+    Livewire::test(ServiceOrderBoard::class)->set('search', '99999999999')->assertOk()->assertDontSee('OS 000001');
+});
+
+it('keeps an order delivered with a balance within reach on the following days', function () {
+    $order = orderWithLabour($this);
+    $this->desk->moveTo($order, ServiceOrderStatus::InProgress);
+    $this->desk->moveTo($order, ServiceOrderStatus::Ready);
+    app(Cashier::class)->receive($order, PaymentMethod::Cash, Money::parse('80,00'));
+    $this->desk->moveTo($order, ServiceOrderStatus::Delivered, withBalance: true);
+
+    Carbon::setTestNow('2026-12-20 09:00');
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->assertSeeInOrder(['Entregues com saldo a receber', 'OS 000001', 'A receber R$ 300,00'])
+        ->assertDontSee('Entregues hoje')
+        ->set('search', 'ABC1D23')
+        ->assertSee(['Entregues e canceladas', 'Entregue em 05/12/2026']);
+
+    Livewire::test(ServiceOrderPayments::class, ['order' => $order])
+        ->call('openReceive')
+        ->call('receive')
+        ->assertHasNoErrors();
+
+    Livewire::test(ServiceOrderBoard::class)->assertDontSee('Entregues com saldo a receber');
+});
+
+it('shows mechanics neither the balances nor the closed orders of others', function () {
+    $order = orderWithLabour($this, $this->otherMechanic);
+    $this->desk->moveTo($order, ServiceOrderStatus::InProgress);
+    $this->desk->moveTo($order, ServiceOrderStatus::Ready);
+    $this->desk->moveTo($order, ServiceOrderStatus::Delivered, withBalance: true);
+
+    $this->actingAs($this->mechanic);
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->assertDontSee('Entregues com saldo a receber')
+        ->set('search', 'ABC1D23')
+        ->assertDontSee('OS 000001');
+});
+
+it('finds a cancelled order by searching', function () {
+    $order = orderWithLabour($this);
+    $this->desk->cancel($order, 'Cliente desistiu');
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->assertDontSee('OS 000001')
+        ->set('search', '000001')
+        ->assertSeeInOrder(['Entregues e canceladas', 'OS 000001', 'Cancelada']);
+});
+
+it('updates the payments card when lines change on the order page', function () {
+    $order = $this->desk->openWalkIn($this->customer, $this->vehicle);
+    $payments = Livewire::test(ServiceOrderPayments::class, ['order' => $order])->assertSee('Quitada');
+
+    Livewire::test(ServiceOrderDetail::class, ['order' => $order])
+        ->set('catalogId', (string) $this->labour->id)
+        ->call('addItem')
+        ->assertDispatched('order-changed');
+
+    $payments->dispatch('order-changed')
+        ->assertSee(['A receber', 'R$ 380,00'])
+        ->assertDontSee('Quitada');
 });

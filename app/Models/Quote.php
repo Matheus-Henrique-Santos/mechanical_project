@@ -6,6 +6,7 @@ use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Enums\QuoteStatus;
 use App\Quotes\QuoteTotals;
+use App\Support\FrontDeskSearch;
 use App\Support\Money;
 use App\Tenancy\BelongsToWorkshop;
 use Database\Factories\QuoteFactory;
@@ -151,28 +152,13 @@ class Quote extends Model
     }
 
     /**
-     * By number, customer name or plate.
+     * By number, customer (name, document or phone) or plate.
      *
      * @param  Builder<Quote>  $query
      */
     public function scopeSearch(Builder $query, string $term): void
     {
-        $term = trim($term);
-
-        if ($term === '') {
-            return;
-        }
-
-        $compact = strtoupper((string) preg_replace('/[\s\-]/', '', $term));
-
-        $query->where(function (Builder $query) use ($term, $compact): void {
-            if (ctype_digit($term)) {
-                $query->orWhere('number', (int) $term);
-            }
-
-            $query->orWhereHas('customer', fn (Builder $customers) => $customers->whereLike('name', "%{$term}%"))
-                ->orWhereHas('vehicle', fn (Builder $vehicles) => $vehicles->whereLike('plate', "%{$compact}%")->orWhereLike('plate_key', "%{$compact}%"));
-        });
+        FrontDeskSearch::apply($query, $term);
     }
 
     public function auditLabel(): string

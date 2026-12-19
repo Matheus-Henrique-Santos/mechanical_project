@@ -173,3 +173,17 @@ it('keeps mechanics out of quotes', function () {
     Livewire::test(QuoteIndex::class)->call('create')->assertForbidden();
     Livewire::test(QuoteEditor::class, ['quote' => $quote])->call('send')->assertForbidden();
 });
+
+it('searches quotes by phone without breaking on long numbers', function () {
+    $this->actingAs($this->advisor);
+    $this->customer->forceFill(['phone' => '11987654321'])->save();
+    draftFor($this->customer, $this->vehicle);
+
+    Livewire::test(QuoteIndex::class)
+        ->set('search', '11987654321')
+        ->assertOk()
+        ->assertSee('000001')
+        ->set('search', '99999999999')
+        ->assertOk()
+        ->assertDontSee('000001');
+});

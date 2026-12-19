@@ -1,10 +1,13 @@
 <?php
 
+use App\Enums\PartUnit;
 use App\Enums\PaymentMethod;
 use App\Enums\ServiceOrderStatus;
 use App\Exceptions\PaymentRuleViolation;
 use App\Exceptions\ServiceOrderRuleViolation;
+use App\Inventory\StockLedger;
 use App\Models\Customer;
+use App\Models\Part;
 use App\Models\Payment;
 use App\Models\Service;
 use App\Models\ServiceOrder;
@@ -186,4 +189,50 @@ it('keeps each workshop\'s payments to itself', function () {
     expect(Payment::query()->count())->toBe(0)
         ->and(fn () => $this->cashier->receive($this->order, PaymentMethod::Cash, Money::parse('1,00')))
         ->toThrow(ModelNotFoundException::class);
+});
+
+it('finds exactly the delivered orders that the domain says are still owed', function () {
+    $cashier = $this->cashier;
+    $part = Part::factory()->for($this->workshop)->create(['unit' => PartUnit::Litre, 'price' => Money::fromCents(3333)]);
+    app(StockLedger::class)->receive($part, Quantity::fromMilli(50_000), Money::parse('10,00'));
+
+    // Half cents, line and order discounts (one above the subtotal), and payments down to the last cent.
+    $cases = [
+        ['milli' => 1_500, 'line' => 0, 'order' => 0, 'left' => 0],
+        ['milli' => 1_500, 'line' => 0, 'order' => 0, 'left' => 1],
+        ['milli' => 2_345, 'line' => 17, 'order' => 99, 'left' => 0],
+        ['milli' => 2_345, 'line' => 17, 'order' => 99, 'left' => 1],
+        ['milli' => 500, 'line' => 0, 'order' => 999_999, 'left' => 0],
+    ];
+    $owing = [];
+
+    foreach ($cases as $case) {
+        $order = $this->desk->openWalkIn($this->order->customer, $this->order->vehicle);
+        $this->desk->addPart($order, $part, Quantity::fromMilli($case['milli']));
+        $order->items->sole()->forceFill(['discount' => Money::fromCents($case['line'])])->save();
+        $order->forceFill(['discount' => Money::fromCents($case['order'])])->save();
+        $this->desk->moveTo($order, ServiceOrderStatus::InProgress);
+        $this->desk->moveTo($order, ServiceOrderStatus::Ready);
+
+        $pay = $order->totals()->total()->cents - $case['left'];
+
+        if ($pay > 0) {
+            $cashier->receive($order, PaymentMethod::Pix, Money::fromCents($pay));
+        }
+
+        $this->desk->moveTo($order, ServiceOrderStatus::Delivered, withBalance: true);
+
+        if ($cashier->balanceOf($order)->cents > 0) {
+            $owing[] = $order->id;
+        }
+    }
+
+    expect($owing)->toHaveCount(2)
+        ->and(ServiceOrder::query()->deliveredWithBalance()->orderBy('id')->pluck('id')->all())->toBe($owing);
+
+    // A refund after delivery puts the order back on the list.
+    $settled = ServiceOrder::query()->whereKeyNot($owing)->where('status', ServiceOrderStatus::Delivered)->whereHas('payments')->firstOrFail();
+    $cashier->refund($settled->payments->sole(), 'Cobrado em dobro');
+
+    expect(ServiceOrder::query()->deliveredWithBalance()->pluck('id')->all())->toContain($settled->id);
 });
