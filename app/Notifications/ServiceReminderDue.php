@@ -2,10 +2,13 @@
 
 namespace App\Notifications;
 
+use App\Aftercare\ReminderNotices;
+use App\Notifications\Concerns\KeepsTrying;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Throwable;
 
 /**
  * Tells the customer it is time to bring the car back. Plain values only: the
@@ -13,7 +16,7 @@ use Illuminate\Notifications\Notification;
  */
 class ServiceReminderDue extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use KeepsTrying, Queueable;
 
     public function __construct(
         public readonly string $workshopName,
@@ -22,8 +25,15 @@ class ServiceReminderDue extends Notification implements ShouldQueue
         public readonly string $vehicle,
         public readonly string $reason,
         public readonly string $due,
+        public readonly int $noticeId,
     ) {
         $this->afterCommit();
+    }
+
+    /** Every attempt failed: the next daily run sends it again. */
+    public function failed(?Throwable $exception): void
+    {
+        app(ReminderNotices::class)->markFailed($this->noticeId);
     }
 
     /**

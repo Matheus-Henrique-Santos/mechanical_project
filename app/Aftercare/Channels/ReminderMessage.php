@@ -4,7 +4,8 @@ namespace App\Aftercare\Channels;
 
 /**
  * What a service reminder says, in plain values (queue workers have no workshop
- * in context). The dedupe key is the same reservation that keeps it sent once.
+ * in context). The dedupe key is the same reservation that keeps it sent once, and
+ * the notice id is its row: a channel that gives up marks it as failed.
  */
 final readonly class ReminderMessage
 {
@@ -16,6 +17,7 @@ final readonly class ReminderMessage
         public string $vehicle,
         public string $reason,
         public string $due,
+        public int $noticeId,
     ) {}
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Aftercare\ReminderNotices;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -10,6 +11,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 /**
  * POST /v1/messages on notifica-api. Connection errors and 5xx are retried with
@@ -31,7 +33,15 @@ class SendNotificaMessage implements ShouldQueue
     /**
      * @param  array{channel: string, to: string, template: string, data: array<string, string|null>, dedupe_key: string}  $payload
      */
-    public function __construct(public readonly array $payload) {}
+    public function __construct(public readonly array $payload, public readonly ?int $noticeId = null) {}
+
+    /** Given up on: the next daily run sends it again, under the same Idempotency-Key. */
+    public function failed(?Throwable $exception): void
+    {
+        if ($this->noticeId !== null) {
+            app(ReminderNotices::class)->markFailed($this->noticeId);
+        }
+    }
 
     public function handle(): void
     {
