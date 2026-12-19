@@ -147,6 +147,45 @@ test('quote → customer approves by link → service order → stock → paymen
     await shot(page, '14-cash-of-the-day');
 });
 
+test('walk-in order: lines change what is owed, and a car that left owing stays within reach', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: 'Nova OS avulsa' }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel('Cliente').fill('Ana');
+    await modal.getByRole('button', { name: /Ana Souza/ }).click();
+    await selectByText(modal.getByLabel('Veículo'), 'Gol');
+    await modal.getByRole('button', { name: 'Abrir OS' }).click();
+    await expect(page).toHaveURL(/\/ordens\/\d+$/);
+    const orderPath = new URL(page.url()).pathname;
+    const orderNumber = /\d{6}/.exec(await page.getByRole('heading', { level: 1 }).innerText())?.[0] ?? '';
+
+    // The payments card follows the lines without reloading the page.
+    const payments = page.getByRole('region', { name: 'Recebimentos' });
+    await expect(payments.getByText('Quitada')).toBeVisible();
+    await selectByText(page.locator('#item-catalog'), 'Troca de óleo e filtro');
+    await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+    await expect(payments.getByRole('button', { name: 'Receber' })).toBeVisible();
+    await expect(payments.getByText('A receber')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Iniciar serviço' }).click();
+    await page.getByRole('button', { name: 'Marcar como pronta' }).click();
+    await page.getByRole('button', { name: 'Entregar com saldo' }).click();
+    await expect(page.getByText('Entregue').first()).toBeVisible();
+    await shot(page, '16-walk-in-delivered-owing');
+
+    // Searching reaches the orders that already left, and a phone number is no error page.
+    await page.goto('/ordens');
+    const search = page.getByLabel('Buscar ordem de serviço');
+    const owing = page.getByRole('region', { name: 'Entregues com saldo a receber' });
+    await search.fill('21900000000');
+    await expect(owing).toBeHidden();
+    await search.fill(orderNumber);
+    await expect(owing.locator(`a[href$="${orderPath}"]`)).toContainText('A receber');
+    await expect(page.getByRole('region', { name: 'Entregues e canceladas' }).locator(`a[href$="${orderPath}"]`)).toBeVisible();
+    await shot(page, '17-orders-search');
+});
+
 test('issues an API token on screen and the API honours its permissions', async ({ page, request }) => {
     await signIn(page);
     await page.goto('/equipe/tokens');

@@ -8,6 +8,7 @@ use App\Enums\QuoteItemKind;
 use App\Enums\ServiceOrderStatus;
 use App\Enums\WorkshopRole;
 use App\Quotes\QuoteTotals;
+use App\Support\FrontDeskSearch;
 use App\Support\Money;
 use App\Tenancy\BelongsToWorkshop;
 use Illuminate\Database\Eloquent\Builder;
@@ -143,28 +144,27 @@ class ServiceOrder extends Model
     }
 
     /**
-     * By number, customer name or plate.
+     * Cars already handed back with money still owed. Same arithmetic as totals():
+     * each line rounded half up, the order discount never taking the total below zero.
+     *
+     * @param  Builder<ServiceOrder>  $query
+     */
+    public function scopeDeliveredWithBalance(Builder $query): void
+    {
+        $query->where('status', ServiceOrderStatus::Delivered)->whereRaw(
+            '(SELECT COALESCE(SUM(ROUND(i.quantity * i.unit_price) - i.discount), 0) FROM service_order_items i WHERE i.service_order_id = service_orders.id) - service_orders.discount'
+            .' > (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.service_order_id = service_orders.id)',
+        );
+    }
+
+    /**
+     * By number, customer (name, document or phone) or plate.
      *
      * @param  Builder<ServiceOrder>  $query
      */
     public function scopeSearch(Builder $query, string $term): void
     {
-        $term = trim($term);
-
-        if ($term === '') {
-            return;
-        }
-
-        $compact = strtoupper((string) preg_replace('/[\s\-]/', '', $term));
-
-        $query->where(function (Builder $query) use ($term, $compact): void {
-            if (ctype_digit($term)) {
-                $query->orWhere('number', (int) $term);
-            }
-
-            $query->orWhereHas('customer', fn (Builder $customers) => $customers->whereLike('name', "%{$term}%"))
-                ->orWhereHas('vehicle', fn (Builder $vehicles) => $vehicles->whereLike('plate', "%{$compact}%")->orWhereLike('plate_key', "%{$compact}%"));
-        });
+        FrontDeskSearch::apply($query, $term);
     }
 
     public function auditLabel(): string

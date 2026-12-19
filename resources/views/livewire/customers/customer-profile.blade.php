@@ -105,6 +105,32 @@
                     @endforeach
                 </ul>
             @endif
+
+            @if ($orders->isNotEmpty())
+                <section class="card mt-6" aria-labelledby="orders-title">
+                    <div class="border-b border-ink-200/70 px-5 py-3.5">
+                        <h2 id="orders-title" class="text-sm font-semibold text-ink-900">Ordens de serviço</h2>
+                        @if ($moreOrders)
+                            <p class="mt-0.5 text-xs text-ink-500">As {{ \App\Livewire\Customers\CustomerProfile::ORDER_HISTORY }} mais recentes. <a href="{{ route('service-orders.index', ['busca' => $customer->name]) }}" class="font-medium text-brand-700 hover:underline">Buscar outras</a></p>
+                        @endif
+                    </div>
+                    <ul class="divide-y divide-ink-200/70">
+                        @foreach ($orders as $order)
+                            <li wire:key="order-{{ $order->id }}">
+                                <a href="{{ route('service-orders.show', $order) }}" class="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition hover:bg-ink-50">
+                                    <span class="font-mono text-xs font-semibold text-ink-500">OS {{ $order->formattedNumber() }}</span>
+                                    <span class="min-w-0 flex-1 truncate text-ink-800">{{ $order->vehicle->brand }} {{ $order->vehicle->model }} · {{ $order->vehicle->licensePlate()->formatted() }}</span>
+                                    <span class="text-ink-500 tabular-nums">{{ $order->created_at->format('d/m/Y') }}</span>
+                                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $order->status->badgeClasses() }}">{{ $order->status->label() }}</span>
+                                    @if ($showTotals)
+                                        <span class="font-medium text-ink-900 tabular-nums">{{ $order->totals()->total()->format() }}</span>
+                                    @endif
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
         </section>
     </div>
 

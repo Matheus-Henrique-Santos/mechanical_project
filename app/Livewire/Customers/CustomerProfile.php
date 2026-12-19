@@ -8,7 +8,9 @@ use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\Forms\CustomerForm;
 use App\Livewire\Forms\VehicleForm;
 use App\Models\Customer;
+use App\Models\ServiceOrder;
 use App\Models\ServiceOrderItem;
+use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -19,11 +21,14 @@ use Livewire\Component;
 
 /**
  * A customer's page: contact details and the vehicles they bring in, with the
- * odometer history the service orders will rely on.
+ * odometer history the service orders rely on, and their latest orders.
  */
 class CustomerProfile extends Component
 {
     use ShowsFeedback;
+
+    /** The page lists this many orders at most, newest first. */
+    public const ORDER_HISTORY = 10;
 
     #[Locked]
     public Customer $customer;
@@ -142,10 +147,23 @@ class CustomerProfile extends Component
     public function render(): View
     {
         $vehicles = $this->customer->vehicles()->orderBy('plate')->get();
+        /** @var User $user */
+        $user = auth()->user();
+
+        $orders = ServiceOrder::query()
+            ->visibleTo($user)
+            ->where('customer_id', $this->customer->id)
+            ->with(['vehicle', 'items'])
+            ->orderByDesc('number')
+            ->limit(self::ORDER_HISTORY + 1)
+            ->get();
 
         return view('livewire.customers.customer-profile', [
             'vehicles' => $vehicles,
             'warranties' => $this->activeWarranties($vehicles),
+            'orders' => $orders->take(self::ORDER_HISTORY),
+            'moreOrders' => $orders->count() > self::ORDER_HISTORY,
+            'showTotals' => $user->can('receive-payments'),
             'types' => CustomerType::options(),
             'canManage' => Gate::allows('manage-customers'),
         ]);

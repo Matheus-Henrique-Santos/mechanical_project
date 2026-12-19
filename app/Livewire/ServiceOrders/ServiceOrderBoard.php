@@ -11,19 +11,28 @@ use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\ServiceOrders\ServiceOrderDesk;
+use App\Support\Money;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * The yard: one column per status with the cars still in the shop, the cars
- * handed back today, and the walk-in check-in modal.
+ * The yard: one column per status with the cars still in the shop, the cars handed
+ * back today, the ones that left owing money, and the walk-in check-in modal. A
+ * search also reaches the orders closed on other days.
  */
 class ServiceOrderBoard extends Component
 {
     use MovesServiceOrders, ShowsFeedback;
+
+    /** A search lists this many closed orders at most, newest first. */
+    public const CLOSED_LIMIT = 20;
+
+    /** Delivered orders still owing, oldest first. */
+    public const OWING_LIMIT = 30;
 
     #[Url(as: 'busca', except: '')]
     public string $search = '';
@@ -111,14 +120,29 @@ class ServiceOrderBoard extends Component
             ->orderBy('number')
             ->get();
 
-        $delivered = ServiceOrder::query()
+        $searching = trim($this->search) !== '';
+
+        $closed = ServiceOrder::query()
             ->visibleTo($user)
             ->with(['customer', 'vehicle'])
-            ->where('status', ServiceOrderStatus::Delivered)
-            ->where('delivered_at', '>=', Carbon::today())
             ->search($this->search)
-            ->latest('delivered_at')
+            ->when(
+                $searching,
+                fn (Builder $query) => $query->whereIn('status', [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled])->orderByDesc('number')->limit(self::CLOSED_LIMIT + 1),
+                fn (Builder $query) => $query->where('status', ServiceOrderStatus::Delivered)->where('delivered_at', '>=', Carbon::today())->latest('delivered_at'),
+            )
             ->get();
+
+        $owing = $user->can('receive-payments')
+            ? ServiceOrder::query()
+                ->deliveredWithBalance()
+                ->search($this->search)
+                ->with(['customer', 'vehicle', 'items'])
+                ->withSum('payments', 'amount')
+                ->orderBy('delivered_at')
+                ->limit(self::OWING_LIMIT + 1)
+                ->get()
+            : collect();
 
         $customers = $this->showModal && $this->customerId === null && mb_strlen(trim($this->customerSearch)) >= 2
             ? Customer::query()->search($this->customerSearch)->orderBy('name')->limit(8)->get()
@@ -130,7 +154,14 @@ class ServiceOrderBoard extends Component
                 'orders' => $orders->filter(fn (ServiceOrder $order): bool => $order->status === $status)->values(),
             ]),
             'moves' => $orders->mapWithKeys(fn (ServiceOrder $order): array => [$order->id => $this->movesFor($order)]),
-            'delivered' => $delivered,
+            'searching' => $searching,
+            'closed' => $searching ? $closed->take(self::CLOSED_LIMIT) : $closed,
+            'moreClosed' => $searching && $closed->count() > self::CLOSED_LIMIT,
+            'owing' => $owing->take(self::OWING_LIMIT)->map(fn (ServiceOrder $order): array => [
+                'order' => $order,
+                'balance' => $order->totals()->total()->subtract(Money::fromCents((int) $order->getAttribute('payments_sum_amount'))),
+            ]),
+            'moreOwing' => $owing->count() > self::OWING_LIMIT,
             'customers' => $customers,
             'vehicles' => $this->customerId !== null
                 ? Vehicle::query()->where('customer_id', $this->customerId)->orderBy('plate')->get()
