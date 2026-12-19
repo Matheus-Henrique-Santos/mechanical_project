@@ -84,7 +84,7 @@
             </table>
         </div>
 
-        <div class="mt-6">{{ $services->links() }}</div>
+        <div class="mt-6">{{ $services->links('pagination.torque') }}</div>
     @endif
 
     @if ($showModal)

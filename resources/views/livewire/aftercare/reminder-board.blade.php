@@ -69,7 +69,7 @@
             @endforeach
         </ul>
 
-        <div class="mt-6">{{ $reminders->links() }}</div>
+        <div class="mt-6">{{ $reminders->links('pagination.torque') }}</div>
     @endif
 
     @if ($snoozingId !== null)
