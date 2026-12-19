@@ -141,6 +141,13 @@ it('counts the validity from the day the quote is sent', function () {
 
     expect($quote->valid_until->toDateString())->toBe('2026-12-22')
         ->and($quote->effectiveStatus())->toBe(QuoteStatus::Sent);
+
+    // Redone much later, it promises the same 7 days again, not the time it waited.
+    Carbon::setTestNow('2027-01-10 09:00');
+    $redone = $this->book->redo($quote)->quote;
+
+    expect($redone->validityLabel())->toBe('7 dias a partir do envio')
+        ->and($redone->valid_until->toDateString())->toBe('2027-01-17');
 });
 
 it('redoes an expired quote at the current prices, leaving out what is no longer sold', function () {

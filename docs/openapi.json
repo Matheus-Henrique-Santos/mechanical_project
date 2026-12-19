@@ -1188,7 +1188,8 @@
           },
           "valid_until": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Último dia para o cliente responder. Em rascunho é provisório: o prazo recomeça a contar quando o orçamento é enviado."
           },
           "notes": {
             "type": [

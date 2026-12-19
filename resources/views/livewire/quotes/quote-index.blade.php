@@ -45,7 +45,7 @@
                             <p class="truncate font-semibold text-ink-900">{{ $quote->customer->name }}</p>
                             <p class="truncate text-sm text-ink-500">
                                 <span class="font-mono">{{ $quote->vehicle->licensePlate()->formatted() }}</span> · {{ $quote->vehicle->brand }} {{ $quote->vehicle->model }}
-                                · válido até {{ $quote->valid_until->format('d/m/Y') }}
+                                · válido {{ $quote->isDraft() ? 'por' : 'até' }} {{ $quote->validityLabel() }}
                             </p>
                         </div>
                         {{-- On phones status and total get a row of their own, under the customer, so the name is never cut to "A…". --}}

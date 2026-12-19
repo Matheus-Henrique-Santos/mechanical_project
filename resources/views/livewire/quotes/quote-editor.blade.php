@@ -240,7 +240,7 @@
                 <dl class="mt-4 space-y-3">
                     <div>
                         <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Validade</dt>
-                        <dd class="mt-0.5 text-ink-800">{{ $quote->isDraft() ? trans_choice('{1} 1 dia a partir do envio|[2,*] :count dias a partir do envio', $quote->validityDays()) : $quote->valid_until->format('d/m/Y') }}</dd>
+                        <dd class="mt-0.5 text-ink-800">{{ $quote->validityLabel() }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Quilometragem</dt>
