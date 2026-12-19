@@ -167,6 +167,12 @@ class ServiceOrderDetail extends Component
         $this->showMileage = true;
     }
 
+    /** A confirmation is about the reading on screen: another number asks again. */
+    public function updatedMileage(): void
+    {
+        $this->reset('confirmDecrease', 'mileageWarning');
+    }
+
     public function saveMileage(ServiceOrderDesk $desk): void
     {
         Gate::authorize('manage-service-orders');

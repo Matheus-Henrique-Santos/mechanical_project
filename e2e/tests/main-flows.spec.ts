@@ -152,7 +152,7 @@ test('walk-in order: lines change what is owed, and a car that left owing stays 
     await page.goto('/ordens');
     await page.getByRole('button', { name: 'Nova OS avulsa' }).click();
     const modal = page.getByRole('dialog');
-    await modal.getByLabel('Cliente').fill('Ana');
+    await modal.getByRole('searchbox', { name: 'Cliente' }).fill('Ana');
     await modal.getByRole('button', { name: /Ana Souza/ }).click();
     await selectByText(modal.getByLabel('Veículo'), 'Gol');
     // Never lower than the reading of an earlier run on the same database.

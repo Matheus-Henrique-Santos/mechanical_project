@@ -109,6 +109,7 @@ final class ServiceOrderDesk
      * order is open. $mileage is the odometer read at check-in, when it was read.
      *
      * @throws MileageWentBackwards
+     * @throws ServiceOrderRuleViolation
      */
     public function openWalkIn(Customer $customer, Vehicle $vehicle, ?string $complaint = null, ?User $actor = null, ?int $mileage = null, bool $confirmDecrease = false): ServiceOrder
     {
@@ -118,7 +119,7 @@ final class ServiceOrderDesk
 
         $order = DB::transaction(function () use ($customer, $vehicle, $complaint, $actor, $mileage, $confirmDecrease): ServiceOrder {
             if ($mileage !== null) {
-                $this->readOdometer($vehicle->id, $mileage, $confirmDecrease);
+                $this->readOdometer($customer->workshop_id, $vehicle->id, $mileage, $confirmDecrease);
             }
 
             return $this->newOrder($customer->workshop_id, $customer->id, $vehicle->id, $mileage ?? $vehicle->mileage, $actor, function (ServiceOrder $order) use ($complaint): void {
@@ -134,6 +135,7 @@ final class ServiceOrderDesk
      * vehicle too: the warranties and the next revision count from there.
      *
      * @throws MileageWentBackwards
+     * @throws ServiceOrderRuleViolation
      */
     public function recordMileage(ServiceOrder $order, int $mileage, bool $confirmDecrease = false): void
     {
@@ -146,7 +148,7 @@ final class ServiceOrderDesk
                 throw ServiceOrderRuleViolation::cancelled();
             }
 
-            $this->readOdometer($locked->vehicle_id, $mileage, $confirmDecrease);
+            $this->readOdometer($locked->workshop_id, $locked->vehicle_id, $mileage, $confirmDecrease);
             $locked->mileage = $mileage;
             $locked->save();
         });
@@ -388,9 +390,17 @@ final class ServiceOrderDesk
         return $order;
     }
 
-    private function readOdometer(int $vehicleId, int $mileage, bool $confirmDecrease): void
+    /**
+     * The workshop row is locked first, as when an order is opened: the audit entry of the
+     * vehicle references it, so two advisors reading odometers at once would otherwise wait
+     * for each other. The vehicle lock leaves room for rows that only point to the vehicle.
+     *
+     * @throws MileageWentBackwards
+     */
+    private function readOdometer(int $workshopId, int $vehicleId, int $mileage, bool $confirmDecrease): void
     {
-        $vehicle = Vehicle::query()->whereKey($vehicleId)->lockForUpdate()->firstOrFail();
+        Workshop::query()->whereKey($workshopId)->lockForUpdate()->firstOrFail();
+        $vehicle = Vehicle::query()->whereKey($vehicleId)->lock('for no key update')->firstOrFail();
         $vehicle->recordMileage($mileage, $confirmDecrease);
         $vehicle->save();
     }
