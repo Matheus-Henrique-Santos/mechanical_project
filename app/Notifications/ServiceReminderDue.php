@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Aftercare\ReminderNotices;
+use App\Aftercare\ReminderTicket;
 use App\Notifications\Concerns\KeepsTrying;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -25,7 +26,7 @@ class ServiceReminderDue extends Notification implements ShouldQueue
         public readonly string $vehicle,
         public readonly string $reason,
         public readonly string $due,
-        public readonly int $noticeId,
+        public readonly ?ReminderTicket $ticket = null,
     ) {
         $this->afterCommit();
     }
@@ -33,7 +34,16 @@ class ServiceReminderDue extends Notification implements ShouldQueue
     /** Every attempt failed: the next daily run sends it again. */
     public function failed(?Throwable $exception): void
     {
-        app(ReminderNotices::class)->markFailed($this->noticeId);
+        // isset: a job queued by an older release has no such property.
+        if (isset($this->ticket)) {
+            app(ReminderNotices::class)->markFailed($this->ticket);
+        }
+    }
+
+    /** Checked by the worker right before sending: an old failure run again must not repeat the message. */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return ! isset($this->ticket) || app(ReminderNotices::class)->stillValid($this->ticket);
     }
 
     /**

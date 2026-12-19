@@ -103,7 +103,7 @@ class ReminderBoard extends Component
 
         return view('livewire.aftercare.reminder-board', [
             'reminders' => $reminders,
-            'notices' => app(ReminderNotices::class)->latestFor($reminders->getCollection()->modelKeys()),
+            'notices' => app(ReminderNotices::class)->latestFor($reminders->getCollection()),
             'today' => $today,
             'snoozeOptions' => ServiceAftercare::SNOOZE_OPTIONS,
         ]);

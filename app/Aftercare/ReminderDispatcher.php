@@ -68,9 +68,9 @@ final class ReminderDispatcher
         [$channel, $recipient] = $route;
 
         return DB::transaction(function () use ($reminder, $workshop, $channel, $recipient): bool {
-            $noticeId = $this->notices->reserve($reminder, $channel->key(), $recipient);
+            $ticket = $this->notices->reserve($reminder, $channel->key(), $recipient);
 
-            if ($noticeId === null) {
+            if ($ticket === null) {
                 return false;
             }
 
@@ -85,7 +85,7 @@ final class ReminderDispatcher
                 vehicle: "{$vehicle->brand} {$vehicle->model} ({$vehicle->licensePlate()->formatted()})",
                 reason: $reminder->reason,
                 due: $reminder->dueDescription(),
-                noticeId: $noticeId,
+                ticket: $ticket,
             ), $recipient);
 
             return true;

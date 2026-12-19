@@ -5,6 +5,7 @@ use App\Enums\ServiceOrderStatus;
 use App\Livewire\Aftercare\ReminderBoard;
 use App\Models\Customer;
 use App\Models\Service;
+use App\Models\ServiceReminder;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
@@ -126,4 +127,57 @@ it('frees the reminder for another day when notifica-api refuses the message', f
 
     expect(DB::table('jobs')->count())->toBe(0)
         ->and(DB::table('reminder_notifications')->sole()->failed_at)->not->toBeNull();
+});
+
+it('sends once when the failed job is run again by hand', function () {
+    mailServer(up: false);
+    $this->artisan('reminders:send')->assertSuccessful();
+    workTheQueueForSixHours();
+    expect(DB::table('failed_jobs')->count())->toBe(1);
+
+    // The operator retries the failure: it goes out, and the next daily run has nothing to send.
+    $failed = DB::table('failed_jobs')->sole();
+    mailServer(up: true);
+    Artisan::call('queue:retry', ['id' => [$failed->uuid]]);
+    Artisan::call('queue:work', ['--once' => true, '--sleep' => 0]);
+    expect(sentMails())->toBe(1);
+
+    Carbon::setTestNow('2027-06-08 08:10');
+    $this->artisan('reminders:send')->assertSuccessful();
+    expect(DB::table('jobs')->count())->toBe(0);
+});
+
+it('drops an old failed job once a later daily run took its place', function () {
+    mailServer(up: false);
+    $this->artisan('reminders:send')->assertSuccessful();
+    workTheQueueForSixHours();
+    $failed = DB::table('failed_jobs')->sole();
+
+    Carbon::setTestNow('2027-06-08 08:10');
+    mailServer(up: true);
+    $this->artisan('reminders:send')->assertSuccessful();
+    Artisan::call('queue:work', ['--once' => true, '--sleep' => 0]);
+    expect(sentMails())->toBe(1);
+
+    Artisan::call('queue:retry', ['id' => [$failed->uuid]]);
+    Artisan::call('queue:work', ['--once' => true, '--sleep' => 0]);
+
+    expect(sentMails())->toBe(1)
+        ->and(DB::table('jobs')->count())->toBe(0)
+        ->and(DB::table('reminder_notifications')->sole()->failed_at)->toBeNull();
+});
+
+it('promises no new attempt for a reminder snoozed after the failure', function () {
+    mailServer(up: false);
+    $this->artisan('reminders:send')->assertSuccessful();
+    workTheQueueForSixHours();
+
+    Livewire::test(ReminderBoard::class)
+        ->assertSee('próxima rotina diária')
+        ->call('openSnooze', ServiceReminder::sole()->id)
+        ->set('snoozeDays', 15)
+        ->call('snooze')
+        ->set('window', 'todos')
+        ->assertSee('não saiu')
+        ->assertDontSee('próxima rotina diária');
 });

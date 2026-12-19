@@ -3,6 +3,8 @@
 namespace App\Aftercare;
 
 use App\Models\ServiceReminder;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -16,8 +18,8 @@ final class ReminderNotices
 {
     public const MAX_ATTEMPTS = 5;
 
-    /** The id of the row reserved for this message, or null when it was already sent (or given up on). */
-    public function reserve(ServiceReminder $reminder, string $channel, string $recipient): ?int
+    /** The right to send this message, or null when it was already sent (or given up on). */
+    public function reserve(ServiceReminder $reminder, string $channel, string $recipient): ?ReminderTicket
     {
         $key = ['service_reminder_id' => $reminder->id, 'channel' => $channel, 'due_key' => $reminder->dueKey()];
 
@@ -36,31 +38,50 @@ final class ReminderNotices
                 ->update(['failed_at' => null, 'attempts' => DB::raw('attempts + 1'), 'recipient' => $recipient, 'sent_at' => now()]);
         }
 
-        return $reserved === 0 ? null : (int) DB::table('reminder_notifications')->where($key)->value('id');
+        $row = $reserved === 0 ? null : DB::table('reminder_notifications')->where($key)->first(['id', 'attempts']);
+
+        return $row === null ? null : new ReminderTicket((int) $row->id, (int) $row->attempts);
+    }
+
+    /**
+     * Asked right before sending. False for a job left over from an attempt that a later
+     * daily run already replaced (queue:retry on an old failure); a retry of the current
+     * attempt goes through and takes the failure mark off.
+     */
+    public function stillValid(ReminderTicket $ticket): bool
+    {
+        return $this->row($ticket)->update(['failed_at' => null]) > 0;
     }
 
     /** Called by the queue when every attempt of a message is spent, or the service refused it. */
-    public function markFailed(int $id): void
+    public function markFailed(ReminderTicket $ticket): void
     {
-        DB::table('reminder_notifications')->where('id', $id)->update(['failed_at' => now()]);
-
-        Log::warning('Service reminder not delivered', ['reminder_notification' => $id]);
+        if ($this->row($ticket)->update(['failed_at' => now()]) > 0) {
+            Log::warning('Service reminder not delivered', ['reminder_notification' => $ticket->noticeId, 'attempt' => $ticket->attempt]);
+        }
     }
 
     /**
      * The last message about each reminder, by reminder id.
      *
-     * @param  list<int>  $reminderIds
+     * @param  Collection<int, ServiceReminder>  $reminders
      * @return array<int, ReminderNotice>
      */
-    public function latestFor(array $reminderIds): array
+    public function latestFor(Collection $reminders): array
     {
+        $byId = $reminders->keyBy('id');
         $notices = [];
 
-        foreach (DB::table('reminder_notifications')->whereIn('service_reminder_id', $reminderIds)->orderBy('sent_at')->orderBy('id')->get() as $row) {
-            $notices[(int) $row->service_reminder_id] = ReminderNotice::fromRow($row);
+        foreach (DB::table('reminder_notifications')->whereIn('service_reminder_id', $byId->keys()->all())->orderBy('sent_at')->orderBy('id')->get() as $row) {
+            $id = (int) $row->service_reminder_id;
+            $notices[$id] = ReminderNotice::fromRow($row, $byId->get($id)?->dueKey());
         }
 
         return $notices;
+    }
+
+    private function row(ReminderTicket $ticket): Builder
+    {
+        return DB::table('reminder_notifications')->where('id', $ticket->noticeId)->where('attempts', $ticket->attempt);
     }
 }
