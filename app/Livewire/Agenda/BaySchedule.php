@@ -284,7 +284,14 @@ class BaySchedule extends Component
         }
 
         $this->showHours = false;
-        $this->say("Expediente atualizado: {$hours->describe()}.");
+        $outside = $agenda->bookingsOutside($hours);
+        $first = $outside->first()?->starts_at->format('d/m/Y');
+
+        $this->say("Expediente atualizado: {$hours->describe()}.".match ($outside->count()) {
+            0 => '',
+            1 => " Uma reserva ficou fora dele, em {$first}: remarque ou cancele.",
+            default => " {$outside->count()} reservas ficaram fora dele, a primeira em {$first}: remarque ou cancele.",
+        });
     }
 
     public function closeModal(): void
@@ -300,11 +307,6 @@ class BaySchedule extends Component
         $hours = $this->hours();
         $monday = $this->monday();
 
-        $days = collect(range(0, 6))
-            ->map(fn (int $offset): CarbonImmutable => $monday->addDays($offset))
-            ->filter(fn (CarbonImmutable $day): bool => $hours->isOpenOn($day))
-            ->values();
-
         $bookings = Booking::query()
             ->with(['bay', 'serviceOrder.vehicle', 'serviceOrder.customer'])
             ->where('starts_at', '>=', $monday)
@@ -312,12 +314,21 @@ class BaySchedule extends Component
             ->orderBy('starts_at')
             ->get();
 
+        // A closed day still shows up while it has reservations: hidden, nobody could move or cancel them.
+        $booked = $bookings->keyBy(fn (Booking $booking): string => $booking->starts_at->format('Y-m-d'));
+
+        $days = collect(range(0, 6))
+            ->map(fn (int $offset): CarbonImmutable => $monday->addDays($offset))
+            ->filter(fn (CarbonImmutable $day): bool => $hours->isOpenOn($day) || isset($booked[$day->format('Y-m-d')]))
+            ->values();
+
         $bays = Bay::query()
             ->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $bookings->pluck('bay_id')))
             ->orderBy('name')
             ->get();
 
-        [$orders, $moreOrders] = $this->showBooking ? $this->orderOptions() : [collect(), false];
+        // showBooking can be set from the browser; the list of orders is only for who may book.
+        [$orders, $moreOrders] = $this->showBooking && $user->can('manage-schedule') ? $this->orderOptions() : [collect(), false];
 
         return view('livewire.agenda.bay-schedule', [
             'hours' => $hours,

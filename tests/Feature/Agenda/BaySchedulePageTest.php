@@ -233,3 +233,30 @@ it('invites to register the bays when there are none', function () {
         ->assertSee('Cadastrar boxes')
         ->assertDontSee('Nova reserva');
 });
+
+it('keeps showing the reservations of a day the workshop stopped opening', function () {
+    $saturday = $this->agenda->book($this->lift, CarbonImmutable::parse('2026-12-12 09:00'), CarbonImmutable::parse('2026-12-12 10:00'), notes: 'Alinhamento do sábado');
+    $this->agenda->book($this->lift, CarbonImmutable::parse('2026-12-19 09:00'), CarbonImmutable::parse('2026-12-19 10:00'));
+    $this->actingAs($this->owner);
+
+    Livewire::test(BaySchedule::class)
+        ->call('editHours')
+        ->set('days', ['1', '2', '3', '4', '5'])
+        ->call('saveHours')
+        ->assertHasNoErrors()
+        ->assertSee('2 reservas ficaram fora dele, a primeira em 12/12/2026: remarque ou cancele.')
+        ->assertSee(['12/12', 'Alinhamento do sábado'])
+        ->call('editBooking', $saturday->id)
+        ->call('cancelBooking')
+        ->assertDontSee('12/12');
+
+    expect(Booking::query()->count())->toBe(1);
+});
+
+it('never hands the list of orders to a mechanic who forces the form open', function () {
+    $this->actingAs($this->mechanic);
+
+    $page = Livewire::test(BaySchedule::class)->set('showBooking', true);
+
+    expect($page->viewData('orders'))->toBeEmpty();
+});

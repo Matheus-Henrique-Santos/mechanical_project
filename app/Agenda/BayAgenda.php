@@ -13,6 +13,7 @@ use App\Models\Workshop;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -178,6 +179,22 @@ final class BayAgenda
         ])->save();
 
         return $hours;
+    }
+
+    /**
+     * Reservations ahead that these hours no longer cover, soonest first: they keep
+     * their slot until someone moves or cancels them.
+     *
+     * @return Collection<int, Booking>
+     */
+    public function bookingsOutside(OpeningHours $hours): Collection
+    {
+        return Booking::query()
+            ->where('ends_at', '>', CarbonImmutable::now())
+            ->orderBy('starts_at')
+            ->get()
+            ->reject(fn (Booking $booking): bool => $hours->covers($booking->starts_at, $booking->ends_at))
+            ->values();
     }
 
     private function write(Booking $booking, Bay $bay, CarbonInterface $startsAt, CarbonInterface $endsAt, ?ServiceOrder $order, ?string $notes): Booking
