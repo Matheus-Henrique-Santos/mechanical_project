@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEV_LOGIN, cpfFrom, ensureStock, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
+import { DEV_LOGIN, cpfFrom, ensureStock, expectAccessibleScreens, expectFocusedError, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
 
 /**
  * The main flows of Torque against the Docker stack, as the development user
@@ -14,6 +14,8 @@ const CUSTOMER = `Cliente E2E ${SUFFIX}`;
 // A new valid CPF on each run: the CPF is unique per workshop and a PC keeps its database.
 const CUSTOMER_CPF = cpfFrom(Number(`529${SUFFIX}`));
 
+test.afterAll(() => expectAccessibleScreens());
+
 test.beforeEach(({ page }) => {
     // Livewire actions guarded with wire:confirm open a native dialog.
     page.on('dialog', (dialog) => dialog.accept());
@@ -27,7 +29,7 @@ test('the login page refuses a wrong password with a generic message', async ({ 
     await page.getByLabel('Senha').fill('errada');
     await page.getByRole('button', { name: 'Entrar' }).click();
 
-    await expect(page.getByText('Usuário, e-mail ou senha incorretos.')).toBeVisible();
+    await expectFocusedError(page.getByLabel('Usuário ou e-mail'), 'Usuário, e-mail ou senha incorretos.');
     await expect(page).toHaveURL(/\/entrar$/);
     await shot(page, '02-login-error');
 });
@@ -51,7 +53,7 @@ test('registers a customer, refusing an invalid CPF first', async ({ page }) => 
     await form.getByLabel('CPF').fill('111.111.111-11');
     await form.getByLabel('Telefone').fill('(11) 98765-4321');
     await form.getByRole('button', { name: 'Salvar' }).click();
-    await expect(form.locator('[aria-invalid="true"]').first()).toBeVisible();
+    await expectFocusedError(form.getByLabel('CPF'), /CPF/);
     await shot(page, '04-customer-invalid-cpf');
 
     await form.getByLabel('CPF').fill(CUSTOMER_CPF);

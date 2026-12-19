@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { selectByText, shot, signIn } from './helpers';
+import { expectAccessibleScreens, selectByText, shot, signIn } from './helpers';
 
 /**
  * Torque plugged into the real shared services (CI job "Ecosystem", compose.eco.yaml):
@@ -47,6 +47,8 @@ async function bookOnScreen(page: Page, date: string, start: string, end: string
     await modal.getByLabel(/Observação/).fill(notes);
     await modal.getByRole('button', { name: 'Reservar' }).click();
 }
+
+test.afterAll(() => expectAccessibleScreens());
 
 test.beforeEach(({ page }) => {
     page.on('dialog', (dialog) => dialog.accept());
@@ -135,5 +137,5 @@ test('a due revision reminder reaches the customer through notifica-api', async 
 
     await page.goto(`${NOTIFICA_MAILPIT}/view/${mail!.ID}`);
     await expect(page.getByText(mail!.Subject).first()).toBeVisible();
-    await shot(page, '23-eco-reminder-via-notifica');
+    await shot(page, '23-eco-reminder-via-notifica', { audit: false });
 });
