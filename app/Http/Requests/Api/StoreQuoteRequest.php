@@ -96,6 +96,7 @@ class StoreQuoteRequest extends FormRequest
             'customer_id.exists' => 'Cliente não encontrado.',
             'vehicle_id.exists' => 'Veículo não encontrado para este cliente.',
             'items.required' => 'Informe ao menos um item.',
+            'items.*.array' => 'Cada item aceita só type, id, quantity e discount_cents.',
             'items.*.type.in' => 'O tipo do item deve ser part ou service.',
         ];
     }
