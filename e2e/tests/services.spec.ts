@@ -137,5 +137,5 @@ test('a due revision reminder reaches the customer through notifica-api', async 
 
     await page.goto(`${NOTIFICA_MAILPIT}/view/${mail!.ID}`);
     await expect(page.getByText(mail!.Subject).first()).toBeVisible();
-    await shot(page, '23-eco-reminder-via-notifica');
+    await shot(page, '23-eco-reminder-via-notifica', { audit: false });
 });

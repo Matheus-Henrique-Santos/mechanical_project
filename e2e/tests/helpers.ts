@@ -8,11 +8,11 @@ export const DEV_LOGIN = { username: 'Matheus', password: '123' };
  * part of the local report (SHOTS_DIR = validacao/<data>/screenshots).
  *
  * Every screen captured is also checked for accessibility, in the state it is in (errors
- * on display included).
+ * on display included). `audit: false` is for screens of other applications (Mailpit).
  */
-export async function shot(page: Page, name: string): Promise<void> {
+export async function shot(page: Page, name: string, { audit = true } = {}): Promise<void> {
     await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'screenshots'}/${name}.png`, fullPage: true });
-    await auditAccessibility(page, name);
+    if (audit) await auditAccessibility(page, name);
 }
 
 /** WCAG problems of the screens captured so far, in the order they were found. */
