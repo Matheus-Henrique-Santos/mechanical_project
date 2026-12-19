@@ -108,10 +108,20 @@ class Quote extends Model
         return $this->status;
     }
 
-    /** Days the customer gets to answer, as chosen when the draft was created. */
+    /** Days the customer gets to answer, as chosen when the draft was created: sending it moves valid_until. */
     public function validityDays(): int
     {
-        return max(1, (int) round($this->created_at->copy()->startOfDay()->diffInDays($this->valid_until)));
+        return max(1, (int) round(($this->sent_at ?? $this->created_at)->copy()->startOfDay()->diffInDays($this->valid_until)));
+    }
+
+    /** "7 dias a partir do envio" on a draft, the last valid day once it was sent. */
+    public function validityLabel(): string
+    {
+        $days = $this->validityDays();
+
+        return $this->isDraft()
+            ? ($days === 1 ? '1 dia' : "{$days} dias").' a partir do envio'
+            : $this->valid_until->format('d/m/Y');
     }
 
     /** A dead end for the shop: expired, rejected, or approved into an order that was cancelled. */

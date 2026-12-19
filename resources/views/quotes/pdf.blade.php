@@ -41,7 +41,7 @@
                 <td class="right">
                     <div class="label">Orçamento</div>
                     <div style="font-size: 16px; font-weight: bold;">Nº {{ $quote->formattedNumber() }}</div>
-                    <div class="muted">Emitido em {{ $quote->created_at->format('d/m/Y') }} · válido até {{ $quote->valid_until->format('d/m/Y') }}</div>
+                    <div class="muted">Emitido em {{ $quote->created_at->format('d/m/Y') }} · válido {{ $quote->isDraft() ? 'por' : 'até' }} {{ $quote->validityLabel() }}</div>
                 </td>
             </tr>
         </table>

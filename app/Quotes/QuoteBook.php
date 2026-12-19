@@ -104,9 +104,9 @@ final class QuoteBook
                 throw QuoteRuleViolation::empty();
             }
 
+            $locked->valid_until = Carbon::today()->addDays($locked->validityDays());
             $locked->status = QuoteStatus::Sent;
             $locked->sent_at = Carbon::now();
-            $locked->valid_until = Carbon::today()->addDays($locked->validityDays());
             $locked->save();
         });
     }
