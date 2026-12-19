@@ -153,6 +153,20 @@
                 @endif
             </section>
 
+            @if ($redoable)
+                <section class="card p-5 text-sm" aria-labelledby="redo-title">
+                    <h2 id="redo-title" class="font-semibold text-ink-900">
+                        {{ match ($status) {
+                            \App\Enums\QuoteStatus::Expired => 'Orçamento vencido',
+                            \App\Enums\QuoteStatus::Rejected => 'Orçamento recusado',
+                            default => 'Ordem de serviço cancelada',
+                        } }}
+                    </h2>
+                    <p class="mt-1 text-ink-500">Crie um rascunho novo com os mesmos itens, aos preços atuais do catálogo. Este orçamento continua no histórico.</p>
+                    <x-button wire:click="redo" wire:loading.attr="disabled" wire:target="redo" class="mt-3 w-full">Refazer orçamento</x-button>
+                </section>
+            @endif
+
             @if ($approvalUrl)
                 <section class="card p-5 text-sm" aria-labelledby="approval-title" x-data="{ copied: false }">
                     <h2 id="approval-title" class="font-semibold text-ink-900">Aprovação do cliente</h2>
@@ -226,7 +240,7 @@
                 <dl class="mt-4 space-y-3">
                     <div>
                         <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Validade</dt>
-                        <dd class="mt-0.5 text-ink-800">{{ $quote->valid_until->format('d/m/Y') }}</dd>
+                        <dd class="mt-0.5 text-ink-800">{{ $quote->isDraft() ? trans_choice('{1} 1 dia a partir do envio|[2,*] :count dias a partir do envio', $quote->validityDays()) : $quote->valid_until->format('d/m/Y') }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs font-medium tracking-wide text-ink-500 uppercase">Quilometragem</dt>

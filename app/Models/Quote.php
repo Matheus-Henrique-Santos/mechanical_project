@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Audit\Auditable;
 use App\Casts\AsMoney;
 use App\Enums\QuoteStatus;
+use App\Enums\ServiceOrderStatus;
 use App\Quotes\QuoteTotals;
 use App\Support\FrontDeskSearch;
 use App\Support\Money;
@@ -105,6 +106,22 @@ class Quote extends Model
         }
 
         return $this->status;
+    }
+
+    /** Days the customer gets to answer, as chosen when the draft was created. */
+    public function validityDays(): int
+    {
+        return max(1, (int) round($this->created_at->copy()->startOfDay()->diffInDays($this->valid_until)));
+    }
+
+    /** A dead end for the shop: expired, rejected, or approved into an order that was cancelled. */
+    public function canBeRedone(): bool
+    {
+        return match ($this->effectiveStatus()) {
+            QuoteStatus::Expired, QuoteStatus::Rejected => true,
+            QuoteStatus::Approved => ServiceOrder::query()->where('quote_id', $this->id)->where('status', ServiceOrderStatus::Cancelled)->exists(),
+            default => false,
+        };
     }
 
     /** "000042": what is printed on the quote and said over the phone. */

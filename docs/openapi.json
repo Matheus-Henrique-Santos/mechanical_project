@@ -1266,10 +1266,14 @@
             "description": "Veículo do cliente informado."
           },
           "valid_days": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1,
             "maximum": 90,
-            "default": 7
+            "default": 7,
+            "description": "Dias que o cliente tem para responder, contados a partir do envio do orçamento. Nulo ou ausente: 7."
           },
           "notes": {
             "type": "string",

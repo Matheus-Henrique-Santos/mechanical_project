@@ -56,4 +56,9 @@ class QuoteRuleViolation extends DomainException
     {
         return new self('Responda todos os itens: aprovar ou recusar.');
     }
+
+    public static function notRedoable(): self
+    {
+        return new self('Só dá para refazer um orçamento vencido, recusado ou cuja ordem de serviço foi cancelada.');
+    }
 }
