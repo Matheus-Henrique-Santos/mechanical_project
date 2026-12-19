@@ -10,6 +10,7 @@ use App\Models\ServiceOrder;
 use App\Models\ServiceOrderItem;
 use App\Models\ServiceReminder;
 use App\Models\User;
+use App\Models\Vehicle;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -39,6 +40,10 @@ final class ServiceAftercare
             return;
         }
 
+        // The car's last reading: it is what the daily run and the warranties compare with.
+        // The order keeps the one from check-in, which may have been corrected since.
+        $mileage = Vehicle::withoutWorkshopScope()->where('workshop_id', $order->workshop_id)->whereKey($order->vehicle_id)->firstOrFail()->mileage ?? $order->mileage;
+
         $services = Service::withoutWorkshopScope()->where('workshop_id', $order->workshop_id)->whereKey($lines->pluck('service_id')->unique()->all())->get()->keyBy('id');
 
         foreach ($lines as $line) {
@@ -50,12 +55,12 @@ final class ServiceAftercare
             }
 
             $line->warranty_until = $service->warranty_days !== null ? Carbon::instance($day->addDays($service->warranty_days)) : null;
-            $line->warranty_until_km = $service->warranty_km !== null && $order->mileage !== null ? $order->mileage + $service->warranty_km : null;
+            $line->warranty_until_km = $service->warranty_km !== null && $mileage !== null ? $mileage + $service->warranty_km : null;
             $line->save();
         }
 
         foreach ($services as $service) {
-            $this->scheduleRevision($order, $service, $day);
+            $this->scheduleRevision($order, $service, $day, $mileage);
         }
     }
 
@@ -89,7 +94,7 @@ final class ServiceAftercare
         $reminder->refresh();
     }
 
-    private function scheduleRevision(ServiceOrder $order, Service $service, CarbonImmutable $day): void
+    private function scheduleRevision(ServiceOrder $order, Service $service, CarbonImmutable $day, ?int $mileage): void
     {
         if (! $service->hasRevisionInterval()) {
             return;
@@ -97,7 +102,7 @@ final class ServiceAftercare
 
         $dueOn = $service->revision_months !== null ? $day->addMonthsNoOverflow($service->revision_months) : null;
         // Without the odometer at delivery there is nothing to count kilometres from.
-        $dueKm = $service->revision_km !== null && $order->mileage !== null ? $order->mileage + $service->revision_km : null;
+        $dueKm = $service->revision_km !== null && $mileage !== null ? $mileage + $service->revision_km : null;
 
         if ($dueOn === null && $dueKm === null) {
             return;

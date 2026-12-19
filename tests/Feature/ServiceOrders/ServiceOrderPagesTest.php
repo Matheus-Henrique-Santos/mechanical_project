@@ -287,3 +287,69 @@ it('updates the payments card when lines change on the order page', function () 
         ->assertSee(['A receber', 'R$ 380,00'])
         ->assertDontSee('Quitada');
 });
+
+it('reads the odometer at check-in, asking to confirm a lower reading', function () {
+    $this->vehicle->forceFill(['mileage' => 50_000])->save();
+
+    $page = Livewire::test(ServiceOrderBoard::class)
+        ->call('create')
+        ->call('chooseCustomer', $this->customer->id)
+        ->assertSee('Última leitura: 50.000 km')
+        ->set('mileage', '5000')
+        ->call('save')
+        ->assertSee('Confirmo a quilometragem menor');
+
+    expect(ServiceOrder::count())->toBe(0);
+
+    $page->set('mileage', '61000')->call('save')->assertHasNoErrors()->assertRedirect();
+
+    expect(ServiceOrder::sole()->mileage)->toBe(61_000)
+        ->and($this->vehicle->fresh())->mileage->toBe(61_000)->mileage_recorded_at->not->toBeNull();
+});
+
+it('corrects the odometer on the order page until the car is handed back', function () {
+    $this->vehicle->forceFill(['mileage' => 50_000, 'mileage_recorded_at' => '2026-06-01 10:00'])->save();
+    $order = orderWithLabour($this);
+
+    $page = Livewire::test(ServiceOrderDetail::class, ['order' => $order])
+        ->assertSee(['50.000 km', 'O hodômetro não foi lido nesta visita'])
+        ->call('openMileage')
+        ->set('mileage', 'abc')
+        ->call('saveMileage')
+        ->assertHasErrors('mileage')
+        ->set('mileage', '61000')
+        ->call('saveMileage')
+        ->assertSet('notice', 'Quilometragem registrada: 61.000 km.')
+        ->assertDontSee('O hodômetro não foi lido nesta visita')
+        ->call('openMileage')
+        ->set('mileage', '16000')
+        ->call('saveMileage')
+        ->assertSee('Confirmo a quilometragem menor')
+        ->set('confirmDecrease', true)
+        // Another number was not what they confirmed.
+        ->set('mileage', '1600')
+        ->call('saveMileage')
+        ->assertSet('showMileage', true)
+        ->set('mileage', '16000')
+        ->set('confirmDecrease', true)
+        ->call('saveMileage')
+        ->assertSet('showMileage', false);
+
+    expect($order->fresh()?->mileage)->toBe(16_000)->and($this->vehicle->fresh()?->mileage)->toBe(16_000);
+
+    $this->desk->moveTo($order, ServiceOrderStatus::InProgress);
+    $this->desk->moveTo($order, ServiceOrderStatus::Ready);
+    $this->desk->moveTo($order, ServiceOrderStatus::Delivered, withBalance: true);
+
+    $page->call('openMileage')
+        ->set('mileage', '70000')
+        ->call('saveMileage')
+        ->assertSet('problem', 'Esta ordem já foi entregue.');
+
+    expect($this->vehicle->fresh()?->mileage)->toBe(16_000);
+
+    $this->actingAs($this->mechanic);
+    $mine = $this->desk->openWalkIn($this->customer, $this->vehicle->fresh());
+    $this->desk->assign($mine, $this->mechanic);
+    Livewire::test(ServiceOrderDetail::class, ['order' => $mine])->call('openMileage')->assertForbidden();
+});

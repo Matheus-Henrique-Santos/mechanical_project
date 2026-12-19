@@ -4,6 +4,7 @@ namespace App\Livewire\ServiceOrders;
 
 use App\Enums\ServiceOrderStatus;
 use App\Exceptions\BookingRuleViolation;
+use App\Exceptions\MileageWentBackwards;
 use App\Exceptions\ServiceOrderRuleViolation;
 use App\Exceptions\StockRuleViolation;
 use App\Livewire\Concerns\ShowsFeedback;
@@ -48,6 +49,14 @@ class ServiceOrderDetail extends Component
     public bool $showCancel = false;
 
     public string $cancelReason = '';
+
+    public bool $showMileage = false;
+
+    public string $mileage = '';
+
+    public bool $confirmDecrease = false;
+
+    public ?string $mileageWarning = null;
 
     public function mount(): void
     {
@@ -150,10 +159,51 @@ class ServiceOrderDetail extends Component
         $this->showCancel = true;
     }
 
+    public function openMileage(): void
+    {
+        Gate::authorize('manage-service-orders');
+
+        $this->closeModal();
+        $this->showMileage = true;
+    }
+
+    /** A confirmation is about the reading on screen: another number asks again. */
+    public function updatedMileage(): void
+    {
+        $this->reset('confirmDecrease', 'mileageWarning');
+    }
+
+    public function saveMileage(ServiceOrderDesk $desk): void
+    {
+        Gate::authorize('manage-service-orders');
+
+        $this->validate(
+            ['mileage' => ['required', 'integer', 'between:0,2000000']],
+            ['mileage.*' => 'Informe a quilometragem em números inteiros.'],
+        );
+
+        try {
+            $desk->recordMileage($this->order, (int) $this->mileage, $this->confirmDecrease);
+        } catch (MileageWentBackwards $backwards) {
+            $this->mileageWarning = $backwards->getMessage();
+
+            return;
+        } catch (ServiceOrderRuleViolation $violation) {
+            $this->closeModal();
+            $this->complain($violation->getMessage());
+
+            return;
+        }
+
+        $this->closeModal();
+        $this->say('Quilometragem registrada: '.number_format((int) $this->order->mileage, 0, ',', '.').' km.');
+    }
+
     public function closeModal(): void
     {
         $this->showCancel = false;
         $this->cancelReason = '';
+        $this->reset('showMileage', 'mileage', 'confirmDecrease', 'mileageWarning');
         $this->resetErrorBag();
     }
 
@@ -195,6 +245,10 @@ class ServiceOrderDetail extends Component
             // Lines can still come off while the car is in the yard; issued parts go back to the shelf.
             'removable' => $manages && $this->order->status->cancellable(),
             'cancellable' => $manages && $this->order->status->cancellable(),
+            // Until delivery: the reading the warranties and the next revision will count from.
+            'readsMileage' => $manages && ! in_array($this->order->status, [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled], true),
+            'mileageOutdated' => $this->order->vehicle->mileage_recorded_at === null
+                || $this->order->vehicle->mileage_recorded_at->lt($this->order->created_at->copy()->startOfDay()),
             'members' => $manages && ! in_array($this->order->status, [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled], true)
                 ? User::query()->where('workshop_id', $this->order->workshop_id)->whereNull('deactivated_at')->orderBy('name')->get()
                 : collect(),

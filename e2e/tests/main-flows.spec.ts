@@ -155,6 +155,9 @@ test('walk-in order: lines change what is owed, and a car that left owing stays 
     await modal.getByRole('searchbox', { name: 'Cliente' }).fill('Ana');
     await modal.getByRole('button', { name: /Ana Souza/ }).click();
     await selectByText(modal.getByLabel('Veículo'), 'Gol');
+    // Never lower than the reading of an earlier run on the same database.
+    await modal.getByLabel(/Quilometragem na entrada/).fill(String(85_000 + Math.floor((Date.now() - Date.UTC(2026, 11, 1)) / 60_000)));
+    await shot(page, '15-walk-in-check-in');
     await modal.getByRole('button', { name: 'Abrir OS' }).click();
     await expect(page).toHaveURL(/\/ordens\/\d+$/);
     const orderPath = new URL(page.url()).pathname;

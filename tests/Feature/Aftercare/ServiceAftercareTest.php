@@ -1,10 +1,12 @@
 <?php
 
+use App\Aftercare\ReminderDispatcher;
 use App\Aftercare\ServiceAftercare;
 use App\Enums\PaymentMethod;
 use App\Enums\ReminderStatus;
 use App\Enums\ServiceOrderStatus;
 use App\Exceptions\ReminderRuleViolation;
+use App\Livewire\Customers\CustomerProfile;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\ServiceOrder;
@@ -19,6 +21,7 @@ use App\Support\Quantity;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-05 10:00');
@@ -174,3 +177,26 @@ it('keeps reminders consistent in the database', function () {
 it('validates the warranty and revision terms of the catalog in the database', function () {
     expect(fn () => $this->alignment->forceFill(['revision_months' => 0])->save())->toThrow(QueryException::class);
 })->skip(fn () => DB::getDriverName() !== 'pgsql', 'CHECK constraints are PostgreSQL only.');
+
+it('counts from the reading taken while the car was in the shop, not from the stale one', function () {
+    $desk = app(ServiceOrderDesk::class);
+    $order = $desk->openWalkIn($this->customer, $this->vehicle, null, $this->advisor);
+    $desk->addService($order, $this->oilChange, Quantity::fromMilli(1000));
+
+    // The front desk updates the odometer on the customer page, with the order already open.
+    Livewire::test(CustomerProfile::class, ['customer' => $this->customer])
+        ->call('openMileage', $this->vehicle->id)
+        ->set('mileage', '71000')
+        ->call('saveMileage')
+        ->assertHasNoErrors();
+
+    $desk->moveTo($order, ServiceOrderStatus::InProgress);
+    $desk->moveTo($order, ServiceOrderStatus::Ready);
+    $desk->moveTo($order, ServiceOrderStatus::Delivered, withBalance: true);
+
+    expect(ServiceReminder::sole()->due_km)->toBe(81_000)
+        ->and($order->items->first()?->fresh()?->warranty_until_km)->toBe(76_000)
+        ->and(app(ReminderDispatcher::class)->run(Carbon::parse('2026-12-06')))->toBe(['due' => 0, 'notified' => 0]);
+
+    Livewire::test(CustomerProfile::class, ['customer' => $this->customer])->assertSee('Garantias vigentes');
+});

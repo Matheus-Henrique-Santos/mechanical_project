@@ -3,6 +3,7 @@
 namespace App\Livewire\ServiceOrders;
 
 use App\Enums\ServiceOrderStatus;
+use App\Exceptions\MileageWentBackwards;
 use App\Exceptions\ServiceOrderRuleViolation;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\ServiceOrders\Concerns\MovesServiceOrders;
@@ -47,6 +48,12 @@ class ServiceOrderBoard extends Component
 
     public string $complaint = '';
 
+    public string $mileage = '';
+
+    public bool $confirmDecrease = false;
+
+    public ?string $mileageWarning = null;
+
     public function move(ServiceOrderDesk $desk, int $orderId, string $target): void
     {
         $this->moveOrder($desk, $this->visibleOrder($orderId), $target);
@@ -56,7 +63,7 @@ class ServiceOrderBoard extends Component
     {
         Gate::authorize('manage-service-orders');
 
-        $this->reset('customerSearch', 'customerId', 'vehicleId', 'complaint');
+        $this->reset('customerSearch', 'customerId', 'vehicleId', 'complaint', 'mileage', 'confirmDecrease', 'mileageWarning');
         $this->resetErrorBag();
         $this->showModal = true;
     }
@@ -71,6 +78,14 @@ class ServiceOrderBoard extends Component
         $this->vehicleId = $customer->vehicles->count() === 1 ? $customer->vehicles->first()?->id : null;
     }
 
+    /** The warning and its confirmation were about another car or another reading. */
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['vehicleId', 'customerId', 'mileage'], true)) {
+            $this->reset('confirmDecrease', 'mileageWarning');
+        }
+    }
+
     public function save(ServiceOrderDesk $desk): void
     {
         Gate::authorize('manage-service-orders');
@@ -78,10 +93,12 @@ class ServiceOrderBoard extends Component
         $this->validate([
             'customerId' => ['required', 'integer'],
             'vehicleId' => ['required', 'integer'],
+            'mileage' => ['nullable', 'integer', 'between:0,2000000'],
             'complaint' => ['nullable', 'string', 'max:2000'],
         ], [
             'customerId.required' => 'Escolha o cliente.',
             'vehicleId.required' => 'Escolha o veículo.',
+            'mileage.*' => 'Informe a quilometragem em números inteiros.',
             'complaint.max' => 'Use no máximo :max caracteres.',
         ]);
 
@@ -91,7 +108,11 @@ class ServiceOrderBoard extends Component
         $actor = auth()->user();
 
         try {
-            $order = $desk->openWalkIn($customer, $vehicle, $this->complaint, $actor);
+            $order = $desk->openWalkIn($customer, $vehicle, $this->complaint, $actor, trim($this->mileage) === '' ? null : (int) $this->mileage, $this->confirmDecrease);
+        } catch (MileageWentBackwards $backwards) {
+            $this->mileageWarning = $backwards->getMessage();
+
+            return;
         } catch (ServiceOrderRuleViolation $violation) {
             $this->addError('vehicleId', $violation->getMessage());
 
