@@ -202,7 +202,7 @@ test('a car sold to another customer changes owner by its plate', async ({ page 
     const form = page.getByRole('dialog');
     await form.getByLabel('Placa').fill(plate);
     await form.getByLabel('Marca').fill('Renault');
-    await form.getByLabel('Modelo').fill('Sandero');
+    await form.getByLabel('Modelo', { exact: true }).fill('Sandero');
     await form.getByLabel('Quilometragem atual').fill('42000');
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.locator(`[data-plate="${plate}"]`)).toBeVisible();
