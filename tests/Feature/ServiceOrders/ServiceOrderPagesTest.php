@@ -398,3 +398,21 @@ it('corrects the odometer on the order page until the car is handed back', funct
     $this->desk->assign($mine, $this->mechanic);
     Livewire::test(ServiceOrderDetail::class, ['order' => $mine])->call('openMileage')->assertForbidden();
 });
+
+it('forgets the error of an edited field on the board and still runs the board\'s own update rules', function () {
+    Livewire::test(ServiceOrderBoard::class)
+        ->call('create')
+        ->set('mileage', 'muito')
+        ->call('save')
+        ->assertHasErrors(['customerId', 'vehicleId', 'mileage'])
+        ->set('mileage', '42000')
+        ->assertHasNoErrors('mileage')
+        ->assertHasErrors(['customerId', 'vehicleId'])
+        ->call('chooseCustomer', $this->customer->id)
+        ->assertHasErrors('vehicleId')
+        // The board's own updated(): another car clears the reading typed for the previous one.
+        ->set('vehicleId', $this->vehicle->id)
+        ->assertSet('mileage', '')
+        ->assertHasNoErrors(['vehicleId', 'mileage'])
+        ->assertHasErrors('customerId');
+});

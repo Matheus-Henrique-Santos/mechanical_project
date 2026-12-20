@@ -5,6 +5,7 @@ namespace App\Livewire\Quotes;
 use App\Enums\QuoteStatus;
 use App\Exceptions\QuoteRuleViolation;
 use App\Exceptions\ServiceOrderRuleViolation;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Models\Part;
 use App\Models\Quote;
@@ -28,7 +29,7 @@ use Livewire\Component;
  */
 class QuoteEditor extends Component
 {
-    use ShowsFeedback;
+    use ForgetsErrorsOfEditedFields, ShowsFeedback;
 
     #[Locked]
     public Quote $quote;

@@ -4,6 +4,7 @@ namespace App\Livewire\ServiceOrders;
 
 use App\Enums\PaymentMethod;
 use App\Exceptions\PaymentRuleViolation;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Models\Payment;
 use App\Models\ServiceOrder;
@@ -22,7 +23,7 @@ use Livewire\Component;
  */
 class ServiceOrderPayments extends Component
 {
-    use ShowsFeedback;
+    use ForgetsErrorsOfEditedFields, ShowsFeedback;
 
     #[Locked]
     public ServiceOrder $order;

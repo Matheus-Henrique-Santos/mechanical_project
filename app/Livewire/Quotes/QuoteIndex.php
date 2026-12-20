@@ -4,6 +4,7 @@ namespace App\Livewire\Quotes;
 
 use App\Enums\QuoteStatus;
 use App\Exceptions\QuoteRuleViolation;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Models\Customer;
 use App\Models\Quote;
 use App\Models\User;
@@ -23,7 +24,7 @@ use Livewire\WithPagination;
  */
 class QuoteIndex extends Component
 {
-    use WithPagination;
+    use ForgetsErrorsOfEditedFields, WithPagination;
 
     #[Url(as: 'busca', except: '')]
     public string $search = '';
