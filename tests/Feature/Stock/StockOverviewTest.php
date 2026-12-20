@@ -43,6 +43,27 @@ it('shows balances, the shelf value and what is below the minimum', function () 
         ->assertDontSee('Filtro de ar');
 });
 
+it('keeps a deactivated part on the shelf until its last piece leaves', function () {
+    $gone = Part::factory()->for($this->workshop)->inactive()->create(['sku' => 'OLD-1', 'name' => 'Filtro antigo', 'minimum_stock' => '5']);
+    $empty = Part::factory()->for($this->workshop)->inactive()->create(['name' => 'Vela antiga']);
+    $this->actingAs($this->advisor);
+    stockIn($this->part, '4', '60,00');
+    stockIn($gone, '2', '25,00');
+
+    // R$ 240,00 of pads and R$ 50,00 of the old filter: it is still money on the shelf.
+    $page = Livewire::test(StockOverview::class)
+        ->assertSee(['Filtro antigo', 'Fora do catálogo', 'R$ 290,00'])
+        ->assertDontSee($empty->name)
+        ->assertViewHas('summary', fn (array $summary): bool => $summary['below'] === 0);
+
+    $page->set('belowMinimum', true)->assertDontSee('Filtro antigo')->set('belowMinimum', false);
+
+    $page->call('open', 'exit', $gone->id)->set('quantity', '2')->set('reason', 'Devolução ao fornecedor')->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('modal', null)
+        ->assertDontSee('Filtro antigo');
+});
+
 it('receives a purchase from the counter', function () {
     $this->actingAs($this->advisor);
 

@@ -339,6 +339,19 @@ it('reads the odometer at check-in, asking to confirm a lower reading', function
         ->and($this->vehicle->fresh())->mileage->toBe(61_000)->mileage_recorded_at->not->toBeNull();
 });
 
+it('warns on the yard board too when a car leaves without an odometer reading', function () {
+    $this->vehicle->forceFill(['mileage' => 50_000, 'mileage_recorded_at' => '2026-06-01 10:00'])->save();
+    $order = orderWithLabour($this);
+    $desk = app(ServiceOrderDesk::class);
+    $desk->moveTo($order, ServiceOrderStatus::InProgress);
+    $desk->moveTo($order, ServiceOrderStatus::Ready);
+
+    Livewire::test(ServiceOrderBoard::class)->assertSee('O hodômetro não foi lido nesta visita');
+
+    $desk->recordMileage($order, 61_000);
+    Livewire::test(ServiceOrderBoard::class)->assertSee('ao cliente?')->assertDontSee('O hodômetro não foi lido nesta visita');
+});
+
 it('corrects the odometer on the order page until the car is handed back', function () {
     $this->vehicle->forceFill(['mileage' => 50_000, 'mileage_recorded_at' => '2026-06-01 10:00'])->save();
     $order = orderWithLabour($this);

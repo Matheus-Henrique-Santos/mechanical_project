@@ -95,6 +95,19 @@ class Part extends Model
     }
 
     /**
+     * What the stock screen follows: the parts in use and those taken out of the catalog
+     * with pieces still on the shelf (needs withStock()).
+     *
+     * @param  Builder<Part>  $query
+     */
+    public function scopeOnTheShelf(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where('parts.active', true)
+            ->orWhereRaw('COALESCE(stock_levels.balance, 0) <> 0'));
+    }
+
+    /**
      * Only parts whose balance is under the minimum (needs withStock()).
      *
      * @param  Builder<Part>  $query

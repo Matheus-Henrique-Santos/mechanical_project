@@ -20,8 +20,9 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Balances of every active part, derived from the stock ledger, with the counter
- * actions: receive a purchase, take parts out, adjust to a physical count.
+ * Balances of every active part, and of those deactivated with pieces left, derived
+ * from the stock ledger, with the counter actions: receive a purchase, take parts
+ * out, adjust to a physical count.
  */
 class StockOverview extends Component
 {
@@ -133,9 +134,10 @@ class StockOverview extends Component
 
         $parts = Part::query()
             ->withStock()
-            ->where('parts.active', true)
+            ->onTheShelf()
             ->search($this->search)
-            ->when($this->belowMinimum, fn ($query) => $query->belowMinimum())
+            // The minimum is for buying more: it says nothing about a part no longer sold.
+            ->when($this->belowMinimum, fn ($query) => $query->belowMinimum()->where('parts.active', true))
             ->orderBy('parts.name')
             ->orderBy('parts.sku')
             ->paginate(20);
@@ -173,15 +175,15 @@ class StockOverview extends Component
     }
 
     /**
-     * Active parts below their minimum and the value on the shelf, in one aggregate.
+     * Active parts below their minimum and the value of everything on the shelf, in one aggregate.
      *
      * @return array{below: int, value: Money}
      */
     private function summary(): array
     {
         $row = DB::query()
-            ->fromSub(Part::query()->withStock()->where('parts.active', true), 'stock')
-            ->selectRaw('COALESCE(SUM(CASE WHEN stock.stock_balance < stock.minimum_stock THEN 1 ELSE 0 END), 0) AS below')
+            ->fromSub(Part::query()->withStock()->onTheShelf(), 'stock')
+            ->selectRaw('COALESCE(SUM(CASE WHEN stock.active AND stock.stock_balance < stock.minimum_stock THEN 1 ELSE 0 END), 0) AS below')
             ->selectRaw('COALESCE(SUM(ROUND(stock.stock_balance * COALESCE(stock.stock_average_cost, stock.cost))), 0) AS value')
             ->first();
 

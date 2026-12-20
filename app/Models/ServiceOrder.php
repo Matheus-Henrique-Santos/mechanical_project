@@ -126,6 +126,14 @@ class ServiceOrder extends Model
         return $this->items->filter(fn (ServiceOrderItem $item): bool => $item->kind === QuoteItemKind::Part && $item->stock_movement_id === null)->count();
     }
 
+    /** No odometer reading since check-in: warranties and reminders would count from an older one. Needs the vehicle loaded. */
+    public function missesOdometerReading(): bool
+    {
+        $readAt = $this->vehicle->mileage_recorded_at;
+
+        return $readAt === null || $readAt->lt($this->created_at->copy()->startOfDay());
+    }
+
     public function isAssignedTo(User $user): bool
     {
         return $this->mechanic_id !== null && $this->mechanic_id === $user->id;

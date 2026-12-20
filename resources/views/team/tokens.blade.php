@@ -1,5 +1,5 @@
 <x-layouts.app title="Tokens de API">
-    <div class="flex flex-wrap items-end justify-between gap-4">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-sm font-medium text-ink-500">
                 <a href="{{ route('team.index') }}" class="hover:text-ink-800">Equipe</a> / Integrações
@@ -7,9 +7,6 @@
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink-900">Tokens de API</h1>
         </div>
         <p class="max-w-md text-sm text-ink-500">Sistemas e scripts acessam <code class="rounded bg-ink-100 px-1 py-0.5 text-xs">/api/v1</code> com um token. Cada token só vê esta oficina e só faz o que as permissões dele permitem.</p>
-    </div>
-
-    <div class="mt-6">
     </div>
 
     @if (session('plainTextToken'))
