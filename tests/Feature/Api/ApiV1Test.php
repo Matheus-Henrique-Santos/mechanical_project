@@ -205,6 +205,18 @@ describe('service orders', function () {
 });
 
 describe('quotes', function () {
+    it('gives the customer 7 days when valid_days is null', function () {
+        $this->withToken(torqueToken($this->owner, ['quotes:write', 'quotes:read']))
+            ->postJson('/api/v1/quotes', [
+                'customer_id' => $this->bruna->id,
+                'vehicle_id' => $this->argo->id,
+                'valid_days' => null,
+                'items' => [['type' => 'service', 'id' => $this->labour->id, 'quantity' => 1]],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.valid_until', '2026-12-12');
+    });
+
     it('creates a draft quote with lines, discounts and totals', function () {
         $response = $this->withToken(torqueToken($this->owner, ['quotes:write', 'quotes:read']))
             ->postJson('/api/v1/quotes', [

@@ -133,7 +133,6 @@ class QuoteEditor extends Component
         $this->attempt(fn () => $book->send($this->quote), 'Orçamento marcado como enviado. Os valores não mudam mais.');
     }
 
-    /** E-mails the customer the signed link to answer; only while the quote waits for an answer. */
     /** Approved quote → service order with the approved lines. Opening twice lands on the same order. */
     public function openServiceOrder(ServiceOrderDesk $desk): void
     {
@@ -153,6 +152,32 @@ class QuoteEditor extends Component
         $this->redirectRoute('service-orders.show', $order);
     }
 
+    /** Expired, rejected or with its order cancelled → a new draft with the same lines at today's prices. */
+    public function redo(QuoteBook $book): void
+    {
+        Gate::authorize('manage-quotes');
+
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        try {
+            $redone = $book->redo($this->quote, $actor);
+        } catch (QuoteRuleViolation $violation) {
+            $this->complain($violation->getMessage());
+
+            return;
+        }
+
+        session()->flash('status', "Rascunho criado a partir do orçamento {$this->quote->formattedNumber()}, com os preços atuais do catálogo. Confira antes de enviar.");
+
+        if ($redone->leftOut !== []) {
+            session()->flash('error', 'Ficou de fora por não estar mais disponível no catálogo: '.implode(', ', $redone->leftOut).'.');
+        }
+
+        $this->redirectRoute('quotes.show', $redone->quote);
+    }
+
+    /** E-mails the customer the signed link to answer; only while the quote waits for an answer. */
     public function emailLink(): void
     {
         Gate::authorize('manage-quotes');
@@ -203,6 +228,7 @@ class QuoteEditor extends Component
             'approvedTotals' => $this->quote->isAnswered() ? $this->quote->approvedTotals() : null,
             'serviceOrder' => $status === QuoteStatus::Approved ? ServiceOrder::query()->where('quote_id', $this->quote->id)->first() : null,
             'status' => $status,
+            'redoable' => Gate::allows('manage-quotes') && $this->quote->canBeRedone(),
             'options' => $options,
             'approvalUrl' => $approvalUrl,
             'whatsappUrl' => $approvalUrl !== null && $this->quote->customer->phone !== null

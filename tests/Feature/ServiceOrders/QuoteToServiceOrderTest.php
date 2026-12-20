@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
 use App\Quotes\QuoteBook;
+use App\ServiceOrders\ServiceOrderDesk;
 use App\Support\Money;
 use App\Support\Quantity;
 use Livewire\Livewire;
@@ -67,4 +68,29 @@ it('offers no service order before the customer approves', function () {
     Livewire::test(QuoteEditor::class, ['quote' => $this->quote])->assertDontSee('Abrir ordem de serviço');
 
     expect(ServiceOrder::query()->count())->toBe(0);
+});
+
+it('offers to redo a quote only when it can go no further', function () {
+    Livewire::test(QuoteEditor::class, ['quote' => $this->quote])
+        ->assertDontSee('Refazer orçamento')
+        ->call('redo')
+        ->assertNoRedirect();
+
+    answerQuote($this->quote, [$this->labour->id => true, $this->belt->id => true]);
+    $desk = app(ServiceOrderDesk::class);
+    $order = $desk->openFromQuote($this->quote, $this->advisor);
+
+    Livewire::test(QuoteEditor::class, ['quote' => $this->quote->fresh()])->assertDontSee('Refazer orçamento');
+
+    // Cancelled by mistake: the approved quote never opens another order, a new quote does.
+    $desk->cancel($order, 'Aberta por engano', $this->advisor);
+
+    Livewire::test(QuoteEditor::class, ['quote' => $this->quote->fresh()])
+        ->assertSee(['Ordem de serviço cancelada', 'Refazer orçamento'])
+        ->call('redo')
+        ->assertRedirect(route('quotes.show', Quote::query()->latest('number')->first()));
+
+    $this->get(route('quotes.show', Quote::query()->latest('number')->first()))
+        ->assertOk()
+        ->assertSee(['Rascunho criado a partir do orçamento 000001', 'Troca de correia', 'Correia dentada', '7 dias a partir do envio']);
 });

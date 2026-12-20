@@ -92,7 +92,11 @@ final class QuoteBook
         });
     }
 
-    /** Draft → sent. Prices are frozen from here on. */
+    /**
+     * Draft → sent. Prices are frozen from here on and the validity starts to count:
+     * a draft that waited a week for a supplier's price still gives the customer all
+     * the days promised.
+     */
     public function send(Quote $quote): void
     {
         $this->editDraft($quote, function (Quote $locked): void {
@@ -100,6 +104,7 @@ final class QuoteBook
                 throw QuoteRuleViolation::empty();
             }
 
+            $locked->valid_until = Carbon::today()->addDays($locked->validityDays());
             $locked->status = QuoteStatus::Sent;
             $locked->sent_at = Carbon::now();
             $locked->save();
@@ -156,6 +161,59 @@ final class QuoteBook
         $quote->refresh()->load('items');
 
         return $answered;
+    }
+
+    /**
+     * A new draft with the same lines at today's catalog prices, for a quote that can go
+     * no further (expired, rejected, or approved into an order that was cancelled). The
+     * old quote stays as it is. Lines no longer sold are left out and reported; discounts
+     * are kept as far as the new prices allow.
+     */
+    public function redo(Quote $quote, ?User $actor = null): RedoneQuote
+    {
+        if (! $quote->canBeRedone()) {
+            throw QuoteRuleViolation::notRedoable();
+        }
+
+        return DB::transaction(function () use ($quote, $actor): RedoneQuote {
+            $quote->loadMissing(['customer', 'vehicle', 'items']);
+            $draft = $this->open($quote->customer, $quote->vehicle, $quote->validityDays(), $actor, $quote->notes);
+            $leftOut = [];
+
+            foreach ($quote->items as $item) {
+                $part = $item->part_id !== null ? Part::query()->find($item->part_id) : null;
+                $service = $item->service_id !== null ? Service::query()->find($item->service_id) : null;
+                $catalog = $part ?? $service;
+
+                if ($catalog === null) {
+                    $leftOut[] = $item->description;
+
+                    continue;
+                }
+
+                $discount = self::atMost($item->discount, $item->quantity->times($catalog->price));
+
+                try {
+                    $catalog instanceof Part
+                        ? $this->addPart($draft, $catalog, $item->quantity, $discount)
+                        : $this->addService($draft, $catalog, $item->quantity, $discount);
+                } catch (QuoteRuleViolation) {
+                    // Deactivated since, or a unit that no longer takes fractions.
+                    $leftOut[] = $item->description;
+                }
+            }
+
+            if (! $quote->discount->isZero()) {
+                $this->setDiscount($draft, self::atMost($quote->discount, $draft->totals()->subtotal()));
+            }
+
+            return new RedoneQuote($draft->load('items'), $leftOut);
+        });
+    }
+
+    private static function atMost(Money $amount, Money $limit): Money
+    {
+        return $amount->cents > $limit->cents ? $limit : $amount;
     }
 
     private function addLine(Quote $quote, QuoteItemKind $kind, int $catalogId, string $description, Quantity $quantity, Money $unitPrice, Money $discount): QuoteItem

@@ -130,3 +130,53 @@ it('reads a sent quote past its validity as expired', function () {
     expect($quote->effectiveStatus(Carbon::parse('2026-12-01')))->toBe(QuoteStatus::Sent)
         ->and($quote->effectiveStatus(Carbon::parse('2026-12-02')))->toBe(QuoteStatus::Expired);
 });
+
+it('counts the validity from the day the quote is sent', function () {
+    $quote = $this->book->open($this->customer, $this->vehicle, 7);
+    $this->book->addService($quote, Service::factory()->for($this->workshop)->create(), Quantity::fromMilli(1000), Money::zero());
+
+    // The draft waited ten days for a supplier's price: longer than its own validity.
+    Carbon::setTestNow('2026-12-15 16:00');
+    $this->book->send($quote);
+
+    expect($quote->valid_until->toDateString())->toBe('2026-12-22')
+        ->and($quote->effectiveStatus())->toBe(QuoteStatus::Sent);
+
+    // Redone much later, it promises the same 7 days again, not the time it waited.
+    Carbon::setTestNow('2027-01-10 09:00');
+    $redone = $this->book->redo($quote)->quote;
+
+    expect($redone->validityLabel())->toBe('7 dias a partir do envio')
+        ->and($redone->valid_until->toDateString())->toBe('2027-01-17');
+});
+
+it('redoes an expired quote at the current prices, leaving out what is no longer sold', function () {
+    $quote = $this->book->open($this->customer, $this->vehicle, 7, notes: 'Cliente pediu peça original');
+    $labour = Service::factory()->for($this->workshop)->create(['name' => 'Alinhamento', 'price' => Money::parse('120,00')]);
+    $pads = Part::factory()->for($this->workshop)->create(['sku' => 'PSL-90', 'name' => 'Pastilha', 'price' => Money::parse('90,00')]);
+    $gone = Part::factory()->for($this->workshop)->create(['sku' => 'OLD-1', 'name' => 'Filtro antigo', 'price' => Money::parse('30,00')]);
+    $this->book->addService($quote, $labour, Quantity::fromMilli(1000), Money::parse('110,00'));
+    $this->book->addPart($quote, $pads, Quantity::fromMilli(2000), Money::zero());
+    $this->book->addPart($quote, $gone, Quantity::fromMilli(1000), Money::zero());
+    $this->book->setDiscount($quote, Money::parse('15,00'));
+    $this->book->send($quote);
+
+    expect(fn () => $this->book->redo($quote))->toThrow(QuoteRuleViolation::class, 'vencido');
+
+    $labour->update(['price' => Money::parse('100,00')]);
+    $pads->update(['price' => Money::parse('99,00')]);
+    $gone->update(['active' => false]);
+    Carbon::setTestNow('2027-01-10 09:00');
+
+    $redone = $this->book->redo($quote);
+
+    // Labour now costs less than its discount: the line goes to zero, never below.
+    expect($redone->leftOut)->toBe(['Filtro antigo (OLD-1)'])
+        ->and($redone->quote->status)->toBe(QuoteStatus::Draft)
+        ->and($redone->quote->number)->toBe(2)
+        ->and($redone->quote->notes)->toBe('Cliente pediu peça original')
+        ->and($redone->quote->valid_until->toDateString())->toBe('2027-01-17')
+        ->and($redone->quote->items->pluck('description')->all())->toBe(['Alinhamento', 'Pastilha (PSL-90)'])
+        ->and($redone->quote->totals()->total()->cents)->toBe(19800 - 1500)
+        ->and($quote->fresh()?->effectiveStatus())->toBe(QuoteStatus::Expired);
+});
