@@ -52,7 +52,12 @@ class VehicleForm extends Form
         $this->validate();
 
         $vehicle = $this->vehicle ?? new Vehicle;
-        $vehicle->customer()->associate($owner);
+
+        // Only a new one: an edit left open must not bring back a car transferred meanwhile.
+        if ($this->vehicle === null) {
+            $vehicle->customer()->associate($owner);
+        }
+
         $vehicle->setPlate($this->plate);
         $vehicle->fill([
             'brand' => $this->brand,
@@ -68,6 +73,17 @@ class VehicleForm extends Form
         $vehicle->save();
 
         return $vehicle;
+    }
+
+    /** The car with this plate, when it is registered under another customer of the workshop. */
+    public function registeredUnderAnother(Customer $customer): ?Vehicle
+    {
+        $key = LicensePlate::tryFrom($this->plate)?->toMercosul()->value;
+
+        return $key === null ? null : Vehicle::query()
+            ->where('plate_key', $key)
+            ->where('customer_id', '!=', $customer->id)
+            ->first();
     }
 
     /**

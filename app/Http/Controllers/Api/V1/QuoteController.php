@@ -45,7 +45,12 @@ class QuoteController extends ApiController
             $customer = Customer::query()->findOrFail($request->integer('customer_id'));
             $vehicle = Vehicle::query()->findOrFail($request->integer('vehicle_id'));
 
-            $quote = $book->open($customer, $vehicle, (int) ($request->validated('valid_days') ?? 7), $actor, is_string($notes) ? $notes : null);
+            try {
+                $quote = $book->open($customer, $vehicle, (int) ($request->validated('valid_days') ?? 7), $actor, is_string($notes) ? $notes : null);
+            } catch (QuoteRuleViolation $violation) {
+                // Transferred to another customer after the request was validated.
+                throw ValidationException::withMessages(['vehicle_id' => $violation->getMessage()]);
+            }
 
             foreach ($items as $index => $item) {
                 $quantity = Quantity::fromDecimal((string) $item['quantity']);

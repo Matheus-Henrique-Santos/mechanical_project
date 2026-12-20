@@ -27,12 +27,13 @@ final class QuoteBook
 {
     public function open(Customer $customer, Vehicle $vehicle, int $validDays, ?User $actor = null, ?string $notes = null): Quote
     {
-        if ($vehicle->customer_id !== $customer->id) {
-            throw QuoteRuleViolation::vehicleOfAnotherCustomer();
-        }
-
         return DB::transaction(function () use ($customer, $vehicle, $validDays, $actor, $notes): Quote {
             $workshop = Workshop::query()->whereKey($customer->workshop_id)->lockForUpdate()->firstOrFail();
+
+            if (! $vehicle->stillBelongsTo($customer)) {
+                throw QuoteRuleViolation::vehicleOfAnotherCustomer();
+            }
+
             $workshop->last_quote_number++;
             $workshop->save();
 
@@ -102,6 +103,13 @@ final class QuoteBook
         $this->editDraft($quote, function (Quote $locked): void {
             if ($locked->items->isEmpty()) {
                 throw QuoteRuleViolation::empty();
+            }
+
+            // A draft does not hold the car: it may have been sold since.
+            Workshop::query()->whereKey($locked->workshop_id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->vehicle->stillBelongsTo($locked->customer)) {
+                throw QuoteRuleViolation::vehicleChangedOwner();
             }
 
             $locked->valid_until = Carbon::today()->addDays($locked->validityDays());

@@ -22,6 +22,11 @@ class QuoteRuleViolation extends DomainException
         return new self("\"{$description}\" está desativado no catálogo.");
     }
 
+    public static function vehicleChangedOwner(): self
+    {
+        return new self('Este carro foi transferido para outro cliente. Abra um orçamento novo na ficha do dono atual.');
+    }
+
     public static function discountAboveLine(): self
     {
         return new self('O desconto não pode passar do valor do item.');

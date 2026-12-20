@@ -25,6 +25,8 @@ final class ServiceAftercare
     /** Days a reminder can be pushed back in one go. */
     public const SNOOZE_OPTIONS = [7, 15, 30, 60];
 
+    public function __construct(private readonly ReminderNotices $notices) {}
+
     /**
      * Freezes the warranty of the service lines with the catalog terms of the delivery
      * day and schedules the revisions. Called by the service order desk inside the
@@ -92,6 +94,27 @@ final class ServiceAftercare
         });
 
         $reminder->refresh();
+    }
+
+    /**
+     * The car has a new owner: the reminders still pending are now about them, who
+     * hears about each one even if the previous owner had already been told.
+     */
+    public function handOver(Vehicle $vehicle): void
+    {
+        $pending = ServiceReminder::withoutWorkshopScope()
+            ->where('workshop_id', $vehicle->workshop_id)
+            ->where('vehicle_id', $vehicle->id)
+            ->where('status', ReminderStatus::Pending->value)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($pending as $reminder) {
+            $reminder->customer_id = $vehicle->customer_id;
+            $reminder->save();
+        }
+
+        $this->notices->retire($pending->modelKeys());
     }
 
     private function scheduleRevision(ServiceOrder $order, Service $service, CarbonImmutable $day, ?int $mileage): void

@@ -176,6 +176,19 @@
                     @endif
                 </div>
 
+                @if ($transferable)
+                    <section class="rounded-2xl border border-ink-200 bg-ink-50 p-4 text-sm" aria-labelledby="transfer-title">
+                        <h3 id="transfer-title" class="font-semibold text-ink-900">O carro mudou de dono?</h3>
+                        <p class="mt-1 text-ink-600">{{ $transferable->brand }} {{ $transferable->model }}, placa {{ $transferable->licensePlate()->formatted() }}, está com <a href="{{ route('customers.show', $transferable->customer) }}" class="font-medium text-brand-700 hover:underline">{{ $transferable->customer->name }}</a>. Ao transferir, a quilometragem, as garantias e os próximos lembretes vêm junto; os orçamentos e as ordens antigas continuam com quem pediu.</p>
+                        @if ($transferProblem)
+                            <p role="alert" class="mt-3 font-medium text-danger-700">{{ $transferProblem }}</p>
+                        @endif
+                        <x-button variant="secondary" class="mt-3 max-w-full" wire:click="transferVehicle" wire:loading.attr="disabled" wire:target="transferVehicle">
+                            <span class="truncate">Transferir para {{ $customer->name }}</span>
+                        </x-button>
+                    </section>
+                @endif
+
                 <div class="flex justify-end gap-2 pt-2">
                     <x-button variant="secondary" wire:click="closeModal">Cancelar</x-button>
                     <x-button type="submit" wire:loading.attr="disabled" wire:target="saveVehicle">Salvar</x-button>

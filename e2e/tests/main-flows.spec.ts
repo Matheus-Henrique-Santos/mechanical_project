@@ -188,6 +188,45 @@ test('walk-in order: lines change what is owed, and a car that left owing stays 
     await shot(page, '17-orders-search');
 });
 
+test('a car sold to another customer changes owner by its plate', async ({ page }) => {
+    await signIn(page);
+    // A plate per run (ABC1D23 spelling), since a PC keeps its database.
+    const [a, b, c, d, e, f] = [...SUFFIX].map(Number);
+    const letter = (digit: number): string => String.fromCharCode(65 + digit);
+    const plate = `V${letter(a)}${letter(b)}${c}${letter(d)}${e}${f}`;
+
+    await page.goto('/clientes');
+    await page.getByLabel('Buscar cliente').fill(CUSTOMER);
+    await page.getByRole('link', { name: CUSTOMER }).click();
+    await page.getByRole('button', { name: 'Novo veículo' }).click();
+    const form = page.getByRole('dialog');
+    await form.getByLabel('Placa').fill(plate);
+    await form.getByLabel('Marca').fill('Renault');
+    await form.getByLabel('Modelo', { exact: true }).fill('Sandero');
+    await form.getByLabel('Quilometragem atual').fill('42000');
+    await form.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.locator(`[data-plate="${plate}"]`)).toBeVisible();
+
+    // The buyer, new at the shop, brings the same car.
+    await page.goto('/clientes');
+    await page.getByRole('button', { name: 'Novo cliente' }).click();
+    await form.getByLabel('Nome').fill(`Comprador E2E ${SUFFIX}`);
+    await form.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByText('Nenhum veículo cadastrado')).toBeVisible();
+    await page.getByRole('button', { name: 'Novo veículo' }).click();
+    await form.getByLabel('Placa').fill(plate);
+    await form.getByRole('button', { name: 'Salvar' }).click();
+    const offer = form.getByRole('region', { name: 'O carro mudou de dono?' });
+    await expect(offer).toContainText(CUSTOMER);
+    await shot(page, '18-vehicle-transfer-offer');
+
+    await offer.getByRole('button', { name: /^Transferir para Comprador/ }).click();
+    await expect(form).toBeHidden();
+    await expect(page.locator(`[data-plate="${plate}"]`)).toBeVisible();
+    await expect(page.getByText('42.000 km')).toBeVisible();
+    await shot(page, '19-vehicle-transferred');
+});
+
 test('issues an API token on screen and the API honours its permissions', async ({ page, request }) => {
     await signIn(page);
     await page.goto('/equipe/tokens');
