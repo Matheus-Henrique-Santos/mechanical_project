@@ -1,6 +1,6 @@
 @props([
-    'status' => session('status'),
-    'error' => session('error'),
+    'status' => null,
+    'error' => null,
 ])
 
 @if ($status)

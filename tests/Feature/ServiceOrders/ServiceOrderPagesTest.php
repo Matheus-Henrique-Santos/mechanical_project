@@ -240,14 +240,46 @@ it('keeps an order delivered with a balance within reach on the following days',
         ->assertSeeInOrder(['Entregues com saldo a receber', 'OS 000001', 'A receber R$ 300,00'])
         ->assertDontSee('Entregues hoje')
         ->set('search', 'ABC1D23')
-        ->assertSee(['Entregues e canceladas', 'Entregue em 05/12/2026']);
+        // Once on the page, in the list that says what is owed.
+        ->assertSee('Entregue em 05/12/2026')
+        ->assertDontSee(['Entregues e canceladas', 'Nenhum carro aqui']);
 
     Livewire::test(ServiceOrderPayments::class, ['order' => $order])
         ->call('openReceive')
         ->call('receive')
         ->assertHasNoErrors();
 
-    Livewire::test(ServiceOrderBoard::class)->assertDontSee('Entregues com saldo a receber');
+    Livewire::test(ServiceOrderBoard::class)
+        ->assertDontSee('Entregues com saldo a receber')
+        ->set('search', 'ABC1D23')
+        ->assertSee(['Entregues e canceladas', 'OS 000001']);
+});
+
+it('says when a search finds nothing', function () {
+    orderWithLabour($this);
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->set('search', 'ZZZ')
+        ->assertSee('Nenhuma OS encontrada')
+        ->assertDontSee('Nenhum carro aqui')
+        ->set('search', '')
+        ->assertDontSee('Nenhuma OS encontrada')
+        ->assertSee('OS 000001');
+});
+
+it('forgets the odometer typed for another car', function () {
+    $second = Vehicle::factory()->for($this->customer)->create(['plate' => 'XYZ9K88', 'mileage' => 10_000]);
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->call('create')
+        ->call('chooseCustomer', $this->customer->id)
+        ->set('vehicleId', $this->vehicle->id)
+        ->set('mileage', '2000001')
+        ->call('save')
+        ->assertHasErrors(['mileage' => 'between'])
+        ->assertSee('de 0 a 2.000.000 km')
+        ->set('vehicleId', $second->id)
+        ->assertSet('mileage', '');
 });
 
 it('shows mechanics neither the balances nor the closed orders of others', function () {

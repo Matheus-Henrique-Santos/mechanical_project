@@ -185,7 +185,6 @@ test('walk-in order: lines change what is owed, and a car that left owing stays 
     await expect(owing).toBeHidden();
     await search.fill(orderNumber);
     await expect(owing.locator(`a[href$="${orderPath}"]`)).toContainText('A receber');
-    await expect(page.getByRole('region', { name: 'Entregues e canceladas' }).locator(`a[href$="${orderPath}"]`)).toBeVisible();
     await shot(page, '17-orders-search');
 });
 
@@ -243,6 +242,18 @@ test('every screen fits a phone without sideways scrolling', async ({ browser })
     const customerName = page.locator('[data-quote-customer] p').first();
     await expect(customerName).toHaveText('Ana Souza');
     expect(await customerName.evaluate((el) => el.scrollWidth <= el.clientWidth), 'customer name is cut').toBe(true);
+
+    // The customer's latest orders keep the car and its plate in full on narrow phones.
+    await page.goto('/clientes');
+    await page.getByRole('link', { name: /Ana Souza/ }).first().click();
+    const orderVehicle = page.locator('[data-order-vehicle]').first();
+    for (const width of [390, 412]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(orderVehicle).toContainText('ABC1D23');
+        expect(await orderVehicle.evaluate((el) => el.scrollWidth <= el.clientWidth), `plate is cut at ${width}px`).toBe(true);
+    }
+    await shot(page, '31-phone-customer-orders');
+    await page.setViewportSize({ width: 390, height: 844 });
 
     // The agenda shows one day at a time, and the tab strip keeps the current page's tab in view.
     await page.goto('/agenda');

@@ -10,7 +10,6 @@
     </div>
 
     <div class="mt-6">
-        <x-flash />
     </div>
 
     @if (session('plainTextToken'))
