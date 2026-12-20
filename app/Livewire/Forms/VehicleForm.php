@@ -52,7 +52,12 @@ class VehicleForm extends Form
         $this->validate();
 
         $vehicle = $this->vehicle ?? new Vehicle;
-        $vehicle->customer()->associate($owner);
+
+        // Only a new one: an edit left open must not bring back a car transferred meanwhile.
+        if ($this->vehicle === null) {
+            $vehicle->customer()->associate($owner);
+        }
+
         $vehicle->setPlate($this->plate);
         $vehicle->fill([
             'brand' => $this->brand,

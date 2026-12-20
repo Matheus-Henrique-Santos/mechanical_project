@@ -19,8 +19,10 @@ use App\Quotes\QuoteBook;
 use App\ServiceOrders\ServiceOrderDesk;
 use App\Support\Money;
 use App\Support\Quantity;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -127,12 +129,10 @@ it('waits for a quote the previous owner may still approve or turn into an order
     $transfers = app(VehicleTransfer::class);
     $book = app(QuoteBook::class);
     $quote = quoteFor($this, $this->seller);
-    $pending = 'O orçamento 000001 deste carro está em aberto com Rita Lopes até 12/12/2026. Transfira depois da resposta ou do vencimento.';
-
-    expect(fn () => $transfers->transfer($this->car, $this->buyer))->toThrow(VehicleTransferRefused::class, $pending);
 
     $book->send($quote);
-    expect(fn () => $transfers->transfer($this->car, $this->buyer))->toThrow(VehicleTransferRefused::class, $pending);
+    expect(fn () => $transfers->transfer($this->car, $this->buyer))
+        ->toThrow(VehicleTransferRefused::class, 'O orçamento 000001 deste carro aguarda a resposta de Rita Lopes até 12/12/2026. Transfira depois da resposta ou do vencimento.');
 
     $book->answer($quote, [$quote->items->sole()->id => true], null, null);
     expect(fn () => $transfers->transfer($this->car, $this->buyer))->toThrow(VehicleTransferRefused::class, 'Rita Lopes aprovou o orçamento 000001');
@@ -145,7 +145,7 @@ it('waits for a quote the previous owner may still approve or turn into an order
         ->and($quote->fresh()->customer_id)->toBe($this->seller->id);
 });
 
-it('is not held by a quote that expired, which cannot come back for who sold the car', function () {
+it('is not held by a draft or an expired quote, which cannot come back for who sold the car', function () {
     $draft = quoteFor($this, $this->seller);
     $sent = quoteFor($this, $this->seller);
     $book = app(QuoteBook::class);
@@ -169,6 +169,58 @@ it('opens nothing for the previous owner from a screen loaded before the transfe
         ->and(fn () => app(ServiceOrderDesk::class)->openWalkIn($this->seller, $stale, null, $this->advisor, 70_000))->toThrow(ServiceOrderRuleViolation::class)
         ->and($this->car->fresh()->mileage)->toBe(60_000)
         ->and($this->workshop->fresh()->last_quote_number)->toBe(0);
+});
+
+it('does not bring the car back when an edit left open is saved', function () {
+    $page = Livewire::test(CustomerProfile::class, ['customer' => $this->seller])
+        ->call('editVehicle', $this->car->id)
+        ->set('vehicleForm.color', 'Verde-limão');
+    app(VehicleTransfer::class)->transfer($this->car, $this->buyer);
+
+    $page->call('saveVehicle')
+        ->assertSet('modal', null)
+        ->assertSee('Este carro foi transferido para outro cliente enquanto você editava.');
+
+    expect($this->car->fresh())->customer_id->toBe($this->buyer->id)->color->not->toBe('Verde-limão');
+});
+
+it('sends to notifica-api with a key of its own for each owner, the same through the retries', function () {
+    config(['reminders.driver' => 'notifica-api', 'reminders.notifica_api.url' => 'https://notifica.test', 'reminders.notifica_api.key' => 'nt_test']);
+    $keys = [];
+    Http::fake(function (Request $request) use (&$keys) {
+        $keys[] = [$request->header('Idempotency-Key')[0], $request['to']];
+
+        return Http::response(['id' => 'ntf_1'], 202);
+    });
+    oilChangeFor($this, $this->seller);
+
+    Carbon::setTestNow('2027-06-05 08:00');
+    $this->artisan('reminders:send')->assertSuccessful();
+    app(VehicleTransfer::class)->transfer($this->car, $this->buyer);
+    $this->artisan('reminders:send')->assertSuccessful();
+    app(VehicleTransfer::class)->transfer($this->car, $this->seller);
+    $this->artisan('reminders:send')->assertSuccessful();
+
+    expect(array_column($keys, 1))->toBe(['rita@example.com', 'bruno@example.com', 'rita@example.com'])
+        ->and(array_unique(array_column($keys, 0)))->toHaveCount(3);
+});
+
+it('tells the new owner when the car is sold while the daily run is on its way', function () {
+    oilChangeFor($this, $this->seller);
+    Carbon::setTestNow('2027-06-05 08:00');
+
+    // The run marks the reminder as due after loading the batch: the sale happens right there.
+    $sold = false;
+    DB::listen(function ($query) use (&$sold) {
+        if (! $sold && str_contains($query->sql, 'became_due_at') && str_starts_with(strtolower($query->sql), 'update')) {
+            $sold = true;
+            app(VehicleTransfer::class)->transfer($this->car, $this->buyer);
+        }
+    });
+    $this->artisan('reminders:send')->assertSuccessful();
+
+    expect($sold)->toBeTrue()
+        ->and(DB::table('reminder_notifications')->pluck('recipient')->all())->toBe(['bruno@example.com']);
 });
 
 it('hands the pending reminders over, telling the new owner even if the previous one already knew', function () {
