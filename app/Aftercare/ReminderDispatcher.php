@@ -15,11 +15,12 @@ use Illuminate\Support\Facades\DB;
  * by the vehicle's current mileage) and tells the customer by e-mail or WhatsApp
  * (see App\Aftercare\Channels). A row per reminder, channel and due target is
  * reserved before sending, so running twice, two servers or a retry never send the
- * same reminder twice; snoozing earns one new message.
+ * same reminder twice; snoozing earns one new message, and a message that could not
+ * be delivered is tried again on the next days (see ReminderNotices).
  */
 final class ReminderDispatcher
 {
-    public function __construct(private readonly ReminderChannels $channels) {}
+    public function __construct(private readonly ReminderChannels $channels, private readonly ReminderNotices $notices) {}
 
     /**
      * @return array{due: int, notified: int}
@@ -67,16 +68,9 @@ final class ReminderDispatcher
         [$channel, $recipient] = $route;
 
         return DB::transaction(function () use ($reminder, $workshop, $channel, $recipient): bool {
-            $reserved = DB::table('reminder_notifications')->insertOrIgnore([
-                'workshop_id' => $reminder->workshop_id,
-                'service_reminder_id' => $reminder->id,
-                'channel' => $channel->key(),
-                'due_key' => $reminder->dueKey(),
-                'recipient' => $recipient,
-                'sent_at' => now(),
-            ]);
+            $ticket = $this->notices->reserve($reminder, $channel->key(), $recipient);
 
-            if ($reserved === 0) {
+            if ($ticket === null) {
                 return false;
             }
 
@@ -91,6 +85,7 @@ final class ReminderDispatcher
                 vehicle: "{$vehicle->brand} {$vehicle->model} ({$vehicle->licensePlate()->formatted()})",
                 reason: $reminder->reason,
                 due: $reminder->dueDescription(),
+                ticket: $ticket,
             ), $recipient);
 
             return true;

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Aftercare;
 
+use App\Aftercare\ReminderNotices;
 use App\Aftercare\ServiceAftercare;
 use App\Enums\ReminderStatus;
 use App\Exceptions\ReminderRuleViolation;
@@ -94,12 +95,15 @@ class ReminderBoard extends Component
             default => $query->dueBy($today->copy()->addDays(self::WINDOW_DAYS), ServiceReminder::KM_HEADS_UP),
         };
 
+        $reminders = $query
+            ->orderByRaw('service_reminders.due_on IS NULL, service_reminders.due_on')
+            ->orderBy('service_reminders.due_km')
+            ->orderBy('service_reminders.id')
+            ->paginate(20);
+
         return view('livewire.aftercare.reminder-board', [
-            'reminders' => $query
-                ->orderByRaw('service_reminders.due_on IS NULL, service_reminders.due_on')
-                ->orderBy('service_reminders.due_km')
-                ->orderBy('service_reminders.id')
-                ->paginate(20),
+            'reminders' => $reminders,
+            'notices' => app(ReminderNotices::class)->latestFor($reminders->getCollection()),
             'today' => $today,
             'snoozeOptions' => ServiceAftercare::SNOOZE_OPTIONS,
         ]);

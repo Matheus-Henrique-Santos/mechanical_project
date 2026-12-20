@@ -22,6 +22,7 @@ final class MailReminderChannel implements ReminderChannel
             vehicle: $message->vehicle,
             reason: $message->reason,
             due: $message->due,
+            ticket: $message->ticket,
         ));
     }
 }

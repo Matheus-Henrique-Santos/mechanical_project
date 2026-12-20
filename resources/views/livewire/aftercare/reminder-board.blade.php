@@ -56,6 +56,9 @@
                             @endif
                             · OS {{ $reminder->serviceOrder->formattedNumber() }}
                         </p>
+                        @if ($notice = $notices[$reminder->id] ?? null)
+                            <p @class(['mt-1 text-xs', 'font-medium text-danger-700' => $notice->failed, 'text-ink-500' => ! $notice->failed])>{{ $notice->description() }}</p>
+                        @endif
                         @if (! $reminder->customer->email)
                             <p class="mt-1 text-xs font-medium text-accent-700">Cliente sem e-mail: avise por telefone{{ $reminder->customer->phone ? ' ('.$reminder->customer->formattedPhone().')' : '' }}.</p>
                         @endif

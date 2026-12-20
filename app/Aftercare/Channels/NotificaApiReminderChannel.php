@@ -26,6 +26,6 @@ final readonly class NotificaApiReminderChannel implements ReminderChannel
             'template' => (string) config('reminders.notifica_api.template'),
             'data' => $message->toArray(),
             'dedupe_key' => $message->dedupeKey.':'.$this->channel,
-        ])->afterCommit();
+        ], $message->ticket)->afterCommit();
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Aftercare\ReminderNotices;
+use App\Aftercare\ReminderTicket;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -10,6 +12,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 /**
  * POST /v1/messages on notifica-api. Connection errors and 5xx are retried with
@@ -31,10 +34,23 @@ class SendNotificaMessage implements ShouldQueue
     /**
      * @param  array{channel: string, to: string, template: string, data: array<string, string|null>, dedupe_key: string}  $payload
      */
-    public function __construct(public readonly array $payload) {}
+    public function __construct(public readonly array $payload, public readonly ?ReminderTicket $ticket = null) {}
+
+    /** Given up on: the next daily run sends it again, under the same Idempotency-Key. */
+    public function failed(?Throwable $exception): void
+    {
+        // isset: a job queued by an older release has no such property.
+        if (isset($this->ticket)) {
+            app(ReminderNotices::class)->markFailed($this->ticket);
+        }
+    }
 
     public function handle(): void
     {
+        if (isset($this->ticket) && ! app(ReminderNotices::class)->stillValid($this->ticket)) {
+            return;
+        }
+
         try {
             $response = Http::baseUrl((string) config('reminders.notifica_api.url'))
                 ->withToken((string) config('reminders.notifica_api.key'))

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Concerns\KeepsTrying;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,7 +15,7 @@ use Illuminate\Notifications\Notification;
  */
 class TeamInvitation extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use KeepsTrying, Queueable;
 
     public function __construct(
         public readonly string $acceptUrl,

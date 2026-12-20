@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Concerns\KeepsTrying;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,7 +14,7 @@ use Illuminate\Notifications\Notification;
  */
 class QuoteAnswered extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use KeepsTrying, Queueable;
 
     public function __construct(
         public readonly string $quoteNumber,
