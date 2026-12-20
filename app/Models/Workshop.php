@@ -50,6 +50,16 @@ class Workshop extends Model
     }
 
     /**
+     * Takes the workshop's row until the transaction ends: whoever hands out a number or
+     * changes who owns a car goes one at a time. FOR NO KEY UPDATE, because FOR UPDATE would
+     * also hold every new row that only points to the workshop (audit entries, payments).
+     */
+    public static function hold(int $id): self
+    {
+        return self::query()->whereKey($id)->lock('for no key update')->firstOrFail();
+    }
+
+    /**
      * @return HasMany<User, $this>
      */
     public function users(): HasMany

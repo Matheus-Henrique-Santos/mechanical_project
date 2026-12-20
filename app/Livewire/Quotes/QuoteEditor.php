@@ -45,8 +45,11 @@ class QuoteEditor extends Component
 
     public string $discount = '';
 
+    public string $validDays = '';
+
     public function mount(): void
     {
+        $this->validDays = (string) $this->quote->valid_days;
         $this->discount = $this->quote->discount->isZero() ? '' : $this->quote->discount->toInput();
     }
 
@@ -124,6 +127,23 @@ class QuoteEditor extends Component
 
         $this->resetErrorBag('discount');
         $this->say($discount->isZero() ? 'Desconto retirado.' : 'Desconto aplicado.');
+    }
+
+    public function changeValidity(QuoteBook $book): void
+    {
+        Gate::authorize('manage-quotes');
+
+        try {
+            // Anything that is not a whole number is out of range too.
+            $book->setValidity($this->quote, (int) filter_var($this->validDays, FILTER_VALIDATE_INT));
+        } catch (QuoteRuleViolation $violation) {
+            $this->addError('validDays', $violation->getMessage());
+
+            return;
+        }
+
+        $this->resetErrorBag('validDays');
+        $this->say("Validade alterada: {$this->quote->validityLabel()}.");
     }
 
     public function send(QuoteBook $book): void

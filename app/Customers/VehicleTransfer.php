@@ -31,7 +31,7 @@ final class VehicleTransfer
         DB::transaction(function () use ($vehicle, $newOwner): void {
             // The lock that opening and sending quotes and opening orders also take:
             // none of them slips in between the check and the change of owner.
-            Workshop::query()->whereKey($newOwner->workshop_id)->lockForUpdate()->firstOrFail();
+            Workshop::hold($newOwner->workshop_id);
             $locked = Vehicle::query()->whereKey($vehicle->id)->lock('for no key update')->firstOrFail();
 
             if ($locked->customer_id === $newOwner->id) {

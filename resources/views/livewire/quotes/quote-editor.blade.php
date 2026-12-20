@@ -150,6 +150,15 @@
                         <x-button type="submit" variant="secondary">Aplicar</x-button>
                     </form>
                     @error('discount') <p id="@errorId('discount')" class="field-error">{{ $message }}</p> @enderror
+
+                    <form wire:submit="changeValidity" class="mt-4 flex items-end gap-2" novalidate>
+                        <div class="flex-1">
+                            <label for="quote-valid-days" class="field-label">Validade em dias, a partir do envio</label>
+                            <input id="quote-valid-days" type="number" min="1" max="{{ \App\Quotes\QuoteBook::MAX_VALID_DAYS }}" wire:model="validDays" class="field-input tabular-nums" @error('validDays') aria-invalid="true" aria-describedby="@errorId('validDays')" @enderror>
+                        </div>
+                        <x-button type="submit" variant="secondary">Alterar</x-button>
+                    </form>
+                    @error('validDays') <p id="@errorId('validDays')" class="field-error">{{ $message }}</p> @enderror
                 @endif
             </section>
 

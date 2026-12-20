@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\URL;
  * @property int $customer_id
  * @property int $vehicle_id
  * @property int|null $mileage
+ * @property int $valid_days days the customer gets to answer, counted from the day it is sent
  * @property Carbon $valid_until
  * @property QuoteStatus $status
  * @property Money $discount on the whole quote
@@ -50,7 +51,7 @@ class Quote extends Model
     /** @use HasFactory<QuoteFactory> */
     use Auditable, BelongsToWorkshop, HasFactory;
 
-    protected $fillable = ['customer_id', 'vehicle_id', 'mileage', 'valid_until', 'notes'];
+    protected $fillable = ['customer_id', 'vehicle_id', 'mileage', 'valid_days', 'valid_until', 'notes'];
 
     protected $attributes = ['status' => 'draft', 'discount' => 0];
 
@@ -108,19 +109,11 @@ class Quote extends Model
         return $this->status;
     }
 
-    /** Days the customer gets to answer, as chosen when the draft was created: sending it moves valid_until. */
-    public function validityDays(): int
-    {
-        return max(1, (int) round(($this->sent_at ?? $this->created_at)->copy()->startOfDay()->diffInDays($this->valid_until)));
-    }
-
     /** "7 dias a partir do envio" on a draft, the last valid day once it was sent. */
     public function validityLabel(): string
     {
-        $days = $this->validityDays();
-
         return $this->isDraft()
-            ? ($days === 1 ? '1 dia' : "{$days} dias").' a partir do envio'
+            ? ($this->valid_days === 1 ? '1 dia' : "{$this->valid_days} dias").' a partir do envio'
             : $this->valid_until->format('d/m/Y');
     }
 
@@ -200,6 +193,7 @@ class Quote extends Model
     {
         return [
             'status' => QuoteStatus::class,
+            'valid_days' => 'integer',
             'valid_until' => 'date',
             'discount' => AsMoney::class,
             'mileage' => 'integer',

@@ -25,10 +25,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class QuoteBook
 {
+    public const MAX_VALID_DAYS = 90;
+
     public function open(Customer $customer, Vehicle $vehicle, int $validDays, ?User $actor = null, ?string $notes = null): Quote
     {
         return DB::transaction(function () use ($customer, $vehicle, $validDays, $actor, $notes): Quote {
-            $workshop = Workshop::query()->whereKey($customer->workshop_id)->lockForUpdate()->firstOrFail();
+            $workshop = Workshop::hold($customer->workshop_id);
 
             if (! $vehicle->stillBelongsTo($customer)) {
                 throw QuoteRuleViolation::vehicleOfAnotherCustomer();
@@ -41,6 +43,7 @@ final class QuoteBook
                 'customer_id' => $customer->id,
                 'vehicle_id' => $vehicle->id,
                 'mileage' => $vehicle->mileage,
+                'valid_days' => $validDays,
                 'valid_until' => Carbon::today()->addDays($validDays),
                 'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : null,
             ]);
@@ -93,6 +96,20 @@ final class QuoteBook
         });
     }
 
+    /** Days the customer gets to answer, counted from the day the quote is sent. */
+    public function setValidity(Quote $quote, int $days): void
+    {
+        $this->editDraft($quote, function (Quote $locked) use ($days): void {
+            if ($days < 1 || $days > self::MAX_VALID_DAYS) {
+                throw QuoteRuleViolation::validityOutOfRange(self::MAX_VALID_DAYS);
+            }
+
+            $locked->valid_days = $days;
+            $locked->valid_until = Carbon::today()->addDays($days);
+            $locked->save();
+        });
+    }
+
     /**
      * Draft → sent. Prices are frozen from here on and the validity starts to count:
      * a draft that waited a week for a supplier's price still gives the customer all
@@ -106,13 +123,13 @@ final class QuoteBook
             }
 
             // A draft forgotten past its validity does not hold the car: it may have been sold since.
-            Workshop::query()->whereKey($locked->workshop_id)->lockForUpdate()->firstOrFail();
+            Workshop::hold($locked->workshop_id);
 
             if (! $locked->vehicle->stillBelongsTo($locked->customer)) {
                 throw QuoteRuleViolation::vehicleChangedOwner();
             }
 
-            $locked->valid_until = Carbon::today()->addDays($locked->validityDays());
+            $locked->valid_until = Carbon::today()->addDays($locked->valid_days);
             $locked->status = QuoteStatus::Sent;
             $locked->sent_at = Carbon::now();
             $locked->save();
@@ -185,7 +202,7 @@ final class QuoteBook
 
         return DB::transaction(function () use ($quote, $actor): RedoneQuote {
             $quote->loadMissing(['customer', 'vehicle', 'items']);
-            $draft = $this->open($quote->customer, $quote->vehicle, $quote->validityDays(), $actor, $quote->notes);
+            $draft = $this->open($quote->customer, $quote->vehicle, $quote->valid_days, $actor, $quote->notes);
             $leftOut = [];
 
             foreach ($quote->items as $item) {

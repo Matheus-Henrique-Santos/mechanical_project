@@ -60,7 +60,7 @@ it('locks the workshop row while handing out the number', function () {
 
     $this->book->open($this->customer, $this->vehicle, 7);
 
-    expect(collect($queries)->contains(fn (string $sql) => str_contains($sql, 'from "workshops"') && str_contains($sql, 'for update')))->toBeTrue();
+    expect(collect($queries)->contains(fn (string $sql) => str_contains($sql, 'from "workshops"') && str_contains($sql, 'for no key update')))->toBeTrue();
 })->skip(fn () => DB::getDriverName() === 'sqlite', 'SQLite has no row locks.');
 
 it('refuses a vehicle of another customer', function () {
@@ -148,6 +148,24 @@ it('counts the validity from the day the quote is sent', function () {
 
     expect($redone->validityLabel())->toBe('7 dias a partir do envio')
         ->and($redone->valid_until->toDateString())->toBe('2027-01-17');
+});
+
+it('changes the validity of a draft, never of a quote already sent', function () {
+    Carbon::setTestNow('2026-12-05 10:00');
+    $quote = $this->book->open($this->customer, $this->vehicle, 7);
+    $this->book->addService($quote, Service::factory()->for($this->workshop)->create(), Quantity::fromMilli(1000), Money::zero());
+
+    Carbon::setTestNow('2026-12-10 10:00');
+    $this->book->setValidity($quote, 15);
+    expect($quote->validityLabel())->toBe('15 dias a partir do envio')
+        ->and($quote->valid_until->toDateString())->toBe('2026-12-25')
+        ->and(fn () => $this->book->setValidity($quote, 0))->toThrow(QuoteRuleViolation::class, 'de 1 a 90')
+        ->and(fn () => $this->book->setValidity($quote, 91))->toThrow(QuoteRuleViolation::class);
+
+    Carbon::setTestNow('2026-12-12 10:00');
+    $this->book->send($quote);
+    expect($quote->valid_until->toDateString())->toBe('2026-12-27')
+        ->and(fn () => $this->book->setValidity($quote, 30))->toThrow(QuoteRuleViolation::class, 'rascunho');
 });
 
 it('redoes an expired quote at the current prices, leaving out what is no longer sold', function () {

@@ -22,6 +22,11 @@ class QuoteRuleViolation extends DomainException
         return new self("\"{$description}\" está desativado no catálogo.");
     }
 
+    public static function validityOutOfRange(int $max): self
+    {
+        return new self("Informe a validade em dias (de 1 a {$max}).");
+    }
+
     public static function vehicleChangedOwner(): self
     {
         return new self('Este carro foi transferido para outro cliente. Abra um orçamento novo na ficha do dono atual.');
