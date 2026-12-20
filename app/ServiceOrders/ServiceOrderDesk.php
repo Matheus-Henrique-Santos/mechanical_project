@@ -113,11 +113,13 @@ final class ServiceOrderDesk
      */
     public function openWalkIn(Customer $customer, Vehicle $vehicle, ?string $complaint = null, ?User $actor = null, ?int $mileage = null, bool $confirmDecrease = false): ServiceOrder
     {
-        if ($vehicle->customer_id !== $customer->id) {
-            throw ServiceOrderRuleViolation::vehicleOfAnotherCustomer();
-        }
-
         $order = DB::transaction(function () use ($customer, $vehicle, $complaint, $actor, $mileage, $confirmDecrease): ServiceOrder {
+            Workshop::query()->whereKey($customer->workshop_id)->lockForUpdate()->firstOrFail();
+
+            if (! $vehicle->stillBelongsTo($customer)) {
+                throw ServiceOrderRuleViolation::vehicleOfAnotherCustomer();
+            }
+
             if ($mileage !== null) {
                 $this->readOdometer($customer->workshop_id, $vehicle->id, $mileage, $confirmDecrease);
             }

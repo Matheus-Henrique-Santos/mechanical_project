@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Customers;
 
+use App\Customers\VehicleTransfer;
 use App\Enums\CustomerType;
 use App\Exceptions\MileageWentBackwards;
+use App\Exceptions\VehicleTransferRefused;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\Forms\CustomerForm;
 use App\Livewire\Forms\VehicleForm;
@@ -16,6 +18,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -39,6 +42,12 @@ class CustomerProfile extends Component
 
     /** Which modal is open: "customer", "vehicle", "mileage" or null. */
     public ?string $modal = null;
+
+    /** The car found by the plate typed for a new one: offered for transfer, never taken from the browser. */
+    #[Locked]
+    public ?int $transferVehicleId = null;
+
+    public ?string $transferProblem = null;
 
     #[Locked]
     public ?int $mileageVehicleId = null;
@@ -89,10 +98,39 @@ class CustomerProfile extends Component
         Gate::authorize('manage-customers');
 
         $isNew = $this->vehicleForm->vehicle === null;
-        $vehicle = $this->vehicleForm->persist($this->customer);
+        $this->transferVehicleId = null;
+        $this->transferProblem = null;
+
+        try {
+            $vehicle = $this->vehicleForm->persist($this->customer);
+        } catch (ValidationException $invalid) {
+            $this->transferVehicleId = $isNew ? $this->vehicleForm->registeredUnderAnother($this->customer)?->id : null;
+
+            throw $invalid;
+        }
 
         $this->closeModal();
         $this->say(($isNew ? 'Veículo ' : 'Dados do veículo ').$vehicle->licensePlate()->formatted().($isNew ? ' cadastrado.' : ' atualizados.'));
+    }
+
+    /** The car was sold: it comes from the other customer's page to this one. */
+    public function transferVehicle(VehicleTransfer $transfers): void
+    {
+        Gate::authorize('manage-customers');
+
+        $vehicle = Vehicle::query()->with('customer')->findOrFail((int) $this->transferVehicleId);
+        $previousOwner = $vehicle->customer->name;
+
+        try {
+            $transfers->transfer($vehicle, $this->customer);
+        } catch (VehicleTransferRefused $refused) {
+            $this->transferProblem = $refused->getMessage();
+
+            return;
+        }
+
+        $this->closeModal();
+        $this->say("{$vehicle->brand} {$vehicle->model} ({$vehicle->licensePlate()->formatted()}) transferido. Os orçamentos e as ordens antigas continuam com {$previousOwner}.");
     }
 
     public function openMileage(int $id): void
@@ -139,6 +177,8 @@ class CustomerProfile extends Component
     public function closeModal(): void
     {
         $this->modal = null;
+        $this->transferVehicleId = null;
+        $this->transferProblem = null;
         $this->mileageVehicleId = null;
         $this->mileageWarning = null;
         $this->confirmDecrease = false;
@@ -163,6 +203,7 @@ class CustomerProfile extends Component
 
         return view('livewire.customers.customer-profile', [
             'vehicles' => $vehicles,
+            'transferable' => $this->transferVehicleId !== null ? Vehicle::query()->with('customer')->find($this->transferVehicleId) : null,
             'warranties' => $this->activeWarranties($vehicles),
             'orders' => $orders->take(self::ORDER_HISTORY),
             'moreOrders' => $orders->count() > self::ORDER_HISTORY,

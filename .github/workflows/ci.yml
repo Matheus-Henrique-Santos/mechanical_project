@@ -290,14 +290,14 @@ jobs:
         run: |
           set -o pipefail
           ./dev.sh validate | tee validate.txt
-          grep -q 'Validação: 8/8 fluxos ok' validate.txt
+          grep -q 'Validação: 9/9 fluxos ok' validate.txt
 
       - name: Running it again on the same database still passes (a PC keeps its data)
         run: |
           set -o pipefail
           sleep 60   # a new minute, so a new validacao/<date> folder
           ./dev.sh validate | tee validate-again.txt
-          grep -q 'Validação: 8/8 fluxos ok' validate-again.txt
+          grep -q 'Validação: 9/9 fluxos ok' validate-again.txt
           test "$(find validacao -mindepth 1 -maxdepth 1 -type d | wc -l)" = 2
           for run in validacao/*/; do
             test -f "$run/relatorio/index.html"
@@ -411,7 +411,7 @@ jobs:
         run: |
           set -o pipefail
           ./dev.sh validate eco | tee validate.txt
-          grep -q 'Validação: 11/11 fluxos ok' validate.txt
+          grep -q 'Validação: 12/12 fluxos ok' validate.txt
 
       - name: Upload screenshots and reports
         if: always()

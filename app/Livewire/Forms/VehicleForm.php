@@ -70,6 +70,17 @@ class VehicleForm extends Form
         return $vehicle;
     }
 
+    /** The car with this plate, when it is registered under another customer of the workshop. */
+    public function registeredUnderAnother(Customer $customer): ?Vehicle
+    {
+        $key = LicensePlate::tryFrom($this->plate)?->toMercosul()->value;
+
+        return $key === null ? null : Vehicle::query()
+            ->where('plate_key', $key)
+            ->where('customer_id', '!=', $customer->id)
+            ->first();
+    }
+
     /**
      * @return array<string, mixed>
      */

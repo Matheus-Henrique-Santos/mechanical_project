@@ -18,6 +18,9 @@ final class ReminderNotices
 {
     public const MAX_ATTEMPTS = 5;
 
+    /** Ends the due_key of a message sent to who no longer owns the car, followed by its id. */
+    private const RETIRED = '#';
+
     /** The right to send this message, or null when it was already sent (or given up on). */
     public function reserve(ServiceReminder $reminder, string $channel, string $recipient): ?ReminderTicket
     {
@@ -62,6 +65,21 @@ final class ReminderNotices
     }
 
     /**
+     * The reminders now belong to another customer. What was sent stays recorded, with a
+     * due target of its own: it no longer counts as "already told", and a message still in
+     * the queue is not delivered to the previous owner.
+     *
+     * @param  array<int, int>  $reminderIds
+     */
+    public function retire(array $reminderIds): void
+    {
+        DB::table('reminder_notifications')
+            ->whereIn('service_reminder_id', $reminderIds)
+            ->where('due_key', 'not like', '%'.self::RETIRED.'%')
+            ->update(['due_key' => DB::raw("due_key || '".self::RETIRED."' || id")]);
+    }
+
+    /**
      * The last message about each reminder, by reminder id.
      *
      * @param  Collection<int, ServiceReminder>  $reminders
@@ -72,7 +90,7 @@ final class ReminderNotices
         $byId = $reminders->keyBy('id');
         $notices = [];
 
-        foreach (DB::table('reminder_notifications')->whereIn('service_reminder_id', $byId->keys()->all())->orderBy('sent_at')->orderBy('id')->get() as $row) {
+        foreach (DB::table('reminder_notifications')->whereIn('service_reminder_id', $byId->keys()->all())->where('due_key', 'not like', '%'.self::RETIRED.'%')->orderBy('sent_at')->orderBy('id')->get() as $row) {
             $id = (int) $row->service_reminder_id;
             $notices[$id] = ReminderNotice::fromRow($row, $byId->get($id)?->dueKey());
         }
@@ -82,6 +100,9 @@ final class ReminderNotices
 
     private function row(ReminderTicket $ticket): Builder
     {
-        return DB::table('reminder_notifications')->where('id', $ticket->noticeId)->where('attempts', $ticket->attempt);
+        return DB::table('reminder_notifications')
+            ->where('id', $ticket->noticeId)
+            ->where('attempts', $ticket->attempt)
+            ->where('due_key', 'not like', '%'.self::RETIRED.'%');
     }
 }

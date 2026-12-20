@@ -52,6 +52,15 @@ class Vehicle extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /** Asked again under the workshop lock: the car may have changed owner since it was picked on screen. */
+    public function stillBelongsTo(Customer $customer): bool
+    {
+        return self::withoutWorkshopScope()->whereKey($this->id)
+            ->where('workshop_id', $customer->workshop_id)
+            ->where('customer_id', $customer->id)
+            ->exists();
+    }
+
     public function setPlate(string $plate): void
     {
         $this->plate = LicensePlate::fromString($plate)->value;
