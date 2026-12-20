@@ -18,6 +18,13 @@
         <input id="order-search" type="search" wire:model.live.debounce.300ms="search" class="field-input pl-10" placeholder="Número, cliente, telefone ou placa">
     </div>
 
+    @if ($searching && $columns->isEmpty() && $owing->isEmpty() && $closed->isEmpty())
+        <section class="card flex flex-col items-center px-6 py-14 text-center">
+            <h2 class="text-lg font-semibold text-ink-900">Nenhuma OS encontrada</h2>
+            <p class="mt-2 max-w-sm text-sm text-ink-500">Busque pelo número da OS, pelo nome, telefone ou CPF/CNPJ do cliente, ou pela placa.</p>
+        </section>
+    @endif
+
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         @foreach ($columns as $column)
             @php($status = $column['status'])
@@ -93,7 +100,7 @@
                         <a href="{{ route('service-orders.show', $order) }}" class="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition hover:bg-ink-50">
                             <span class="font-mono text-xs font-semibold text-ink-500">OS {{ $order->formattedNumber() }}</span>
                             <span class="font-mono text-xs font-semibold text-ink-700">{{ $order->vehicle->licensePlate()->formatted() }}</span>
-                            <span class="min-w-0 flex-1 truncate text-ink-800">{{ $order->customer->name }}</span>
+                            <span class="min-w-28 flex-1 truncate text-ink-800">{{ $order->customer->name }}</span>
                             <span class="text-ink-500 tabular-nums">Entregue em {{ $order->delivered_at?->format('d/m/Y') }}</span>
                             <span class="rounded-full bg-accent-50 px-2.5 py-0.5 text-xs font-semibold text-accent-700 tabular-nums">A receber {{ $balance->format() }}</span>
                         </a>
@@ -117,7 +124,7 @@
                         <a href="{{ route('service-orders.show', $order) }}" class="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition hover:bg-ink-50">
                             <span class="font-mono text-xs font-semibold text-ink-500">OS {{ $order->formattedNumber() }}</span>
                             <span class="font-mono text-xs font-semibold text-ink-700">{{ $order->vehicle->licensePlate()->formatted() }}</span>
-                            <span class="min-w-0 flex-1 truncate text-ink-800">{{ $order->customer->name }}</span>
+                            <span class="min-w-28 flex-1 truncate text-ink-800">{{ $order->customer->name }}</span>
                             @if ($searching)
                                 <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $order->status->badgeClasses() }}">{{ $order->status->label() }}</span>
                                 <span class="text-ink-500 tabular-nums">{{ ($order->cancelled_at ?? $order->delivered_at)?->format('d/m/Y') }}</span>
@@ -182,7 +189,7 @@
                     <div>
                         <label for="order-mileage" class="field-label">Quilometragem na entrada <span class="font-normal text-ink-500">(opcional)</span></label>
                         <div class="relative">
-                            <input id="order-mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" @error('mileage') aria-invalid="true" aria-describedby="@errorId('mileage')" @else aria-describedby="order-mileage-hint" @enderror>
+                            <input id="order-mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" @error('mileage') aria-invalid="true" aria-describedby="@errorId('mileage') order-mileage-hint" @else aria-describedby="order-mileage-hint" @enderror>
                             <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-ink-500">km</span>
                         </div>
                         @error('mileage') <p id="@errorId('mileage')" class="field-error">{{ $message }}</p> @enderror

@@ -90,7 +90,10 @@ it('offers to redo a quote only when it can go no further', function () {
         ->call('redo')
         ->assertRedirect(route('quotes.show', Quote::query()->latest('number')->first()));
 
-    $this->get(route('quotes.show', Quote::query()->latest('number')->first()))
-        ->assertOk()
+    $page = $this->get(route('quotes.show', Quote::query()->latest('number')->first()));
+
+    expect(substr_count((string) $page->getContent(), 'Rascunho criado a partir'))->toBe(1);
+
+    $page->assertOk()
         ->assertSee(['Rascunho criado a partir do orçamento 000001', 'Troca de correia', 'Correia dentada', '7 dias a partir do envio']);
 });

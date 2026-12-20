@@ -98,11 +98,8 @@
             </script>
 
             <main class="mx-auto max-w-6xl px-4 py-8 sm:px-8">
-                @if (session('status'))
-                    <div role="status" class="mb-6 rounded-xl border border-success-100 bg-success-50 px-4 py-3 text-sm font-medium text-success-700">
-                        {{ session('status') }}
-                    </div>
-                @endif
+                {{-- After a redirect; what a Livewire action says stays inside its component. --}}
+                <x-flash :status="session('status')" :error="session('error')" />
 
                 {{ $slot }}
             </main>

@@ -15,6 +15,7 @@ use App\ServiceOrders\ServiceOrderDesk;
 use App\Support\Money;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
@@ -81,7 +82,11 @@ class ServiceOrderBoard extends Component
     /** The warning and its confirmation were about another car or another reading. */
     public function updated(string $property): void
     {
-        if (in_array($property, ['vehicleId', 'customerId', 'mileage'], true)) {
+        if (in_array($property, ['vehicleId', 'customerId'], true)) {
+            $this->reset('mileage', 'confirmDecrease', 'mileageWarning');
+        }
+
+        if ($property === 'mileage') {
             $this->reset('confirmDecrease', 'mileageWarning');
         }
     }
@@ -98,6 +103,7 @@ class ServiceOrderBoard extends Component
         ], [
             'customerId.required' => 'Escolha o cliente.',
             'vehicleId.required' => 'Escolha o veículo.',
+            'mileage.between' => 'Informe uma quilometragem de 0 a 2.000.000 km.',
             'mileage.*' => 'Informe a quilometragem em números inteiros.',
             'complaint.max' => 'Use no máximo :max caracteres.',
         ]);
@@ -143,17 +149,6 @@ class ServiceOrderBoard extends Component
 
         $searching = trim($this->search) !== '';
 
-        $closed = ServiceOrder::query()
-            ->visibleTo($user)
-            ->with(['customer', 'vehicle'])
-            ->search($this->search)
-            ->when(
-                $searching,
-                fn (Builder $query) => $query->whereIn('status', [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled])->orderByDesc('number')->limit(self::CLOSED_LIMIT + 1),
-                fn (Builder $query) => $query->where('status', ServiceOrderStatus::Delivered)->where('delivered_at', '>=', Carbon::today())->latest('delivered_at'),
-            )
-            ->get();
-
         $owing = $user->can('receive-payments')
             ? ServiceOrder::query()
                 ->deliveredWithBalance()
@@ -163,7 +158,19 @@ class ServiceOrderBoard extends Component
                 ->orderBy('delivered_at')
                 ->limit(self::OWING_LIMIT + 1)
                 ->get()
-            : collect();
+            : new Collection;
+
+        $closed = ServiceOrder::query()
+            ->visibleTo($user)
+            ->with(['customer', 'vehicle'])
+            ->search($this->search)
+            ->when($searching, fn (Builder $query) => $query->whereKeyNot($owing->take(self::OWING_LIMIT)->modelKeys()))
+            ->when(
+                $searching,
+                fn (Builder $query) => $query->whereIn('status', [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled])->orderByDesc('number')->limit(self::CLOSED_LIMIT + 1),
+                fn (Builder $query) => $query->where('status', ServiceOrderStatus::Delivered)->where('delivered_at', '>=', Carbon::today())->latest('delivered_at'),
+            )
+            ->get();
 
         $customers = $this->showModal && $this->customerId === null && mb_strlen(trim($this->customerSearch)) >= 2
             ? Customer::query()->search($this->customerSearch)->orderBy('name')->limit(8)->get()
@@ -173,7 +180,9 @@ class ServiceOrderBoard extends Component
             'columns' => collect(ServiceOrderStatus::active())->map(fn (ServiceOrderStatus $status): array => [
                 'status' => $status,
                 'orders' => $orders->filter(fn (ServiceOrder $order): bool => $order->status === $status)->values(),
-            ]),
+            ])
+                // Searching: four empty columns would push what was found off a phone's screen.
+                ->reject(fn (array $column): bool => $searching && $column['orders']->isEmpty()),
             'moves' => $orders->mapWithKeys(fn (ServiceOrder $order): array => [$order->id => $this->movesFor($order)]),
             'searching' => $searching,
             'closed' => $searching ? $closed->take(self::CLOSED_LIMIT) : $closed,

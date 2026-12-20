@@ -9,9 +9,9 @@
             <span class="rounded-full px-3 py-1 text-sm font-semibold {{ $order->status->badgeClasses() }}">{{ $order->status->label() }}</span>
             @foreach ($moves as $target)
                 @if ($target === \App\Enums\ServiceOrderStatus::Delivered && $balance !== null && $balance->cents > 0 && auth()->user()->can('deliver-with-balance'))
-                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}', true)" wire:loading.attr="disabled" wire:confirm="Ainda há {{ $balance->format() }} a receber. Entregar o veículo mesmo assim? O saldo continua em aberto na OS.">Entregar com saldo</x-button>
+                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}', true)" wire:loading.attr="disabled" wire:confirm="Ainda há {{ $balance->format() }} a receber. Entregar o veículo mesmo assim? O saldo continua em aberto na OS.{{ $readsMileage && $mileageOutdated ? ' O hodômetro não foi lido nesta visita: a garantia e o próximo lembrete vão contar da última leitura.' : '' }}">Entregar com saldo</x-button>
                 @elseif ($target === \App\Enums\ServiceOrderStatus::Delivered)
-                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled" wire:confirm="Entregar o veículo ao cliente? A OS não muda mais depois disso.">{{ $target->actionLabel() }}</x-button>
+                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled" wire:confirm="Entregar o veículo ao cliente? A OS não muda mais depois disso.{{ $readsMileage && $mileageOutdated ? ' O hodômetro não foi lido nesta visita: a garantia e o próximo lembrete vão contar da última leitura.' : '' }}">{{ $target->actionLabel() }}</x-button>
                 @else
                     <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled">{{ $target->actionLabel() }}</x-button>
                 @endif
@@ -54,11 +54,11 @@
                 <div>
                     <label for="mileage" class="field-label">Quilometragem no hodômetro</label>
                     <div class="relative">
-                        <input id="mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" autofocus @error('mileage') aria-invalid="true" aria-describedby="@errorId('mileage')" @enderror>
+                        <input id="mileage" type="number" min="0" wire:model="mileage" class="field-input pr-12 tabular-nums" autofocus @error('mileage') aria-invalid="true" aria-describedby="@errorId('mileage') mileage-hint" @else aria-describedby="mileage-hint" @enderror>
                         <span class="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-ink-500">km</span>
                     </div>
                     @error('mileage') <p id="@errorId('mileage')" class="field-error">{{ $message }}</p> @enderror
-                    <p class="mt-1 text-xs text-ink-500">A leitura também vai para a ficha do veículo.</p>
+                    <p id="mileage-hint" class="mt-1 text-xs text-ink-500">{{ $order->vehicle->mileage !== null ? 'Última leitura: '.number_format($order->vehicle->mileage, 0, ',', '.').' km. ' : '' }}A leitura também vai para a ficha do veículo.</p>
                 </div>
 
                 @include('livewire.partials.mileage-warning')

@@ -114,7 +114,10 @@ class CustomerProfile extends Component
 
         $this->validate(
             ['mileage' => ['required', 'integer', 'between:0,2000000']],
-            ['mileage.*' => 'Informe a quilometragem em números inteiros.'],
+            [
+                'mileage.between' => 'Informe uma quilometragem de 0 a 2.000.000 km.',
+                'mileage.*' => 'Informe a quilometragem em números inteiros.',
+            ],
         );
 
         $vehicle = $this->findVehicle((int) $this->mileageVehicleId);
