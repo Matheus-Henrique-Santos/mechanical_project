@@ -8,6 +8,7 @@ use App\Enums\BayKind;
 use App\Enums\ServiceOrderStatus;
 use App\Enums\WorkshopRole;
 use App\Exceptions\BookingRuleViolation;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Models\Bay;
 use App\Models\Booking;
@@ -35,7 +36,7 @@ use Livewire\Component;
  */
 class BaySchedule extends Component
 {
-    use ShowsFeedback;
+    use ForgetsErrorsOfEditedFields, ShowsFeedback;
 
     /** The order picker lists this many at most: the search narrows it down. */
     public const ORDER_OPTIONS = 50;

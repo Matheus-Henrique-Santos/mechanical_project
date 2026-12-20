@@ -6,6 +6,7 @@ use App\Customers\VehicleTransfer;
 use App\Enums\CustomerType;
 use App\Exceptions\MileageWentBackwards;
 use App\Exceptions\VehicleTransferRefused;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\Forms\CustomerForm;
 use App\Livewire\Forms\VehicleForm;
@@ -28,7 +29,7 @@ use Livewire\Component;
  */
 class CustomerProfile extends Component
 {
-    use ShowsFeedback;
+    use ForgetsErrorsOfEditedFields, ShowsFeedback;
 
     /** The page lists this many orders at most, newest first. */
     public const ORDER_HISTORY = 10;

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEV_LOGIN, cpfFrom, ensureStock, expectAccessibleScreens, expectFocusedError, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
+import { DEV_LOGIN, cpfFrom, ensureStock, expectAccessibleScreens, expectFocusedError, expectNoError, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
 
 /**
  * The main flows of Torque against the Docker stack, as the development user
@@ -56,7 +56,10 @@ test('registers a customer, refusing an invalid CPF first', async ({ page }) => 
     await expectFocusedError(form.getByLabel('CPF'), /CPF/);
     await shot(page, '04-customer-invalid-cpf');
 
+    // The message goes away once the field is corrected, before the form is sent again.
     await form.getByLabel('CPF').fill(CUSTOMER_CPF);
+    await form.getByLabel('CPF').press('Tab');
+    await expectNoError(form.getByLabel('CPF'), /CPF/);
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText(CUSTOMER).first()).toBeVisible();
     await shot(page, '05-customer-saved');

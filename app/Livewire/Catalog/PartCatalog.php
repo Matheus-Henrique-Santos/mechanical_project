@@ -3,6 +3,7 @@
 namespace App\Livewire\Catalog;
 
 use App\Enums\PartUnit;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\Forms\PartForm;
 use App\Models\Part;
@@ -18,7 +19,7 @@ use Livewire\WithPagination;
  */
 class PartCatalog extends Component
 {
-    use ShowsFeedback, WithPagination;
+    use ForgetsErrorsOfEditedFields, ShowsFeedback, WithPagination;
 
     public PartForm $form;
 

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Catalog;
 
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\Forms\ServiceForm;
 use App\Models\Service;
@@ -17,7 +18,7 @@ use Livewire\WithPagination;
  */
 class ServiceCatalog extends Component
 {
-    use ShowsFeedback, WithPagination;
+    use ForgetsErrorsOfEditedFields, ShowsFeedback, WithPagination;
 
     public ServiceForm $form;
 

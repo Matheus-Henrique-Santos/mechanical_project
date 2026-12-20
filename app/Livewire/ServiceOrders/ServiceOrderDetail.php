@@ -7,6 +7,7 @@ use App\Exceptions\BookingRuleViolation;
 use App\Exceptions\MileageWentBackwards;
 use App\Exceptions\ServiceOrderRuleViolation;
 use App\Exceptions\StockRuleViolation;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\ServiceOrders\Concerns\MovesServiceOrders;
 use App\Models\Part;
@@ -28,7 +29,7 @@ use Livewire\Component;
  */
 class ServiceOrderDetail extends Component
 {
-    use MovesServiceOrders, ShowsFeedback;
+    use ForgetsErrorsOfEditedFields, MovesServiceOrders, ShowsFeedback;
 
     /** The catalog picker lists this many at most: the search narrows it down. */
     public const CATALOG_OPTIONS = 50;

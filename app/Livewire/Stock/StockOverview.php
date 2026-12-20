@@ -4,6 +4,7 @@ namespace App\Livewire\Stock;
 
 use App\Exceptions\StockRuleViolation;
 use App\Inventory\StockLedger;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Models\Part;
 use App\Models\StockMovement;
@@ -26,7 +27,7 @@ use Livewire\WithPagination;
  */
 class StockOverview extends Component
 {
-    use ShowsFeedback, WithPagination;
+    use ForgetsErrorsOfEditedFields, ShowsFeedback, WithPagination;
 
     private const MODES = ['entry', 'exit', 'adjust', 'history'];
 

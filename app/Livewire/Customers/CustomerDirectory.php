@@ -3,6 +3,7 @@
 namespace App\Livewire\Customers;
 
 use App\Enums\CustomerType;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\Forms\CustomerForm;
 use App\Models\Customer;
@@ -19,7 +20,7 @@ use Livewire\WithPagination;
  */
 class CustomerDirectory extends Component
 {
-    use ShowsFeedback, WithPagination;
+    use ForgetsErrorsOfEditedFields, ShowsFeedback, WithPagination;
 
     public CustomerForm $form;
 

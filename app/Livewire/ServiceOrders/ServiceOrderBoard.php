@@ -5,6 +5,7 @@ namespace App\Livewire\ServiceOrders;
 use App\Enums\ServiceOrderStatus;
 use App\Exceptions\MileageWentBackwards;
 use App\Exceptions\ServiceOrderRuleViolation;
+use App\Livewire\Concerns\ForgetsErrorsOfEditedFields;
 use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\ServiceOrders\Concerns\MovesServiceOrders;
 use App\Models\Customer;
@@ -28,7 +29,7 @@ use Livewire\Component;
  */
 class ServiceOrderBoard extends Component
 {
-    use MovesServiceOrders, ShowsFeedback;
+    use ForgetsErrorsOfEditedFields, MovesServiceOrders, ShowsFeedback;
 
     /** A search lists this many closed orders at most, newest first. */
     public const CLOSED_LIMIT = 20;
