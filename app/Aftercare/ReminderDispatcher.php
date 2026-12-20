@@ -4,6 +4,8 @@ namespace App\Aftercare;
 
 use App\Aftercare\Channels\ReminderChannels;
 use App\Aftercare\Channels\ReminderMessage;
+use App\Enums\ReminderStatus;
+use App\Models\Customer;
 use App\Models\ServiceReminder;
 use App\Models\Workshop;
 use Carbon\CarbonInterface;
@@ -59,15 +61,25 @@ final class ReminderDispatcher
 
     private function notify(ServiceReminder $reminder, Workshop $workshop): bool
     {
-        $route = $this->channels->for($reminder->customer);
+        return DB::transaction(function () use ($reminder, $workshop): bool {
+            // Read again, locked: since the batch was loaded the reminder may have been
+            // closed or snoozed, or the car sold to another customer.
+            $current = ServiceReminder::withoutWorkshopScope()->whereKey($reminder->id)->lockForUpdate()->first();
 
-        if ($route === null) {
-            return false;
-        }
+            if ($current === null || $current->status !== ReminderStatus::Pending || $current->dueKey() !== $reminder->dueKey()) {
+                return false;
+            }
 
-        [$channel, $recipient] = $route;
+            $customer = $current->customer_id === $reminder->customer_id
+                ? $reminder->customer
+                : Customer::withoutWorkshopScope()->findOrFail($current->customer_id);
+            $route = $this->channels->for($customer);
 
-        return DB::transaction(function () use ($reminder, $workshop, $channel, $recipient): bool {
+            if ($route === null) {
+                return false;
+            }
+
+            [$channel, $recipient] = $route;
             $ticket = $this->notices->reserve($reminder, $channel->key(), $recipient);
 
             if ($ticket === null) {
@@ -78,10 +90,11 @@ final class ReminderDispatcher
 
             // Channels queue their work after commit: a rolled back reservation never sends.
             $channel->deliver(new ReminderMessage(
-                dedupeKey: "service-reminder:{$reminder->id}:{$reminder->dueKey()}",
+                // The reservation is the same through the retries and new for each owner of the car.
+                dedupeKey: "service-reminder:{$reminder->id}:{$reminder->dueKey()}:{$ticket->noticeId}",
                 workshopName: $workshop->name,
                 workshopPhone: $workshop->formattedPhone(),
-                customerName: $reminder->customer->name,
+                customerName: $customer->name,
                 vehicle: "{$vehicle->brand} {$vehicle->model} ({$vehicle->licensePlate()->formatted()})",
                 reason: $reminder->reason,
                 due: $reminder->dueDescription(),

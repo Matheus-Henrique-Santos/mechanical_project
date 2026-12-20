@@ -63,8 +63,9 @@ final class VehicleTransfer
         $quote = Quote::query()
             ->where('vehicle_id', $vehicle->id)
             ->where(fn ($query) => $query
+                // A draft does not hold the car: the customer never saw it, and it can no longer be sent.
                 ->where(fn ($query) => $query
-                    ->whereIn('status', [QuoteStatus::Draft, QuoteStatus::Sent])
+                    ->where('status', QuoteStatus::Sent)
                     ->where('valid_until', '>=', Carbon::today()->toDateString()))
                 ->orWhere(fn ($query) => $query
                     ->where('status', QuoteStatus::Approved)

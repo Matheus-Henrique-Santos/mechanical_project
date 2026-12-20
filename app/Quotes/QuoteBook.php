@@ -122,7 +122,7 @@ final class QuoteBook
                 throw QuoteRuleViolation::empty();
             }
 
-            // A draft forgotten past its validity does not hold the car: it may have been sold since.
+            // A draft does not hold the car: it may have been sold since.
             Workshop::hold($locked->workshop_id);
 
             if (! $locked->vehicle->stillBelongsTo($locked->customer)) {

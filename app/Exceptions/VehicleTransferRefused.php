@@ -24,6 +24,6 @@ class VehicleTransferRefused extends DomainException
 
         return new self($quote->status === QuoteStatus::Approved
             ? "{$owner} aprovou o orçamento {$quote->formattedNumber()} deste carro e o serviço ainda não virou OS. Abra a OS (ou abra e cancele, se ele desistiu) antes de transferir."
-            : "O orçamento {$quote->formattedNumber()} deste carro está em aberto com {$owner} até {$quote->valid_until->format('d/m/Y')}. Transfira depois da resposta ou do vencimento.");
+            : "O orçamento {$quote->formattedNumber()} deste carro aguarda a resposta de {$owner} até {$quote->valid_until->format('d/m/Y')}. Transfira depois da resposta ou do vencimento.");
     }
 }

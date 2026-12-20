@@ -98,6 +98,14 @@ class CustomerProfile extends Component
         Gate::authorize('manage-customers');
 
         $isNew = $this->vehicleForm->vehicle === null;
+
+        if ($this->vehicleForm->vehicle?->stillBelongsTo($this->customer) === false) {
+            $this->closeModal();
+            $this->complain('Este carro foi transferido para outro cliente enquanto você editava. Nada foi alterado.');
+
+            return;
+        }
+
         $this->transferVehicleId = null;
         $this->transferProblem = null;
 
