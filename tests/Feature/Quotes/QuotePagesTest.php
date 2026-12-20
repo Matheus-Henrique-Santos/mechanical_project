@@ -63,6 +63,24 @@ it('lists quotes with total and status, filtered by situation', function () {
         ->assertDontSee('000002');
 });
 
+it('changes the validity on the draft', function () {
+    $this->actingAs($this->advisor);
+    $quote = draftFor($this->customer, $this->vehicle);
+
+    Livewire::test(QuoteEditor::class, ['quote' => $quote])
+        ->assertSet('validDays', '7')
+        ->set('validDays', 'dez')
+        ->call('changeValidity')
+        ->assertHasErrors('validDays')
+        ->assertSee('Informe a validade em dias (de 1 a 90).')
+        ->set('validDays', '15')
+        ->call('changeValidity')
+        ->assertHasNoErrors()
+        ->assertSet('notice', 'Validade alterada: 15 dias a partir do envio.');
+
+    expect($quote->fresh()?->valid_days)->toBe(15);
+});
+
 it('adds catalog items, applies a discount and sends the quote', function () {
     $this->actingAs($this->advisor);
     $quote = draftFor($this->customer, $this->vehicle);

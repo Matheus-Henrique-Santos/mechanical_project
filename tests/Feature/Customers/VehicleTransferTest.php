@@ -264,6 +264,6 @@ it('locks the workshop before looking for anything in progress', function () {
         ->and($first('service_orders'))->toBeLessThan($first('quotes'));
 
     if (DB::getDriverName() === 'pgsql') {
-        expect($queries[0])->toContain('for update');
+        expect($queries[0])->toContain('for no key update');
     }
 });

@@ -12,7 +12,7 @@
 
     <x-flash :status="$notice" :error="$problem" />
 
-    <div class="mb-6 relative w-full max-w-md">
+    <div class="relative mb-6 max-w-md">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true"><path stroke-linecap="round" d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg>
         <label for="order-search" class="sr-only">Buscar ordem de serviço</label>
         <input id="order-search" type="search" wire:model.live.debounce.300ms="search" class="field-input pl-10" placeholder="Número, cliente, telefone ou placa">
@@ -68,7 +68,7 @@
                                         <button type="button"
                                                 wire:click="move({{ $order->id }}, '{{ $target->value }}')"
                                                 wire:loading.attr="disabled"
-                                                @if ($target === \App\Enums\ServiceOrderStatus::Delivered) wire:confirm="Entregar o veículo {{ $order->vehicle->licensePlate()->formatted() }} ao cliente?" @endif
+                                                @if ($target === \App\Enums\ServiceOrderStatus::Delivered) wire:confirm="Entregar o veículo {{ $order->vehicle->licensePlate()->formatted() }} ao cliente?{{ $order->missesOdometerReading() ? ' O hodômetro não foi lido nesta visita: a garantia e o próximo lembrete vão contar da última leitura. Para informar, abra a OS.' : '' }}" @endif
                                                 @class([
                                                     'rounded-xl px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-4 disabled:opacity-60',
                                                     'bg-brand-600 text-white hover:bg-brand-700 focus-visible:ring-brand-200' => $loop->first,
@@ -87,7 +87,7 @@
     </div>
 
     @if ($owing->isNotEmpty())
-        <section class="card mt-8" aria-labelledby="owing-title">
+        <section @class(['card', 'mt-8' => $columns->isNotEmpty()]) aria-labelledby="owing-title">
             <div class="border-b border-ink-200/70 px-5 py-3.5">
                 <h2 id="owing-title" class="text-sm font-semibold text-ink-900">Entregues com saldo a receber</h2>
                 @if ($moreOwing)
@@ -111,7 +111,7 @@
     @endif
 
     @if ($closed->isNotEmpty())
-        <section class="card mt-8" aria-labelledby="closed-title">
+        <section @class(['card', 'mt-8' => $columns->isNotEmpty() || $owing->isNotEmpty()]) aria-labelledby="closed-title">
             <div class="border-b border-ink-200/70 px-5 py-3.5">
                 <h2 id="closed-title" class="text-sm font-semibold text-ink-900">{{ $searching ? 'Entregues e canceladas' : 'Entregues hoje' }}</h2>
                 @if ($moreClosed)

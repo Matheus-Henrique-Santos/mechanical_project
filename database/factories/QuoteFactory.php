@@ -24,6 +24,7 @@ class QuoteFactory extends Factory
             'customer_id' => fn (array $attributes) => Vehicle::withoutWorkshopScope()->findOrFail($attributes['vehicle_id'])->customer_id,
             'workshop_id' => fn (array $attributes) => Vehicle::withoutWorkshopScope()->findOrFail($attributes['vehicle_id'])->workshop_id,
             'number' => fake()->unique()->numberBetween(1, 999_999),
+            'valid_days' => 7,
             'valid_until' => Carbon::today()->addDays(7),
         ];
     }

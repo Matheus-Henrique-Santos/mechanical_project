@@ -250,8 +250,7 @@ class ServiceOrderDetail extends Component
             'cancellable' => $manages && $this->order->status->cancellable(),
             // Until delivery: the reading the warranties and the next revision will count from.
             'readsMileage' => $manages && ! in_array($this->order->status, [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled], true),
-            'mileageOutdated' => $this->order->vehicle->mileage_recorded_at === null
-                || $this->order->vehicle->mileage_recorded_at->lt($this->order->created_at->copy()->startOfDay()),
+            'mileageOutdated' => $this->order->missesOdometerReading(),
             'members' => $manages && ! in_array($this->order->status, [ServiceOrderStatus::Delivered, ServiceOrderStatus::Cancelled], true)
                 ? User::query()->where('workshop_id', $this->order->workshop_id)->whereNull('deactivated_at')->orderBy('name')->get()
                 : collect(),

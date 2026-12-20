@@ -69,6 +69,7 @@ class Activity extends Model
         'active' => 'Ativo',
         'status' => 'Situação',
         'discount' => 'Desconto',
+        'valid_days' => 'Validade (dias)',
         'valid_until' => 'Validade',
         'mechanic_id' => 'Mecânico (id)',
         'complaint' => 'Reclamação do cliente',

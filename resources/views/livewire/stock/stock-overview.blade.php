@@ -80,7 +80,9 @@
                             </td>
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                 <span class="font-semibold text-ink-900 tabular-nums">{{ $level->balance->format() }} {{ $part->unit->abbreviation() }}</span>
-                                @if ($level->balance->isZero())
+                                @if (! $part->active)
+                                    <span class="mt-1 block"><span class="rounded-full bg-ink-100 px-2 py-0.5 text-xs font-semibold text-ink-700">Fora do catálogo</span></span>
+                                @elseif ($level->balance->isZero())
                                     <span class="mt-1 block"><span class="rounded-full bg-danger-50 px-2 py-0.5 text-xs font-semibold text-danger-700">Zerado</span></span>
                                 @elseif ($below)
                                     <span class="mt-1 block"><span class="rounded-full bg-accent-50 px-2 py-0.5 text-xs font-semibold text-accent-700">Abaixo do mínimo</span></span>
@@ -90,7 +92,9 @@
                             @if ($canManage)
                                 <td class="hidden px-5 py-3.5 text-right text-ink-600 tabular-nums md:table-cell">{{ $level->averageCost->format() }}</td>
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    <x-button variant="ghost" wire:click="open('entry', {{ $part->id }})" class="px-3 py-1.5">Entrada</x-button>
+                                    @if ($part->active)
+                                        <x-button variant="ghost" wire:click="open('entry', {{ $part->id }})" class="px-3 py-1.5">Entrada</x-button>
+                                    @endif
                                     <x-button variant="ghost" wire:click="open('exit', {{ $part->id }})" class="px-3 py-1.5">Saída</x-button>
                                     <x-button variant="ghost" wire:click="open('adjust', {{ $part->id }})" class="px-3 py-1.5">Ajustar</x-button>
                                     <x-button variant="ghost" wire:click="open('history', {{ $part->id }})" class="px-3 py-1.5">Histórico</x-button>

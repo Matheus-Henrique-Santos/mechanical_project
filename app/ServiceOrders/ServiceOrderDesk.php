@@ -114,7 +114,7 @@ final class ServiceOrderDesk
     public function openWalkIn(Customer $customer, Vehicle $vehicle, ?string $complaint = null, ?User $actor = null, ?int $mileage = null, bool $confirmDecrease = false): ServiceOrder
     {
         $order = DB::transaction(function () use ($customer, $vehicle, $complaint, $actor, $mileage, $confirmDecrease): ServiceOrder {
-            Workshop::query()->whereKey($customer->workshop_id)->lockForUpdate()->firstOrFail();
+            Workshop::hold($customer->workshop_id);
 
             if (! $vehicle->stillBelongsTo($customer)) {
                 throw ServiceOrderRuleViolation::vehicleOfAnotherCustomer();
@@ -375,7 +375,7 @@ final class ServiceOrderDesk
      */
     private function newOrder(int $workshopId, int $customerId, int $vehicleId, ?int $mileage, ?User $actor, callable $fill): ServiceOrder
     {
-        $workshop = Workshop::query()->whereKey($workshopId)->lockForUpdate()->firstOrFail();
+        $workshop = Workshop::hold($workshopId);
         $workshop->last_service_order_number++;
         $workshop->save();
 
@@ -393,15 +393,14 @@ final class ServiceOrderDesk
     }
 
     /**
-     * The workshop row is locked first, as when an order is opened: the audit entry of the
-     * vehicle references it, so two advisors reading odometers at once would otherwise wait
-     * for each other. The vehicle lock leaves room for rows that only point to the vehicle.
+     * The workshop row is locked first, as when an order is opened, so that the two never
+     * wait for each other. The vehicle lock leaves room for rows that only point to the vehicle.
      *
      * @throws MileageWentBackwards
      */
     private function readOdometer(int $workshopId, int $vehicleId, int $mileage, bool $confirmDecrease): void
     {
-        Workshop::query()->whereKey($workshopId)->lockForUpdate()->firstOrFail();
+        Workshop::hold($workshopId);
         $vehicle = Vehicle::query()->whereKey($vehicleId)->lock('for no key update')->firstOrFail();
         $vehicle->recordMileage($mileage, $confirmDecrease);
         $vehicle->save();
