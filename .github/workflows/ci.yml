@@ -314,6 +314,20 @@ jobs:
           grep -q 'FALHOU' failed.txt
           grep -q 'não rodaram' failed.txt
 
+      - name: Videos on demand, one flow (./dev.sh validate video records them all)
+        run: |
+          set -o pipefail
+          out="$RUNNER_TEMP/video"
+          node e2e/validate.mjs --base-url http://127.0.0.1:8030 --video --only 'signs in by user name' --out "$out" | tee video.txt
+          grep -q 'Validação: 1/1 fluxos ok' video.txt
+          test "$(ls "$out/videos")" = "$(printf '01-login-e-painel.webm\nindex.html')"
+          test "$(stat -c %s "$out/videos/01-login-e-painel.webm")" -gt 10000
+          grep -q '01-login-e-painel.webm' "$out/videos/index.html"
+          test ! -e "$out/falhas"
+          if ./dev.sh validate filme; then exit 1; fi
+          # Without the option nothing is recorded.
+          test -z "$(find validacao -name videos)"
+
       - name: Print the screenshots into the log (base64 tar)
         if: always()
         run: |

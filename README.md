@@ -137,11 +137,13 @@ Um comando sobe a stack (se ainda não estiver no ar) e percorre, num Chromium d
 ```bash
 ./dev.sh validate          # WSL/Linux
 ./dev.sh validate eco      # idem, com agenda-api, notifica-api e doc-forge reais (+3 fluxos)
+./dev.sh validate video    # grava um vídeo por fluxo, para assistir depois (aceita eco junto)
 ```
 
 ```powershell
 .\dev.ps1 Validate         # Windows (PowerShell 5.1 ou 7)
 .\dev.ps1 Validate Eco
+.\dev.ps1 Validate Video   # com os serviços: .\dev.ps1 Validate Eco -Video
 ```
 
 Precisa, além do Docker, do **Node.js 20+** (Windows: `winget install OpenJS.NodeJS.LTS`; WSL: `nvm install --lts`). Na primeira vez o script instala as dependências de `e2e/` e baixa o Chromium do Playwright (~150 MB, alguns minutos); depois a validação leva cerca de 1–2 minutos (3–4 com `eco`). No WSL, se o Chromium reclamar de biblioteca do sistema: `cd e2e && sudo npx playwright install-deps chromium`, uma vez.
@@ -158,8 +160,11 @@ Prints:    validacao/2026-12-17_1645/screenshots
 |---|---|
 | `relatorio/index.html` | relatório do Playwright: cada fluxo, passo a passo, com tempo e erro; abra no navegador |
 | `screenshots/` | um print de cada tela importante, numerados na ordem do fluxo (`03-dashboard.png`, `13-order-delivered.png`, `30-phone-…`) |
+| `videos/index.html` | só com `video`: os vídeos em ordem (`01-login-recusado.webm`, `04-do-orcamento-a-entrega.webm`…) numa página |
 | `falhas/` | só quando algo falha: print da tela no momento do erro e o *trace* (`npx playwright show-trace <arquivo>.zip`, dentro de `e2e/`) |
 | `resultado.json` | o mesmo resultado em JSON |
+
+O modo `video` roda os mesmos fluxos mais devagar, com uma pausa em cada tela importante, sem abrir janela nem usar o mouse: dá para continuar trabalhando enquanto ele grava. Ele não tira prints nem confere acessibilidade; isso fica para a validação normal.
 
 O código de saída é 0 quando tudo passou e diferente de 0 quando algum fluxo falhou ("FALHOU" com o nome do fluxo) ou não rodou por vir depois de uma falha. A validação cria dados novos (cliente, orçamento, ordem, token) a cada execução e pode rodar quantas vezes quiser no mesmo banco; para voltar ao zero, `./dev.sh reset -y`. O CI roda exatamente o `./dev.sh validate` (duas vezes no mesmo banco) e o `./dev.sh validate eco`.
 

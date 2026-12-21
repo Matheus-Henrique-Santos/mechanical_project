@@ -6,7 +6,8 @@
 #   ./dev.sh logs       acompanha os logs (ex.: ./dev.sh logs queue)
 #   ./dev.sh status     mostra os containers e se o app responde
 #   ./dev.sh eco up|down|status   Torque ligado aos serviços agenda-api, notifica-api e doc-forge
-#   ./dev.sh validate [eco]   sobe se preciso e roda os fluxos e2e (prints e relatório em validacao/)
+#   ./dev.sh validate [eco] [video]   sobe se preciso e roda os fluxos e2e (prints e relatório em
+#                       validacao/); com video, grava um vídeo por fluxo para assistir depois
 # Pré-requisito: Docker com o plugin Compose v2 (Docker Desktop com WSL2 ou Docker Engine).
 # O modo eco usa as pastas irmãs ../agenda-api, ../notifica-api e ../doc-forge (ou ECO_DIR);
 # a que faltar é clonada do GitHub. Precisa também de git e jq.
@@ -19,7 +20,7 @@ cd "$(dirname "$0")"
 fail() { echo "ERRO: $*" >&2; exit 1; }
 
 usage() {
-    sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 ACTION="${1:-up}"
@@ -258,16 +259,23 @@ eco_status() {
 # Validação de 1 comando: garante a stack (ou o ecossistema) de pé e roda a suíte e2e do CI
 # contra ela; e2e/validate.mjs instala o Playwright na 1ª vez e grava validacao/<data>/.
 validate() {
-    local mode=${1:-}
-    [ -z "$mode" ] || [ "$mode" = eco ] || fail "Use: ./dev.sh validate [eco]"
+    local mode="" argument
+    local -a options=()
+    for argument in "$@"; do
+        case "$argument" in
+            eco) mode=eco ;;
+            video) options+=(--video) ;;
+            *) fail "Use: ./dev.sh validate [eco] [video]" ;;
+        esac
+    done
     command -v node > /dev/null 2>&1 \
         || fail "Node.js não encontrado (a validação usa o Playwright). Instale o Node 20+ (ex.: nvm install --lts)."
     if [ "$mode" = eco ]; then
         eco_status > /dev/null 2>&1 || eco_up
-        node e2e/validate.mjs --base-url "$URL" --eco
+        node e2e/validate.mjs --base-url "$URL" --eco ${options[@]+"${options[@]}"}
     else
         app_answers || up
-        node e2e/validate.mjs --base-url "$URL"
+        node e2e/validate.mjs --base-url "$URL" ${options[@]+"${options[@]}"}
     fi
 }
 
