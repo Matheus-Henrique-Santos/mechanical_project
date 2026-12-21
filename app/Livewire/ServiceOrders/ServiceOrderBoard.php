@@ -86,7 +86,7 @@ class ServiceOrderBoard extends Component
 
     /**
      * Another car: the reading was of the previous one. Typed before any car was chosen, it stays.
-     * Only noted here, since the reading may arrive in this same request, after the car.
+     * Only noted here: typed before the change, the reading arrives in this same request, after the car.
      */
     public function updatingVehicleId(mixed $value): void
     {
@@ -96,7 +96,7 @@ class ServiceOrderBoard extends Component
     /** The warning and its confirmation were about another car or another reading. */
     public function updated(string $property): void
     {
-        if ($property === 'customerId' || ($property === 'vehicleId' && $this->carReplaced)) {
+        if ($property === 'customerId' || ($this->carReplaced && in_array($property, ['vehicleId', 'mileage'], true))) {
             $this->reset('mileage');
         }
 

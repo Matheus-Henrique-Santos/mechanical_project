@@ -428,8 +428,11 @@ it('keeps the reading typed before the car is chosen and clears the one of anoth
         ->assertHasNoErrors('vehicleId')
         ->assertSet('mileage', '42000')
         // As the browser sends it: the reading travels with the change of car.
-        ->set(['vehicleId' => $other->id, 'mileage' => '42000'])
-        ->assertSet('mileage', '');
+        ->update(updates: ['vehicleId' => $other->id, 'mileage' => '42000'])
+        ->assertSet('vehicleId', $other->id)
+        ->assertSet('mileage', '')
+        ->set('mileage', '9000')
+        ->assertSet('mileage', '9000');
 });
 
 it('offers the delivery first on a car that is ready and answers each refusal anew', function () {
