@@ -263,6 +263,8 @@ test('a car sold to another customer changes owner by its plate', video('transfe
     await expect(offer.getByRole('alert')).toContainText('Entregue ou cancele a ordem antes de transferir.');
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
+    await offer.getByRole('alert').scrollIntoViewIfNeeded();
+    await expect(offer.getByRole('alert')).toBeInViewport();
     await expectNoHorizontalScroll(page);
     await shot(page, '18b-phone-vehicle-transfer-refused');
     if (desktop) await page.setViewportSize(desktop);
