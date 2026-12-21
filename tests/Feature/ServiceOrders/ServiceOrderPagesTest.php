@@ -427,7 +427,8 @@ it('keeps the reading typed before the car is chosen and clears the one of anoth
         ->set('vehicleId', $this->vehicle->id)
         ->assertHasNoErrors('vehicleId')
         ->assertSet('mileage', '42000')
-        ->set('vehicleId', $other->id)
+        // As the browser sends it: the reading travels with the change of car.
+        ->set(['vehicleId' => $other->id, 'mileage' => '42000'])
         ->assertSet('mileage', '');
 });
 

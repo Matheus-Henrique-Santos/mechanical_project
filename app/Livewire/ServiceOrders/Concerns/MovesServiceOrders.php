@@ -32,7 +32,7 @@ trait MovesServiceOrders
         try {
             $change = $desk->moveTo($order, $status, $actor, $withBalance);
         } catch (ServiceOrderRuleViolation $violation) {
-            $this->complain($violation->getMessage());
+            $this->complain("OS {$order->formattedNumber()}: {$violation->getMessage()}");
 
             return;
         }

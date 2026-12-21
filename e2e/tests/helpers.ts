@@ -13,14 +13,15 @@ export const DEV_LOGIN = { username: 'Matheus', password: '123' };
  * part of the local report (SHOTS_DIR = validacao/<data>/screenshots).
  *
  * Every screen captured is also checked for accessibility, in the state it is in (errors
- * on display included). `audit: false` is for screens of other applications (Mailpit).
+ * on display included). `audit: false` is for screens of other applications (Mailpit),
+ * `fullPage: false` for what was scrolled into view inside a dialog.
  *
  * While recording a video the screen only holds still for a moment: a full-page capture
  * and the audit would make it jump.
  */
-export async function shot(page: Page, name: string, { audit = true } = {}): Promise<void> {
+export async function shot(page: Page, name: string, { audit = true, fullPage = true } = {}): Promise<void> {
     if (RECORDING) return page.waitForTimeout(1_500);
-    await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'screenshots'}/${name}.png`, fullPage: true });
+    await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'screenshots'}/${name}.png`, fullPage });
     if (audit) await auditAccessibility(page, name);
 }
 

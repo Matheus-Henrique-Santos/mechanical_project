@@ -266,7 +266,7 @@ test('a car sold to another customer changes owner by its plate', video('transfe
     await offer.getByRole('alert').scrollIntoViewIfNeeded();
     await expect(offer.getByRole('alert')).toBeInViewport();
     await expectNoHorizontalScroll(page);
-    await shot(page, '18b-phone-vehicle-transfer-refused');
+    await shot(page, '18b-phone-vehicle-transfer-refused', { fullPage: false });
     if (desktop) await page.setViewportSize(desktop);
 
     await page.goto(openOrder);
