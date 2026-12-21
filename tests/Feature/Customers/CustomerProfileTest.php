@@ -209,8 +209,9 @@ it('shows the warranties still running on each vehicle', function () {
 
 it('asks again when the lower mileage confirmed is not the one saved', function () {
     $vehicle = Vehicle::factory()->for($this->customer)->create(['mileage' => 50000]);
+    $this->actingAs($this->advisor);
 
-    Livewire::test(CustomerProfile::class, ['customer' => $this->customer])
+    profile($this->customer)
         ->call('openMileage', $vehicle->id)
         ->set('mileage', '500')
         ->call('saveMileage')
