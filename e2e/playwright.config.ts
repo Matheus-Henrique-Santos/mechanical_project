@@ -7,15 +7,20 @@ import { join } from 'node:path';
  *
  * VALIDATE_OUT (set by `dev.sh validate` / `dev.ps1 Validate`, see validate.mjs) sends the
  * HTML report, the JSON results and the failure traces to that folder instead.
+ *
+ * VALIDATE_VIDEO=1 (`dev.sh validate video`) records one video per flow, at a pace a person
+ * can follow. The browser stays headless: nothing takes the screen or the mouse.
  */
 const out = process.env.VALIDATE_OUT;
+const recording = process.env.VALIDATE_VIDEO === '1';
+const viewport = { width: 1366, height: 900 };
 
 export default defineConfig({
     testDir: './tests',
     fullyParallel: false,
     workers: 1,
     retries: 0,
-    timeout: 60_000,
+    timeout: recording ? 300_000 : 60_000,
     expect: { timeout: 10_000 },
     outputDir: out ? join(out, 'falhas') : 'test-results',
     reporter: out
@@ -31,8 +36,9 @@ export default defineConfig({
         timezoneId: 'America/Sao_Paulo',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
+        ...(recording ? { video: { mode: 'on' as const, size: viewport }, launchOptions: { slowMo: 350 } } : {}),
     },
     projects: [
-        { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } } },
+        { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport } },
     ],
 });

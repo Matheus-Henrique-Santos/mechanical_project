@@ -8,6 +8,7 @@
 #   .\dev.ps1 Eco [Up|Down|Status]  Torque ligado a agenda-api, notifica-api e doc-forge
 #       (procura ..\agenda-api, ..\notifica-api e ..\doc-forge, ou $env:ECO_DIR; clona o que faltar)
 #   .\dev.ps1 Validate [Eco]  sobe se preciso e roda os fluxos e2e (prints e relatorio em validacao\)
+#   .\dev.ps1 Validate Video  idem, gravando um video por fluxo para assistir depois (com Eco: Validate Eco -Video)
 # Se o PowerShell bloquear scripts: powershell -ExecutionPolicy Bypass -File .\dev.ps1
 # Portas: APP_PORT e MAILPIT_PORT no .env (padrao 8030 e 8055), ou antes de rodar:
 #   $env:APP_PORT = '9000'; .\dev.ps1
@@ -15,13 +16,14 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('Up', 'Down', 'Reset', 'Logs', 'Status', 'Eco', 'Validate')]
     [string] $Acao = 'Up',
-    # Eco: Up (padrao), Down ou Status. Validate: vazio (so o Torque) ou Eco.
+    # Eco: Up (padrao), Down ou Status. Validate: vazio (so o Torque), Eco ou Video.
     [Parameter(Position = 1)]
     [Alias('EcoAcao')]
-    [ValidateSet('Up', 'Down', 'Status', 'Eco')]
+    [ValidateSet('Up', 'Down', 'Status', 'Eco', 'Video')]
     [string] $SubAcao,
     [string] $Servico,
-    [switch] $Sim
+    [switch] $Sim,
+    [switch] $Video
 )
 
 $ErrorActionPreference = 'Stop'
@@ -334,14 +336,15 @@ function Show-EcoStatus {
 
 # Argumentos do node para a validacao (e2e\validate.mjs instala o Playwright na 1a vez,
 # roda a suite e2e do CI contra a URL e grava validacao\<data>\).
-function Get-ValidateArguments([string] $Modo, [string] $BaseUrl) {
+function Get-ValidateArguments([string] $Modo, [string] $BaseUrl, [bool] $ComVideo = $false) {
     $arguments = @('e2e/validate.mjs', '--base-url', $BaseUrl)
     if ($Modo -eq 'Eco') { $arguments += '--eco' }
+    if ($ComVideo -or $Modo -eq 'Video') { $arguments += '--video' }
     return , $arguments
 }
 
-function Invoke-Validate([string] $Modo) {
-    if ($Modo -and $Modo -ne 'Eco') { Fail 'Use: .\dev.ps1 Validate [Eco]' }
+function Invoke-Validate([string] $Modo, [bool] $ComVideo) {
+    if ($Modo -and $Modo -notin @('Eco', 'Video')) { Fail 'Use: .\dev.ps1 Validate [Eco|Video] [-Video]' }
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
         Fail "Node.js nao encontrado (a validacao usa o Playwright). Instale o Node 20+ com 'winget install OpenJS.NodeJS.LTS' e abra outro terminal."
     }
@@ -350,7 +353,7 @@ function Invoke-Validate([string] $Modo) {
     } elseif (-not (Test-AppAnswer)) {
         Start-Stack
     }
-    $arguments = Get-ValidateArguments $Modo $Url
+    $arguments = Get-ValidateArguments $Modo $Url $ComVideo
     & node @arguments
     exit $LASTEXITCODE
 }
@@ -405,7 +408,7 @@ switch ($Acao) {
         }
     }
     'Validate' {
-        Invoke-Validate $SubAcao
+        Invoke-Validate $SubAcao ([bool] $Video)
     }
     'Status' {
         docker compose ps

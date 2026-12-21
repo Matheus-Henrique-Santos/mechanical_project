@@ -101,4 +101,11 @@ Describe 'Get-ValidateArguments' {
         (Get-ValidateArguments '' 'http://x').GetType().IsArray | Should -BeTrue
         (Get-ValidateArguments '' 'http://x').Count | Should -Be 3
     }
+
+    It 'grava video com Validate Video, com -Video e junto com o Eco' {
+        (Get-ValidateArguments 'Video' 'http://x') -join ' ' | Should -Be 'e2e/validate.mjs --base-url http://x --video'
+        (Get-ValidateArguments '' 'http://x' $true) -join ' ' | Should -Be 'e2e/validate.mjs --base-url http://x --video'
+        (Get-ValidateArguments 'Eco' 'http://x' $true) -join ' ' | Should -Be 'e2e/validate.mjs --base-url http://x --eco --video'
+        (Get-ValidateArguments 'Eco' 'http://x') -join ' ' | Should -Not -Match 'video'
+    }
 }

@@ -1,5 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
+
+/** Set by `dev.sh validate video` (see playwright.config.ts). */
+const RECORDING = process.env.VALIDATE_VIDEO === '1';
+
+const PHONE = { width: 390, height: 844 };
 
 export const DEV_LOGIN = { username: 'Matheus', password: '123' };
 
@@ -10,10 +15,39 @@ export const DEV_LOGIN = { username: 'Matheus', password: '123' };
  * Every screen captured is also checked for accessibility, in the state it is in (errors
  * on display included). `audit: false` is for screens of other applications (Mailpit),
  * `fullPage: false` for what was scrolled into view inside a dialog.
+ *
+ * While recording a video the screen only holds still for a moment: a full-page capture
+ * and the audit would make it jump.
  */
 export async function shot(page: Page, name: string, { audit = true, fullPage = true } = {}): Promise<void> {
+    if (RECORDING) return page.waitForTimeout(1_500);
     await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'screenshots'}/${name}.png`, fullPage });
     if (audit) await auditAccessibility(page, name);
+}
+
+/** Name of the flow's video, in Portuguese (validate.mjs: videos/01-login-recusado.webm). */
+export function video(name: string): { annotation: { type: string; description: string } } {
+    return { annotation: { type: 'video', description: name } };
+}
+
+/** A phone next to the test's own page. Its video, when recording, joins the ones of the flow. */
+export async function openPhone(browser: Browser, info: TestInfo): Promise<{ page: Page; close: () => Promise<void> }> {
+    const context = await browser.newContext({
+        viewport: PHONE,
+        locale: 'pt-BR',
+        timezoneId: 'America/Sao_Paulo',
+        ...(RECORDING ? { recordVideo: { dir: info.outputPath('celular'), size: PHONE } } : {}),
+    });
+    const page = await context.newPage();
+
+    return {
+        page,
+        close: async () => {
+            const video = page.video();
+            await context.close();
+            if (video) await info.attach('video-celular', { path: await video.path(), contentType: 'video/webm' });
+        },
+    };
 }
 
 /** WCAG problems of the screens captured so far, in the order they were found. */

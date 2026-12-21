@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { expectAccessibleScreens, selectByText, shot, signIn } from './helpers';
+import { expectAccessibleScreens, selectByText, shot, signIn, video } from './helpers';
 
 /**
  * Torque plugged into the real shared services (CI job "Ecosystem", compose.eco.yaml):
@@ -54,7 +54,7 @@ test.beforeEach(({ page }) => {
     page.on('dialog', (dialog) => dialog.accept());
 });
 
-test('a bay booking lives in agenda-api, a slot taken there is refused here, and a cancellation there frees it here', async ({ page, request }) => {
+test('a bay booking lives in agenda-api, a slot taken there is refused here, and a cancellation there frees it here', video('reserva-na-agenda-api'), async ({ page, request }) => {
     const date = targetMonday();
     await signIn(page);
     await page.goto(`/agenda?semana=${date}`);
@@ -98,7 +98,7 @@ test('a bay booking lives in agenda-api, a slot taken there is refused here, and
     expect(await agendaBookings(request, date)).toHaveLength(0);
 });
 
-test('the quote PDF comes from doc-forge (no dompdf fallback)', async ({ page }) => {
+test('the quote PDF comes from doc-forge (no dompdf fallback)', video('pdf-pelo-doc-forge'), async ({ page }) => {
     await signIn(page);
     await page.goto('/orcamentos');
     const quote = await page.locator('a[href*="/orcamentos/"]').evaluateAll((links) =>
@@ -114,7 +114,7 @@ test('the quote PDF comes from doc-forge (no dompdf fallback)', async ({ page })
     expect(pdf.toString('latin1')).not.toMatch(/dompdf/i);
 });
 
-test('a due revision reminder reaches the customer through notifica-api', async ({ page, request }) => {
+test('a due revision reminder reaches the customer through notifica-api', video('lembrete-pelo-notifica-api'), async ({ page, request }) => {
     // The order delivered in main-flows scheduled a revision in 6 months: run the daily job 7 months ahead.
     const ahead = new Date();
     ahead.setMonth(ahead.getMonth() + 7);

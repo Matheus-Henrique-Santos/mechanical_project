@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEV_LOGIN, cpfFrom, ensureStock, expectAccessibleScreens, expectFocusedError, expectNoError, expectNoHorizontalScroll, localDate, selectByText, shot, signIn, stockBalance } from './helpers';
+import { DEV_LOGIN, cpfFrom, ensureStock, expectAccessibleScreens, expectFocusedError, expectNoError, expectNoHorizontalScroll, localDate, openPhone, selectByText, shot, signIn, stockBalance, video } from './helpers';
 
 /**
  * The main flows of Torque against the Docker stack, as the development user
@@ -16,12 +16,12 @@ const CUSTOMER_CPF = cpfFrom(Number(`529${SUFFIX}`));
 
 test.afterAll(() => expectAccessibleScreens());
 
-test.beforeEach(({ page }) => {
+test.beforeEach(({ context }) => {
     // Livewire actions guarded with wire:confirm open a native dialog.
-    page.on('dialog', (dialog) => dialog.accept());
+    context.on('dialog', (dialog) => dialog.accept());
 });
 
-test('the login page refuses a wrong password with a generic message', async ({ page }) => {
+test('the login page refuses a wrong password with a generic message', video('login-recusado'), async ({ page }) => {
     await page.goto('/entrar');
     await shot(page, '01-login');
 
@@ -34,7 +34,7 @@ test('the login page refuses a wrong password with a generic message', async ({ 
     await shot(page, '02-login-error');
 });
 
-test('Matheus signs in by user name and lands on the demo workshop dashboard', async ({ page }) => {
+test('Matheus signs in by user name and lands on the demo workshop dashboard', video('login-e-painel'), async ({ page }) => {
     await signIn(page, 'matheus');
 
     await expect(page.getByText('Auto Center Demonstração').first()).toBeVisible();
@@ -42,7 +42,7 @@ test('Matheus signs in by user name and lands on the demo workshop dashboard', a
     await shot(page, '03-dashboard');
 });
 
-test('registers a customer, refusing an invalid CPF first', async ({ page }) => {
+test('registers a customer, refusing an invalid CPF first', video('cadastro-de-cliente'), async ({ page }) => {
     await signIn(page);
     await page.goto('/clientes');
     await expect(page.getByText('Ana Souza')).toBeVisible();
@@ -65,7 +65,7 @@ test('registers a customer, refusing an invalid CPF first', async ({ page }) => 
     await shot(page, '05-customer-saved');
 });
 
-test('quote → customer approves by link → service order → stock → payment → delivery', async ({ page, browser }) => {
+test('quote → customer approves by link → service order → stock → payment → delivery', video('do-orcamento-a-entrega'), async ({ page, browser }, info) => {
     await signIn(page);
     const filtersBefore = await ensureStock(page, 'FO-001', 2);
 
@@ -108,8 +108,7 @@ test('quote → customer approves by link → service order → stock → paymen
     await shot(page, '07-quote-sent');
 
     // The customer answers from a fresh browser, without signing in.
-    const customer = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-BR' });
-    const publicPage = await customer.newPage();
+    const { page: publicPage, close: closePublicPage } = await openPhone(browser, info);
     await publicPage.goto(new URL(approvalUrl).pathname + new URL(approvalUrl).search);
     await shot(publicPage, '08-approval-page-phone');
     await expectNoHorizontalScroll(publicPage);
@@ -120,7 +119,7 @@ test('quote → customer approves by link → service order → stock → paymen
     // A tampered link is refused.
     const tampered = await publicPage.goto(new URL(approvalUrl).pathname + new URL(approvalUrl).search.replace(/signature=./, 'signature=0'));
     expect(tampered?.status()).toBe(403);
-    await customer.close();
+    await closePublicPage();
 
     // Back at the shop: open the service order from the approved quote.
     await page.reload();
@@ -159,7 +158,7 @@ test('quote → customer approves by link → service order → stock → paymen
     await shot(page, '14-cash-of-the-day');
 });
 
-test('walk-in order: lines change what is owed, and a car that left owing stays within reach', async ({ page }) => {
+test('walk-in order: lines change what is owed, and a car that left owing stays within reach', video('os-avulsa-com-saldo'), async ({ page }) => {
     await signIn(page);
     await page.goto('/ordens');
     await page.getByRole('button', { name: 'Nova OS avulsa' }).click();
@@ -214,7 +213,7 @@ test('walk-in order: lines change what is owed, and a car that left owing stays 
     await shot(page, '17-orders-search');
 });
 
-test('a car sold to another customer changes owner by its plate', async ({ page }) => {
+test('a car sold to another customer changes owner by its plate', video('transferencia-de-veiculo'), async ({ page }) => {
     await signIn(page);
     // A plate per run (ABC1D23 spelling), since a PC keeps its database.
     const [a, b, c, d, e, f] = [...SUFFIX].map(Number);
@@ -284,7 +283,7 @@ test('a car sold to another customer changes owner by its plate', async ({ page 
     await shot(page, '19-vehicle-transferred');
 });
 
-test('issues an API token on screen and the API honours its permissions', async ({ page, request }) => {
+test('issues an API token on screen and the API honours its permissions', video('token-da-api'), async ({ page, request }) => {
     await signIn(page);
     await page.goto('/equipe/tokens');
     await page.getByLabel('Nome da integração').fill(`e2e ${SUFFIX}`);
@@ -311,7 +310,7 @@ const SCREENS = [
     '/catalogo/pecas', '/caixa', '/lembretes', '/auditoria', '/equipe', '/equipe/tokens',
 ];
 
-test('every screen opens on desktop', async ({ page }) => {
+test('every screen opens on desktop', video('todas-as-telas'), async ({ page }) => {
     await signIn(page);
 
     for (const [index, path] of SCREENS.entries()) {
@@ -321,9 +320,8 @@ test('every screen opens on desktop', async ({ page }) => {
     }
 });
 
-test('every screen fits a phone without sideways scrolling', async ({ browser }) => {
-    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
-    const page = await phone.newPage();
+test('every screen fits a phone without sideways scrolling', video('todas-as-telas-no-celular'), async ({ browser }, info) => {
+    const { page, close } = await openPhone(browser, info);
     await signIn(page);
 
     for (const [index, path] of SCREENS.entries()) {
@@ -370,5 +368,5 @@ test('every screen fits a phone without sideways scrolling', async ({ browser })
     await expect(deactivate).toBeInViewport();
     await shot(page, '31-phone-catalog-actions');
 
-    await phone.close();
+    await close();
 });
