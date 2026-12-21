@@ -205,3 +205,30 @@ it('searches quotes by phone without breaking on long numbers', function () {
         ->assertOk()
         ->assertDontSee('000001');
 });
+
+it('sends the validity and the discount on screen, also when they were not saved first', function () {
+    $this->actingAs($this->advisor);
+    $quote = draftFor($this->customer, $this->vehicle);
+    $service = Service::factory()->for($this->workshop)->create(['price' => Money::parse('150,00')]);
+    app(QuoteBook::class)->addService($quote, $service, Quantity::fromMilli(1000), Money::zero());
+
+    $page = Livewire::test(QuoteEditor::class, ['quote' => $quote])
+        ->set('validDays', '120')
+        ->set('discount', '15,00')
+        ->call('send')
+        ->assertHasErrors('validDays')
+        ->assertSee('O orçamento não foi enviado: Informe a validade em dias (de 1 a 90).');
+
+    expect($quote->fresh()?->status)->toBe(QuoteStatus::Draft);
+
+    $page->set('validDays', '30')
+        ->call('send')
+        ->assertHasNoErrors()
+        ->assertSet('problem', null);
+
+    expect($quote->fresh())
+        ->status->toBe(QuoteStatus::Sent)
+        ->valid_days->toBe(30)
+        ->discount->cents->toBe(1500)
+        ->and($quote->fresh()?->valid_until->toDateString())->toBe(now()->addDays(30)->toDateString());
+});

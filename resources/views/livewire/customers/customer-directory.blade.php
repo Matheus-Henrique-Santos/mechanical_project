@@ -10,7 +10,7 @@
         @endif
     </x-page-header>
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     <div class="relative mb-6 max-w-md">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true"><path stroke-linecap="round" d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg>

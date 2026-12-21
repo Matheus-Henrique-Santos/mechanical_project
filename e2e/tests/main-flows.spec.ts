@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEV_LOGIN, cpfFrom, ensureStock, expectAccessibleScreens, expectFocusedError, expectNoError, expectNoHorizontalScroll, selectByText, shot, signIn, stockBalance } from './helpers';
+import { DEV_LOGIN, cpfFrom, ensureStock, expectAccessibleScreens, expectFocusedError, expectNoError, expectNoHorizontalScroll, localDate, selectByText, shot, signIn, stockBalance } from './helpers';
 
 /**
  * The main flows of Torque against the Docker stack, as the development user
@@ -91,7 +91,16 @@ test('quote → customer approves by link → service order → stock → paymen
     await expect(page.getByRole('cell', { name: /Filtro de óleo/ }).first()).toBeVisible();
     await shot(page, '06-quote-draft');
 
+    // The validity on screen is the one that goes out, even without its own "Alterar".
+    const validity = page.getByLabel('Validade em dias, a partir do envio');
+    await validity.fill('120');
     await page.getByRole('button', { name: 'Marcar como enviado' }).click();
+    await expect(page.getByRole('alert')).toContainText('O orçamento não foi enviado');
+    await expect(validity).toHaveAttribute('aria-invalid', 'true');
+    await shot(page, '06b-quote-send-refused');
+    await validity.fill('30');
+    await page.getByRole('button', { name: 'Marcar como enviado' }).click();
+    await expect(page.getByText(`Vale até ${localDate(30, 'pt-BR')}`)).toBeVisible();
     const link = page.locator('#approval-url');
     await expect(link).toBeVisible();
     const approvalUrl = await link.inputValue();
@@ -142,7 +151,7 @@ test('quote → customer approves by link → service order → stock → paymen
     await expect(pay).toBeHidden();
 
     await page.getByRole('button', { name: 'Entregar ao cliente' }).click();
-    await expect(page.getByText('Entregue').first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Entregue.' })).toBeVisible();
     await shot(page, '13-order-delivered');
 
     await page.goto('/caixa');
@@ -176,8 +185,22 @@ test('walk-in order: lines change what is owed, and a car that left owing stays 
 
     await page.getByRole('button', { name: 'Iniciar serviço' }).click();
     await page.getByRole('button', { name: 'Marcar como pronta' }).click();
+    await expect(page.getByRole('button', { name: 'Entregar com saldo' })).toBeVisible();
+
+    // On a phone the refusal of the yard comes into view, far above the card that was touched.
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/ordens');
+    const card = page.getByRole('listitem').filter({ has: page.locator(`a[href$="${orderPath}"]`) });
+    await card.getByRole('button', { name: 'Entregar ao cliente' }).click();
+    await expect(page.getByRole('alert')).toContainText('a receber');
+    await expect(page.getByRole('alert')).toBeInViewport();
+    await shot(page, '15b-phone-delivery-refused');
+    if (desktop) await page.setViewportSize(desktop);
+
+    await page.goto(orderPath);
     await page.getByRole('button', { name: 'Entregar com saldo' }).click();
-    await expect(page.getByText('Entregue').first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Entregue.' })).toBeVisible();
     await shot(page, '16-walk-in-delivered-owing');
 
     // Searching reaches the orders that already left, and a phone number is no error page.
@@ -210,18 +233,47 @@ test('a car sold to another customer changes owner by its plate', async ({ page 
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.locator(`[data-plate="${plate}"]`)).toBeVisible();
 
+    // An order of the previous owner is still open.
+    await page.goto('/ordens');
+    await page.getByRole('button', { name: 'Nova OS avulsa' }).click();
+    await form.getByRole('searchbox', { name: 'Cliente' }).fill(CUSTOMER);
+    await form.getByRole('button', { name: new RegExp(CUSTOMER) }).click();
+    await form.getByRole('button', { name: 'Abrir OS' }).click();
+    await expect(page).toHaveURL(/\/ordens\/\d+$/);
+    const openOrder = page.url();
+
     // The buyer, new at the shop, brings the same car.
     await page.goto('/clientes');
     await page.getByRole('button', { name: 'Novo cliente' }).click();
     await form.getByLabel('Nome').fill(`Comprador E2E ${SUFFIX}`);
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText('Nenhum veículo cadastrado')).toBeVisible();
-    await page.getByRole('button', { name: 'Novo veículo' }).click();
-    await form.getByLabel('Placa').fill(plate);
-    await form.getByRole('button', { name: 'Salvar' }).click();
+    const buyerPage = page.url();
     const offer = form.getByRole('region', { name: 'O carro mudou de dono?' });
-    await expect(offer).toContainText(CUSTOMER);
+    const typePlate = async (): Promise<void> => {
+        await page.goto(buyerPage);
+        await page.getByRole('button', { name: 'Novo veículo' }).click();
+        await form.getByLabel('Placa').fill(plate);
+        await form.getByRole('button', { name: 'Salvar' }).click();
+        await expect(offer).toContainText(CUSTOMER);
+    };
+    await typePlate();
+    await expectFocusedError(form.getByLabel('Placa'), /Se o carro mudou de dono, transfira abaixo\./);
     await shot(page, '18-vehicle-transfer-offer');
+    await offer.getByRole('button', { name: /^Transferir para Comprador/ }).click();
+    await expect(offer.getByRole('alert')).toContainText('Entregue ou cancele a ordem antes de transferir.');
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalScroll(page);
+    await shot(page, '18b-phone-vehicle-transfer-refused');
+    if (desktop) await page.setViewportSize(desktop);
+
+    await page.goto(openOrder);
+    await page.getByRole('button', { name: 'Cancelar ordem' }).click();
+    await form.getByLabel('Motivo').fill('Carro vendido antes do serviço');
+    await form.getByRole('button', { name: 'Cancelar ordem' }).click();
+    await expect(page.getByText('Ordem cancelada em')).toBeVisible();
+    await typePlate();
 
     await offer.getByRole('button', { name: /^Transferir para Comprador/ }).click();
     await expect(form).toBeHidden();
@@ -302,6 +354,11 @@ test('every screen fits a phone without sideways scrolling', async ({ browser })
     await expect(page.getByRole('group', { name: 'Dia' })).toBeVisible();
     await expect(page.locator('table')).toBeHidden();
     await expect(page.locator('[role="group"][aria-label="Dia"] [aria-pressed="true"]')).toBeInViewport();
+    // A new booking never starts from a day that is over.
+    await page.getByRole('button', { name: 'Nova reserva' }).click();
+    const booking = page.getByRole('dialog');
+    expect((await booking.getByLabel('Data').inputValue()) >= localDate(0, 'sv-SE')).toBe(true);
+    await shot(page, '32-phone-new-booking');
     await page.goto('/equipe');
     await expect(page.locator('#mobile-nav [aria-current="page"]')).toBeInViewport();
 

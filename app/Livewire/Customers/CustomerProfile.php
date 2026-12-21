@@ -67,6 +67,14 @@ class CustomerProfile extends Component
         $this->modal = 'customer';
     }
 
+    /** "O CPF informado não é válido." makes no sense under a CNPJ label. */
+    public function updated(string $property): void
+    {
+        if ($property === 'customerForm.type') {
+            $this->resetErrorBag('customerForm.document');
+        }
+    }
+
     public function saveCustomer(): void
     {
         Gate::authorize('manage-customers');
@@ -153,6 +161,12 @@ class CustomerProfile extends Component
         $this->mileageWarning = null;
         $this->resetErrorBag();
         $this->modal = 'mileage';
+    }
+
+    /** A confirmation is about the reading on screen: another number asks again. */
+    public function updatedMileage(): void
+    {
+        $this->reset('confirmDecrease', 'mileageWarning');
     }
 
     public function saveMileage(): void

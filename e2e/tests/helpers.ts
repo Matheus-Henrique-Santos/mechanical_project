@@ -77,6 +77,11 @@ export function cpfFrom(seed: number): string {
     return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
+/** Today plus some days at the workshop (São Paulo): "31/12/2026" in pt-BR, "2026-12-31" in sv-SE. */
+export function localDate(days: number, locale: 'pt-BR' | 'sv-SE'): string {
+    return new Date(Date.now() + days * 86_400_000).toLocaleDateString(locale, { timeZone: 'America/Sao_Paulo' });
+}
+
 /** Picks the first option whose text contains `text`. */
 export async function selectByText(select: Locator, text: string): Promise<void> {
     const option = select.locator('option', { hasText: text }).first();

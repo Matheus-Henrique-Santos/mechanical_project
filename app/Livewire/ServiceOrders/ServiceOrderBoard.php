@@ -78,16 +78,25 @@ class ServiceOrderBoard extends Component
         $this->customerId = $customer->id;
         $this->customerSearch = $customer->name;
         $this->vehicleId = $customer->vehicles->count() === 1 ? $customer->vehicles->first()?->id : null;
+        $this->resetErrorBag($this->vehicleId !== null ? ['customerId', 'vehicleId'] : 'customerId');
+    }
+
+    /** Another car: the reading was of the previous one. Typed before any car was chosen, it stays. */
+    public function updatingVehicleId(mixed $value): void
+    {
+        if ($this->vehicleId !== null && $this->vehicleId !== (int) $value) {
+            $this->reset('mileage');
+        }
     }
 
     /** The warning and its confirmation were about another car or another reading. */
     public function updated(string $property): void
     {
-        if (in_array($property, ['vehicleId', 'customerId'], true)) {
-            $this->reset('mileage', 'confirmDecrease', 'mileageWarning');
+        if ($property === 'customerId') {
+            $this->reset('mileage');
         }
 
-        if ($property === 'mileage') {
+        if (in_array($property, ['vehicleId', 'customerId', 'mileage'], true)) {
             $this->reset('confirmDecrease', 'mileageWarning');
         }
     }

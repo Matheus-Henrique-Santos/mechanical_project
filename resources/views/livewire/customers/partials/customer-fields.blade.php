@@ -7,7 +7,7 @@
         <div class="grid grid-cols-2 gap-2">
             @foreach ($types as $value => $label)
                 <label @class([
-                    'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-medium transition',
+                    'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-medium transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600',
                     'border-brand-400 bg-brand-50 text-brand-700 ring-4 ring-brand-100' => $data->type === $value,
                     'border-ink-200 text-ink-600 hover:bg-ink-50' => $data->type !== $value,
                 ])>
@@ -49,7 +49,7 @@
         <div class="grid grid-cols-2 gap-2">
             @foreach (\App\Enums\ContactChannel::options() as $value => $label)
                 <label @class([
-                    'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-medium transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand-200',
+                    'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-medium transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600',
                     'border-brand-400 bg-brand-50 text-brand-700 ring-4 ring-brand-100' => $data->preferredChannel === $value,
                     'border-ink-200 text-ink-600 hover:bg-ink-50' => $data->preferredChannel !== $value,
                 ])>

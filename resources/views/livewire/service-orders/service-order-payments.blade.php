@@ -7,7 +7,7 @@
     </div>
 
     <div class="mt-3">
-        <x-flash :status="$notice" :error="$problem" />
+        <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
     </div>
 
     <dl class="mt-1 space-y-2">
@@ -65,7 +65,7 @@
                     <div class="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
                         @foreach ($methods as $value => $label)
                             <label @class([
-                                'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-center text-sm font-medium transition',
+                                'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-center text-sm font-medium transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600',
                                 'border-brand-600 bg-brand-50 text-brand-700' => $method === $value,
                                 'border-ink-200 text-ink-700 hover:bg-ink-50' => $method !== $value,
                             ])>

@@ -51,7 +51,7 @@ class QuoteEditor extends Component
     public function mount(): void
     {
         $this->validDays = (string) $this->quote->valid_days;
-        $this->discount = $this->quote->discount->isZero() ? '' : $this->quote->discount->toInput();
+        $this->discount = $this->savedDiscount();
     }
 
     public function updatedKind(): void
@@ -110,46 +110,38 @@ class QuoteEditor extends Component
     {
         Gate::authorize('manage-quotes');
 
-        $discount = trim($this->discount) === '' ? Money::zero() : Money::tryParse($this->discount);
-
-        if ($discount === null) {
-            $this->addError('discount', 'Informe o desconto como 50,00.');
-
-            return;
+        if ($this->saveDiscount($book)) {
+            $this->say($this->quote->discount->isZero() ? 'Desconto retirado.' : 'Desconto aplicado.');
         }
-
-        try {
-            $book->setDiscount($this->quote, $discount);
-        } catch (QuoteRuleViolation $violation) {
-            $this->addError('discount', $violation->getMessage());
-
-            return;
-        }
-
-        $this->resetErrorBag('discount');
-        $this->say($discount->isZero() ? 'Desconto retirado.' : 'Desconto aplicado.');
     }
 
     public function changeValidity(QuoteBook $book): void
     {
         Gate::authorize('manage-quotes');
 
-        try {
-            // Anything that is not a whole number is out of range too.
-            $book->setValidity($this->quote, (int) filter_var($this->validDays, FILTER_VALIDATE_INT));
-        } catch (QuoteRuleViolation $violation) {
-            $this->addError('validDays', $violation->getMessage());
-
-            return;
+        if ($this->saveValidity($book)) {
+            $this->say("Validade alterada: {$this->quote->validityLabel()}.");
         }
-
-        $this->resetErrorBag('validDays');
-        $this->say("Validade alterada: {$this->quote->validityLabel()}.");
     }
 
+    /**
+     * There is no way back from sent, so the customer gets the discount and the validity on
+     * screen, also when they were typed and not saved with their own button.
+     */
     public function send(QuoteBook $book): void
     {
         Gate::authorize('manage-quotes');
+
+        if ($this->quote->isDraft()) {
+            $discountSaved = trim($this->discount) === $this->savedDiscount() || $this->saveDiscount($book);
+            $validitySaved = trim($this->validDays) === (string) $this->quote->valid_days || $this->saveValidity($book);
+
+            if (! $discountSaved || ! $validitySaved) {
+                $this->complain('O orçamento não foi enviado: '.implode(' ', $this->getErrorBag()->get($discountSaved ? 'validDays' : 'discount')));
+
+                return;
+            }
+        }
 
         $this->attempt(fn () => $book->send($this->quote), 'Orçamento marcado como enviado. Os valores não mudam mais.');
     }
@@ -256,6 +248,50 @@ class QuoteEditor extends Component
                 ? 'https://wa.me/55'.$this->quote->customer->phone.'?text='.rawurlencode("Olá! Segue o orçamento {$this->quote->formattedNumber()} do seu {$this->quote->vehicle->brand} {$this->quote->vehicle->model}. Confira e aprove os itens por aqui: {$approvalUrl}")
                 : null,
         ]);
+    }
+
+    private function savedDiscount(): string
+    {
+        return $this->quote->discount->isZero() ? '' : $this->quote->discount->toInput();
+    }
+
+    private function saveDiscount(QuoteBook $book): bool
+    {
+        $discount = trim($this->discount) === '' ? Money::zero() : Money::tryParse($this->discount);
+
+        if ($discount === null) {
+            $this->addError('discount', 'Informe o desconto como 50,00.');
+
+            return false;
+        }
+
+        try {
+            $book->setDiscount($this->quote, $discount);
+        } catch (QuoteRuleViolation $violation) {
+            $this->addError('discount', $violation->getMessage());
+
+            return false;
+        }
+
+        $this->resetErrorBag('discount');
+
+        return true;
+    }
+
+    private function saveValidity(QuoteBook $book): bool
+    {
+        try {
+            // Anything that is not a whole number is out of range too.
+            $book->setValidity($this->quote, (int) filter_var($this->validDays, FILTER_VALIDATE_INT));
+        } catch (QuoteRuleViolation $violation) {
+            $this->addError('validDays', $violation->getMessage());
+
+            return false;
+        }
+
+        $this->resetErrorBag('validDays');
+
+        return true;
     }
 
     private function attempt(callable $change, string $success): void

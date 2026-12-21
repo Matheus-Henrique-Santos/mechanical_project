@@ -38,8 +38,8 @@ enum ServiceOrderStatus: string
             self::Open => [self::InProgress],
             self::InProgress => [self::WaitingParts, self::Ready],
             self::WaitingParts => [self::InProgress],
-            // Back to work when the final check finds something.
-            self::Ready => [self::InProgress, self::Delivered],
+            // The usual next step first; back to work when the final check finds something.
+            self::Ready => [self::Delivered, self::InProgress],
             self::Delivered, self::Cancelled => [],
         };
     }
@@ -67,12 +67,12 @@ enum ServiceOrderStatus: string
         };
     }
 
-    /** The button that moves an order into this status. */
-    public function actionLabel(): string
+    /** The button that moves an order from another status into this one. */
+    public function actionLabel(self $from): string
     {
         return match ($this) {
             self::Open => 'Reabrir',
-            self::InProgress => 'Iniciar serviço',
+            self::InProgress => $from === self::Open ? 'Iniciar serviço' : 'Retomar serviço',
             self::WaitingParts => 'Aguardar peça',
             self::Ready => 'Marcar como pronta',
             self::Delivered => 'Entregar ao cliente',

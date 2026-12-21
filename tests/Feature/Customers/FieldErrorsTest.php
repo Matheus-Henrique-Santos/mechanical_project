@@ -36,3 +36,14 @@ it('shows the message again when the edited value is still wrong on send', funct
         ->call('save')
         ->assertHasErrors('form.document');
 });
+
+it('forgets the CPF error when the customer becomes a company', function () {
+    Livewire::test(CustomerDirectory::class)
+        ->set('form.type', 'individual')
+        ->set('form.document', '529.982.247-26')
+        ->call('save')
+        ->assertHasErrors('form.document')
+        ->set('form.type', 'company')
+        ->assertHasNoErrors('form.document')
+        ->assertHasErrors('form.name');
+});

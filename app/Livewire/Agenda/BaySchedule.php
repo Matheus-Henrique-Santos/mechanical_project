@@ -92,10 +92,10 @@ class BaySchedule extends Component
         $this->resetErrorBag();
         $this->bookingKey = (string) Str::uuid();
         $this->bayId = $bayId;
-        $this->date = $date !== null && $this->isDate($date) ? $date : $this->monday()->format('Y-m-d');
-        $this->startTime = $hours->opens;
-        $oneHourLater = CarbonImmutable::createFromFormat('!H:i', $hours->opens)?->addHour()->format('H:i') ?? $hours->closes;
-        $this->endTime = min($oneHourLater, $hours->closes);
+        $start = $this->firstStart($hours, $date !== null && $this->isDate($date) ? CarbonImmutable::parse($date) : null);
+        $this->date = $start->format('Y-m-d');
+        $this->startTime = $start->format('H:i');
+        $this->endTime = $start->addHour()->min($start->setTimeFromTimeString($hours->closes))->format('H:i');
         $this->showBooking = true;
     }
 
@@ -143,6 +143,13 @@ class BaySchedule extends Component
 
         if ($start === null || $end === null) {
             $this->addError('startTime', 'Horário inválido.');
+
+            return;
+        }
+
+        // A car already in the bay can still be written down; a slot that is over cannot.
+        if ($this->bookingId === null && $end->greaterThan($start) && $end->lessThanOrEqualTo(CarbonImmutable::now())) {
+            $this->addError('startTime', 'Este horário já passou. Escolha um de agora em diante.');
 
             return;
         }
@@ -383,6 +390,27 @@ class BaySchedule extends Component
         }
 
         return $booking->serviceOrder === null || $booking->serviceOrder->isAssignedTo($user);
+    }
+
+    /**
+     * Where a new booking starts: at opening time or, today, at the next slot of the grid. With
+     * no day asked for, it is the first working day of the week on screen that is not over yet.
+     */
+    private function firstStart(OpeningHours $hours, ?CarbonImmutable $asked): CarbonImmutable
+    {
+        $now = CarbonImmutable::now();
+        $day = $asked ?? $this->monday()->max($now->startOfDay());
+
+        foreach (range(0, $asked !== null ? 0 : 7) as $offset) {
+            $opens = $day->addDays($offset)->setTimeFromTimeString($hours->opens);
+            $start = $opens->max($opens->isSameDay($now) ? $now->ceilMinutes(BayAgenda::SLOT_MINUTES) : $opens);
+
+            if ($hours->isOpenOn($start) && $start->lessThan($opens->setTimeFromTimeString($hours->closes))) {
+                return $start;
+            }
+        }
+
+        return $day->setTimeFromTimeString($hours->opens);
     }
 
     private function monday(): CarbonImmutable

@@ -29,6 +29,14 @@ class CustomerDirectory extends Component
     #[Url(as: 'busca', except: '')]
     public string $search = '';
 
+    /** "O CPF informado não é válido." makes no sense under a CNPJ label. */
+    public function updated(string $property): void
+    {
+        if ($property === 'form.type') {
+            $this->resetErrorBag('form.document');
+        }
+    }
+
     public function updatedSearch(): void
     {
         $this->resetPage();

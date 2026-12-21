@@ -30,7 +30,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-1 rounded-2xl border border-ink-200 bg-white p-1 shadow-sm">

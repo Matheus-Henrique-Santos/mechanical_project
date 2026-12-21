@@ -16,7 +16,7 @@
         @endif
     </x-page-header>
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     <div class="grid gap-6 lg:grid-cols-[18rem_1fr]">
         <section class="card h-fit p-5" aria-labelledby="contact-title">
@@ -145,7 +145,7 @@
                     <div>
                         <label for="vehicle-plate" class="field-label">Placa</label>
                         <input id="vehicle-plate" type="text" wire:model="vehicleForm.plate" class="field-input font-mono uppercase tracking-wider" placeholder="ABC1D23" maxlength="8" autofocus @error('vehicleForm.plate') aria-invalid="true" aria-describedby="@errorId('vehicleForm.plate')" @enderror>
-                        @error('vehicleForm.plate') <p id="@errorId('vehicleForm.plate')" class="field-error">{{ $message }}</p> @enderror
+                        @error('vehicleForm.plate') <p id="@errorId('vehicleForm.plate')" class="field-error">{{ $message }}{{ $transferable ? ' Se o carro mudou de dono, transfira abaixo.' : '' }}</p> @enderror
                     </div>
                     <div>
                         <label for="vehicle-year" class="field-label">Ano do modelo</label>
