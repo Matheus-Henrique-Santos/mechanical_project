@@ -125,7 +125,7 @@ it('holds the car until paid; only the owner lets it go with a balance', functio
     Livewire::test(ServiceOrderDetail::class, ['order' => $order])
         ->assertDontSee('Entregar com saldo')
         ->call('move', 'delivered')
-        ->assertSet('problem', 'Ainda há R$ 100,00 a receber: registre o pagamento antes de entregar o veículo.')
+        ->assertSet('problem', 'OS '.$order->formattedNumber().': Ainda há R$ 100,00 a receber: registre o pagamento antes de entregar o veículo.')
         ->call('move', 'delivered', true)
         ->assertForbidden();
 

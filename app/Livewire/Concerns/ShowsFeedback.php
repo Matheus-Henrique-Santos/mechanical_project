@@ -12,13 +12,18 @@ trait ShowsFeedback
 
     public ?string $problem = null;
 
+    /** Counts the messages: the same text twice is still a new answer, to be shown and announced again. */
+    public int $feedbackTurn = 0;
+
     protected function say(string $message): void
     {
+        $this->feedbackTurn++;
         [$this->notice, $this->problem] = [$message, null];
     }
 
     protected function complain(string $message): void
     {
+        $this->feedbackTurn++;
         [$this->notice, $this->problem] = [null, $message];
     }
 }

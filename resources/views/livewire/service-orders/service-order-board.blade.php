@@ -10,7 +10,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     <div class="relative mb-6 max-w-md">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true"><path stroke-linecap="round" d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg>
@@ -73,7 +73,7 @@
                                                     'rounded-xl px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-4 disabled:opacity-60',
                                                     'bg-brand-600 text-white hover:bg-brand-700 focus-visible:ring-brand-200' => $loop->first,
                                                     'border border-ink-200 bg-white text-ink-700 hover:bg-ink-50 focus-visible:ring-ink-200' => ! $loop->first,
-                                                ])>{{ $target->actionLabel() }}</button>
+                                                ])>{{ $target->actionLabel($order->status) }}</button>
                                     @endforeach
                                 </div>
                             @endif

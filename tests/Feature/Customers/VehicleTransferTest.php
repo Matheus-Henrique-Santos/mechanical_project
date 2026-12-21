@@ -74,6 +74,7 @@ it('offers the transfer when the plate of a new vehicle belongs to another custo
         ->set('vehicleForm.plate', 'rit-4021')
         ->call('saveVehicle')
         ->assertHasErrors('vehicleForm.plate')
+        ->assertHasNoErrors(['vehicleForm.brand', 'vehicleForm.model'])
         ->assertSee(['O carro mudou de dono?', 'Honda Fit', 'Rita Lopes', 'Transferir para Bruno Dias'])
         ->call('transferVehicle')
         ->assertSet('modal', null)

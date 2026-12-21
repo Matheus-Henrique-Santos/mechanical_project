@@ -12,12 +12,12 @@
                 PDF
             </x-button>
             @if ($quote->isDraft())
-                <x-button wire:click="send" wire:confirm="Enviar o orçamento? Depois disso os itens e valores não mudam mais.">Marcar como enviado</x-button>
+                <x-button wire:click="send" wire:confirm="Enviar o orçamento? Depois disso os itens, os valores e a validade não mudam mais.">Marcar como enviado</x-button>
             @endif
         </x-slot:actions>
     </x-page-header>
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     <div class="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div class="space-y-6">
@@ -80,7 +80,7 @@
                         <div class="inline-flex rounded-2xl bg-ink-100 p-1" role="radiogroup" aria-label="Tipo de item">
                             @foreach (['service' => 'Serviço', 'part' => 'Peça'] as $value => $label)
                                 <label @class([
-                                    'cursor-pointer rounded-xl px-4 py-1.5 text-sm font-semibold transition',
+                                    'cursor-pointer rounded-xl px-4 py-1.5 text-sm font-semibold transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600',
                                     'bg-white text-brand-700 shadow-sm' => $kind === $value,
                                     'text-ink-600 hover:text-ink-900' => $kind !== $value,
                                 ])>

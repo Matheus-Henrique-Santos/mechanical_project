@@ -260,3 +260,40 @@ it('never hands the list of orders to a mechanic who forces the form open', func
 
     expect($page->viewData('orders'))->toBeEmpty();
 });
+
+it('suggests the next slot that can still be booked', function (string $now, string $week, string $date, string $start, string $end) {
+    Carbon::setTestNow($now);
+
+    Livewire::test(BaySchedule::class)
+        ->set('week', $week)
+        ->call('newBooking')
+        ->assertSet('date', $date)
+        ->assertSet('startTime', $start)
+        ->assertSet('endTime', $end);
+})->with([
+    'before opening' => ['2026-12-11 07:30', '', '2026-12-11', '08:00', '09:00'],
+    'in the middle of the day' => ['2026-12-11 14:07', '', '2026-12-11', '14:15', '15:15'],
+    'close to closing time' => ['2026-12-11 17:20', '', '2026-12-11', '17:30', '18:00'],
+    'after closing' => ['2026-12-11 18:30', '', '2026-12-12', '08:00', '09:00'],
+    'on a closed Sunday' => ['2026-12-13 10:00', '', '2026-12-14', '08:00', '09:00'],
+    'looking at a past week' => ['2026-12-11 07:30', '2026-12-01', '2026-12-11', '08:00', '09:00'],
+    'looking at a week ahead' => ['2026-12-11 07:30', '2026-12-23', '2026-12-21', '08:00', '09:00'],
+]);
+
+it('refuses a slot that is already over but takes a car that is in the bay', function () {
+    Carbon::setTestNow('2026-12-09 14:07');
+
+    Livewire::test(BaySchedule::class)
+        ->call('newBooking', $this->lift->id)
+        ->set('startTime', '08:00')
+        ->set('endTime', '09:00')
+        ->call('saveBooking')
+        ->assertHasErrors('startTime')
+        ->assertSee('Este horário já passou.')
+        ->set('startTime', '14:00')
+        ->set('endTime', '15:00')
+        ->call('saveBooking')
+        ->assertHasNoErrors();
+
+    expect(Booking::query()->sole()->starts_at->format('Y-m-d H:i'))->toBe('2026-12-09 14:00');
+});

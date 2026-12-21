@@ -56,6 +56,9 @@ class ServiceOrderBoard extends Component
 
     public ?string $mileageWarning = null;
 
+    /** Within a request: the chosen car gives way to another (see updatingVehicleId). */
+    private bool $carReplaced = false;
+
     public function move(ServiceOrderDesk $desk, int $orderId, string $target): void
     {
         $this->moveOrder($desk, $this->visibleOrder($orderId), $target);
@@ -78,16 +81,26 @@ class ServiceOrderBoard extends Component
         $this->customerId = $customer->id;
         $this->customerSearch = $customer->name;
         $this->vehicleId = $customer->vehicles->count() === 1 ? $customer->vehicles->first()?->id : null;
+        $this->resetErrorBag($this->vehicleId !== null ? ['customerId', 'vehicleId'] : 'customerId');
+    }
+
+    /**
+     * Another car: the reading was of the previous one. Typed before any car was chosen, it stays.
+     * Only noted here: typed before the change, the reading arrives in this same request, after the car.
+     */
+    public function updatingVehicleId(mixed $value): void
+    {
+        $this->carReplaced = $this->vehicleId !== null && $this->vehicleId !== (int) $value;
     }
 
     /** The warning and its confirmation were about another car or another reading. */
     public function updated(string $property): void
     {
-        if (in_array($property, ['vehicleId', 'customerId'], true)) {
-            $this->reset('mileage', 'confirmDecrease', 'mileageWarning');
+        if ($property === 'customerId' || ($this->carReplaced && in_array($property, ['vehicleId', 'mileage'], true))) {
+            $this->reset('mileage');
         }
 
-        if ($property === 'mileage') {
+        if (in_array($property, ['vehicleId', 'customerId', 'mileage'], true)) {
             $this->reset('confirmDecrease', 'mileageWarning');
         }
     }

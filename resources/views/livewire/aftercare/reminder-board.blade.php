@@ -1,7 +1,7 @@
 <div>
     <x-page-header title="Lembretes de revisão" description="Carros que devem voltar à oficina, por data ou quilometragem — o que vier primeiro." />
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     <div class="mb-6 inline-flex rounded-xl border border-ink-200 bg-white p-1 text-sm font-medium" role="group" aria-label="Quais lembretes mostrar">
         @foreach (['proximos' => 'Próximos 30 dias', 'vencidos' => 'Vencidos', 'todos' => 'Todos pendentes'] as $value => $label)
@@ -83,7 +83,7 @@
                     <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         @foreach ($snoozeOptions as $days)
                             <label @class([
-                                'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-semibold transition',
+                                'flex cursor-pointer items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-semibold transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600',
                                 'border-brand-600 bg-brand-50 text-brand-700' => $snoozeDays === $days,
                                 'border-ink-200 text-ink-700 hover:bg-ink-50' => $snoozeDays !== $days,
                             ])>

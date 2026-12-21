@@ -10,7 +10,7 @@
         @endif
     </x-page-header>
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     <div class="mb-6 flex flex-wrap items-center gap-4">
         <div class="relative w-full max-w-md">

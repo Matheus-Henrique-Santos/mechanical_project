@@ -1,7 +1,7 @@
 <div>
     <x-page-header title="Estoque" description="Saldos somados das movimentações — nenhuma linha é editada ou apagada." />
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <button type="button" wire:click="$toggle('belowMinimum')" @class([

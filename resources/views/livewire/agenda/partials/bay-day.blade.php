@@ -30,6 +30,9 @@
             @endif
         </li>
     @endforeach
+    @if ($cell->isEmpty() && $keyPrefix !== '' && ! ($canManage && $bay->active && ! $past))
+        <li class="text-sm text-ink-500">Nenhuma reserva neste dia</li>
+    @endif
     @if ($canManage && $bay->active && ! $past)
         <li>
             <button type="button" wire:click="newBooking({{ $bay->id }}, '{{ $day->format('Y-m-d') }}')"

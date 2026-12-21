@@ -9,11 +9,11 @@
             <span class="rounded-full px-3 py-1 text-sm font-semibold {{ $order->status->badgeClasses() }}">{{ $order->status->label() }}</span>
             @foreach ($moves as $target)
                 @if ($target === \App\Enums\ServiceOrderStatus::Delivered && $balance !== null && $balance->cents > 0 && auth()->user()->can('deliver-with-balance'))
-                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}', true)" wire:loading.attr="disabled" wire:confirm="Ainda há {{ $balance->format() }} a receber. Entregar o veículo mesmo assim? O saldo continua em aberto na OS.{{ $readsMileage && $mileageOutdated ? ' O hodômetro não foi lido nesta visita: a garantia e o próximo lembrete vão contar da última leitura.' : '' }}">Entregar com saldo</x-button>
+                    <x-button variant="secondary" wire:click="move('{{ $target->value }}', true)" wire:loading.attr="disabled" wire:confirm="Ainda há {{ $balance->format() }} a receber. Entregar o veículo mesmo assim? O saldo continua em aberto na OS.{{ $readsMileage && $mileageOutdated ? ' O hodômetro não foi lido nesta visita: a garantia e o próximo lembrete vão contar da última leitura.' : '' }}">Entregar com saldo</x-button>
                 @elseif ($target === \App\Enums\ServiceOrderStatus::Delivered)
-                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled" wire:confirm="Entregar o veículo ao cliente? A OS não muda mais depois disso.{{ $readsMileage && $mileageOutdated ? ' O hodômetro não foi lido nesta visita: a garantia e o próximo lembrete vão contar da última leitura.' : '' }}">{{ $target->actionLabel() }}</x-button>
+                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled" wire:confirm="Entregar o veículo ao cliente? A OS não muda mais depois disso.{{ $readsMileage && $mileageOutdated ? ' O hodômetro não foi lido nesta visita: a garantia e o próximo lembrete vão contar da última leitura.' : '' }}">{{ $target->actionLabel($order->status) }}</x-button>
                 @else
-                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled">{{ $target->actionLabel() }}</x-button>
+                    <x-button :variant="$loop->first ? 'primary' : 'secondary'" wire:click="move('{{ $target->value }}')" wire:loading.attr="disabled">{{ $target->actionLabel($order->status) }}</x-button>
                 @endif
             @endforeach
             @if ($cancellable)
@@ -22,7 +22,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    <x-flash :status="$notice" :error="$problem" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
     @if ($order->status === \App\Enums\ServiceOrderStatus::Cancelled)
         <section class="card mb-6 border-danger-100 bg-danger-50/60 p-5 text-sm" aria-labelledby="cancelled-title">

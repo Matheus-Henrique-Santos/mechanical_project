@@ -408,11 +408,46 @@ it('forgets the error of an edited field on the board and still runs the board\'
         ->set('mileage', '42000')
         ->assertHasNoErrors('mileage')
         ->assertHasErrors(['customerId', 'vehicleId'])
+        // Their only car comes chosen, so there is nothing left to correct.
         ->call('chooseCustomer', $this->customer->id)
+        ->assertSet('vehicleId', $this->vehicle->id)
+        ->assertSet('mileage', '42000')
+        ->assertHasNoErrors();
+});
+
+it('keeps the reading typed before the car is chosen and clears the one of another car', function () {
+    $other = Vehicle::factory()->for($this->customer)->create(['plate' => 'XYZ9A88']);
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->call('create')
+        ->call('chooseCustomer', $this->customer->id)
+        ->set('mileage', '42000')
+        ->call('save')
         ->assertHasErrors('vehicleId')
-        // The board's own updated(): another car clears the reading typed for the previous one.
         ->set('vehicleId', $this->vehicle->id)
+        ->assertHasNoErrors('vehicleId')
+        ->assertSet('mileage', '42000')
+        // As the browser sends it: the reading travels with the change of car.
+        ->update(updates: ['vehicleId' => $other->id, 'mileage' => '42000'])
+        ->assertSet('vehicleId', $other->id)
         ->assertSet('mileage', '')
-        ->assertHasNoErrors(['vehicleId', 'mileage'])
-        ->assertHasErrors('customerId');
+        ->set('mileage', '9000')
+        ->assertSet('mileage', '9000');
+});
+
+it('offers the delivery first on a car that is ready and answers each refusal anew', function () {
+    $order = orderWithLabour($this);
+    $this->desk->moveTo($order, ServiceOrderStatus::InProgress);
+    $this->desk->moveTo($order, ServiceOrderStatus::Ready);
+
+    Livewire::test(ServiceOrderBoard::class)
+        ->assertSeeInOrder(['Entregar ao cliente', 'Retomar serviço'])
+        ->assertDontSee('Iniciar serviço')
+        ->call('move', $order->id, 'delivered')
+        ->assertSet('feedbackTurn', 1)
+        ->assertSeeHtml('wire:key="flash-1"')
+        ->call('move', $order->id, 'delivered')
+        ->assertSeeHtml('wire:key="flash-2"');
+
+    expect($order->fresh()?->status)->toBe(ServiceOrderStatus::Ready);
 });

@@ -8,10 +8,11 @@ export const DEV_LOGIN = { username: 'Matheus', password: '123' };
  * part of the local report (SHOTS_DIR = validacao/<data>/screenshots).
  *
  * Every screen captured is also checked for accessibility, in the state it is in (errors
- * on display included). `audit: false` is for screens of other applications (Mailpit).
+ * on display included). `audit: false` is for screens of other applications (Mailpit),
+ * `fullPage: false` for what was scrolled into view inside a dialog.
  */
-export async function shot(page: Page, name: string, { audit = true } = {}): Promise<void> {
-    await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'screenshots'}/${name}.png`, fullPage: true });
+export async function shot(page: Page, name: string, { audit = true, fullPage = true } = {}): Promise<void> {
+    await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'screenshots'}/${name}.png`, fullPage });
     if (audit) await auditAccessibility(page, name);
 }
 
@@ -75,6 +76,11 @@ export function cpfFrom(seed: number): string {
     const first = check(base);
     const digits = [...base, first, check([...base, first])].join('');
     return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+/** Today plus some days at the workshop (São Paulo): "31/12/2026" in pt-BR, "2026-12-31" in sv-SE. */
+export function localDate(days: number, locale: 'pt-BR' | 'sv-SE'): string {
+    return new Date(Date.now() + days * 86_400_000).toLocaleDateString(locale, { timeZone: 'America/Sao_Paulo' });
 }
 
 /** Picks the first option whose text contains `text`. */

@@ -206,3 +206,20 @@ it('shows the warranties still running on each vehicle', function () {
         ->assertDontSee('Alinhamento')
         ->assertDontSee('Embreagem');
 });
+
+it('asks again when the lower mileage confirmed is not the one saved', function () {
+    $vehicle = Vehicle::factory()->for($this->customer)->create(['mileage' => 50000]);
+    $this->actingAs($this->advisor);
+
+    profile($this->customer)
+        ->call('openMileage', $vehicle->id)
+        ->set('mileage', '500')
+        ->call('saveMileage')
+        ->set('confirmDecrease', true)
+        ->set('mileage', '5')
+        ->call('saveMileage')
+        ->assertSet('modal', 'mileage')
+        ->assertSet('confirmDecrease', false);
+
+    expect($vehicle->fresh()->mileage)->toBe(50000);
+});

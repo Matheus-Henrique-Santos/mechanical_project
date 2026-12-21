@@ -67,6 +67,14 @@ class CustomerProfile extends Component
         $this->modal = 'customer';
     }
 
+    /** "O CPF informado não é válido." makes no sense under a CNPJ label. */
+    public function updated(string $property): void
+    {
+        if ($property === 'customerForm.type') {
+            $this->resetErrorBag('customerForm.document');
+        }
+    }
+
     public function saveCustomer(): void
     {
         Gate::authorize('manage-customers');
@@ -114,8 +122,10 @@ class CustomerProfile extends Component
             $vehicle = $this->vehicleForm->persist($this->customer);
         } catch (ValidationException $invalid) {
             $this->transferVehicleId = $isNew ? $this->vehicleForm->registeredUnderAnother($this->customer)?->id : null;
+            $plate = array_filter($invalid->errors(), fn (string $field): bool => str_ends_with($field, 'plate'), ARRAY_FILTER_USE_KEY);
 
-            throw $invalid;
+            // The transfer needs nothing but the plate: the other fields would only hide it.
+            throw $this->transferVehicleId !== null && $plate !== [] ? ValidationException::withMessages($plate) : $invalid;
         }
 
         $this->closeModal();
@@ -153,6 +163,12 @@ class CustomerProfile extends Component
         $this->mileageWarning = null;
         $this->resetErrorBag();
         $this->modal = 'mileage';
+    }
+
+    /** A confirmation is about the reading on screen: another number asks again. */
+    public function updatedMileage(): void
+    {
+        $this->reset('confirmDecrease', 'mileageWarning');
     }
 
     public function saveMileage(): void
