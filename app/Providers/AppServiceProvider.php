@@ -14,12 +14,15 @@ use App\Models\User;
 use App\Scheduling\AgendaApiBayScheduler;
 use App\Scheduling\BayScheduler;
 use App\Scheduling\LocalBayScheduler;
+use App\Support\Tracing\Tracing;
 use App\Tenancy\CurrentWorkshop;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -75,6 +78,15 @@ class AppServiceProvider extends ServiceProvider
     {
         // Fail loudly in development on lazy loading, unknown attributes and silently discarded fills.
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        // A command run (reminders:send, a scheduled task) is one trace: its log lines and the
+        // jobs it queues share the trace_id. Long-running workers are left out: each job
+        // brings the trace of whoever queued it.
+        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+            if (! preg_match('/^(queue|schedule|horizon|octane|serve)(:|$)/', (string) $event->command)) {
+                Tracing::begin();
+            }
+        });
 
         // @errorId('form.name') → id of that field's error message (see FieldError).
         Blade::directive('errorId', fn (string $field): string => "<?php echo e(\\App\\Support\\FieldError::id({$field})); ?>");

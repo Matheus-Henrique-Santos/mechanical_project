@@ -23,6 +23,7 @@ x-app: &app
     APP_LOCALE: pt_BR
     APP_TIMEZONE: America/Sao_Paulo
     LOG_CHANNEL: stderr
+    LOG_STDERR_FORMATTER: Monolog\Formatter\JsonFormatter
     LOG_LEVEL: info
     DB_CONNECTION: pgsql
     DB_HOST: postgres
