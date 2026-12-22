@@ -81,9 +81,10 @@ class AppServiceProvider extends ServiceProvider
 
         // A command run (reminders:send, a scheduled task) is one trace: its log lines and the
         // jobs it queues share the trace_id. Long-running workers are left out: each job
-        // brings the trace of whoever queued it.
+        // brings the trace of whoever queued it. A command called from a request or a job
+        // (Artisan::call) stays in the caller's trace.
         Event::listen(CommandStarting::class, function (CommandStarting $event): void {
-            if (! preg_match('/^(queue|schedule|horizon|octane|serve)(:|$)/', (string) $event->command)) {
+            if (! Tracing::active() && ! preg_match('/^(queue|schedule|horizon|octane|serve|pail|tinker)(:|$)/', (string) $event->command)) {
                 Tracing::begin();
             }
         });

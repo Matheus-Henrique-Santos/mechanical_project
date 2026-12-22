@@ -22,6 +22,14 @@ final class Tracing
         return $span;
     }
 
+    /** Whether a span is already open in this process (request, command or job). */
+    public static function active(): bool
+    {
+        $header = Context::getHidden(self::HIDDEN_KEY);
+
+        return is_string($header) && TraceContext::parse($header) !== null;
+    }
+
     /** The current span, starting a trace if there is none yet. */
     public static function current(): TraceContext
     {

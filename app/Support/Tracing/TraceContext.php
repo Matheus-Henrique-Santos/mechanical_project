@@ -35,7 +35,7 @@ final readonly class TraceContext
             return null;
         }
         // Version 00 has an exact length; later versions may append fields after "-".
-        if ($m['v'] === '00' && isset($m['rest']) && $m['rest'] !== '') {
+        if ($m['v'] === '00' && isset($m['rest'])) {
             return null;
         }
         if (trim($m['t'], '0') === '' || trim($m['s'], '0') === '') {

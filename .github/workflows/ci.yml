@@ -430,13 +430,12 @@ jobs:
       # The reminder sent above (reminders:send → queued job → notifica-api → worker → Mailpit)
       # is one trace: Torque's JSON log and notifica-api's show the same trace_id.
       - name: One trace_id from Torque to the notifica-api worker
-        env:
-          ECO_DIR: .eco
         run: |
           set -euo pipefail
           docker compose -f compose.yaml -f compose.eco.yaml logs --no-color --no-log-prefix queue > torque.log
           docker compose -f .eco/notifica-api/compose.yaml logs --no-color --no-log-prefix api > notifica.log
-          line=$(grep -h 'Lembrete entregue ao notifica-api' torque.log | tail -n 1)
+          # The e-mail reminder is the one the e2e waited for in Mailpit.
+          line=$(grep -h 'Lembrete entregue ao notifica-api' torque.log | grep '"channel":"email"' | tail -n 1)
           trace=$(printf '%s' "$line" | grep -oE '"trace_id":"[0-9a-f]{32}"' | cut -d'"' -f4)
           echo "trace_id: $trace"
           test -n "$trace"

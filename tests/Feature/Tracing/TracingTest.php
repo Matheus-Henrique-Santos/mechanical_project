@@ -3,6 +3,7 @@
 use App\Jobs\SendNotificaMessage;
 use App\Support\Tracing\TraceContext;
 use App\Support\Tracing\Tracing;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Http;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\StreamHandler;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
 
 const CALLER_TRACE = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
 
@@ -51,15 +54,32 @@ it('writes trace_id and span_id on JSON log lines, as in Docker', function () {
         ->and(json_encode($line))->not->toContain('traceparent');
 });
 
-it('gives each artisan command its own trace', function () {
-    $this->artisan('about', ['--only' => 'environment'])->assertSuccessful();
+it('starts a trace for each command run, but not for long-running workers', function () {
+    $start = fn (string $command) => event(new CommandStarting($command, new ArrayInput([]), new NullOutput));
+
+    $start('reminders:send');
     $first = Context::get('trace_id');
     Context::flush();
-    $this->artisan('about', ['--only' => 'environment'])->assertSuccessful();
+    $start('reminders:send');
 
     expect($first)->toMatch('/^[0-9a-f]{32}$/')
         ->and(Context::get('trace_id'))->toMatch('/^[0-9a-f]{32}$/')
         ->and(Context::get('trace_id'))->not->toBe($first);
+
+    foreach (['queue:work', 'queue:listen', 'schedule:work', 'schedule:run', 'horizon', 'serve'] as $worker) {
+        Context::flush();
+        $start($worker);
+        expect(Context::has('trace_id'))->toBeFalse("{$worker} should not hold one trace for every job");
+    }
+});
+
+it('keeps the current trace when a command runs inside a request or job', function () {
+    $outer = Tracing::begin(CALLER_TRACE);
+
+    event(new CommandStarting('cache:clear', new ArrayInput([]), new NullOutput));
+
+    expect(Context::get('trace_id'))->toBe($outer->traceId)
+        ->and(Context::get('span_id'))->toBe($outer->spanId);
 });
 
 it('sends the job span to notifica-api, in the trace of whoever queued it', function () {

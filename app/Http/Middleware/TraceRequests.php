@@ -12,7 +12,7 @@ class TraceRequests
 {
     public function handle(Request $request, Closure $next): Response
     {
-        Tracing::begin($request->header('traceparent'));
+        Tracing::begin($request->headers->get('traceparent'));
 
         return $next($request);
     }
