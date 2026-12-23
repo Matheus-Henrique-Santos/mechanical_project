@@ -9,6 +9,16 @@ dados isolados.
 Reconstruído sobre Laravel 13 a partir de um protótipo de 2025; as 15 entregas planejadas estão concluídas, cada uma
 com testes e CI verde.
 
+<p align="center">
+  <img src="docs/images/painel.webp" alt="Visão geral da oficina com recebido no mês, OS entregues, ticket médio e serviços mais vendidos" width="49%">
+  <img src="docs/images/ordem-de-servico.webp" alt="Ordem de serviço em execução com itens, valores, recebimentos e linha do tempo" width="49%">
+</p>
+<p align="center">
+  <img src="docs/images/orcamento.webp" alt="Orçamento enviado com o link de aprovação para WhatsApp ou e-mail" width="66%">
+  <img src="docs/images/aprovacao-celular.webp" alt="Página do cliente no celular aprovando ou recusando cada item do orçamento" width="25%">
+</p>
+<p align="center"><sub>Telas reais do teste de ponta a ponta do CI, com dados fictícios.</sub></p>
+
 ```mermaid
 flowchart LR
     C[Cliente e veículo] --> Q[Orçamento<br/>QuoteBook]
