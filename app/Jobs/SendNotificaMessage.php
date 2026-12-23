@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Aftercare\ReminderNotices;
 use App\Aftercare\ReminderTicket;
+use App\Support\Tracing\Tracing;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -11,6 +12,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -47,6 +49,10 @@ class SendNotificaMessage implements ShouldQueue
 
     public function handle(): void
     {
+        // The job continues the trace of the request or command that queued it, in a span
+        // of its own; notifica-api continues it again in the worker that sends the message.
+        Tracing::childSpan();
+
         if (isset($this->ticket) && ! app(ReminderNotices::class)->stillValid($this->ticket)) {
             return;
         }
@@ -54,7 +60,7 @@ class SendNotificaMessage implements ShouldQueue
         try {
             $response = Http::baseUrl((string) config('reminders.notifica_api.url'))
                 ->withToken((string) config('reminders.notifica_api.key'))
-                ->withHeaders(['Idempotency-Key' => $this->payload['dedupe_key']])
+                ->withHeaders(['Idempotency-Key' => $this->payload['dedupe_key'], ...Tracing::outgoingHeaders()])
                 ->acceptJson()
                 ->timeout((int) config('reminders.notifica_api.timeout', 5))
                 ->post('/v1/messages', $this->payload);
@@ -74,7 +80,16 @@ class SendNotificaMessage implements ShouldQueue
 
         if ($response->clientError()) {
             $this->fail(new RuntimeException("notifica-api recusou o lembrete ({$response->status()}): {$response->body()}"));
+
+            return;
         }
+
+        // No recipient in the log: the message id and the trace_id are enough to follow it.
+        Log::info('Lembrete entregue ao notifica-api.', [
+            'notifica_message_id' => $response->json('id'),
+            'notifica_status' => $response->json('status'),
+            'channel' => $this->payload['channel'],
+        ]);
     }
 
     /** Seconds to wait as the server asked (delta or HTTP date), else the usual backoff. */

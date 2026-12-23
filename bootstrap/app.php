@@ -2,6 +2,7 @@
 
 use App\Exceptions\ApiErrorMessages;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\TraceRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Every request (web, API, webhooks): continue the caller's trace or start one.
+        $middleware->prepend(TraceRequests::class);
+
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
 

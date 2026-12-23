@@ -109,7 +109,10 @@ return [
             'handler_with' => [
                 'stream' => 'php://stderr',
             ],
+            // JSON in Docker (compose sets it): trace_id and span_id land in "extra".
             'formatter' => env('LOG_STDERR_FORMATTER'),
+            // Only read by the JSON formatter: exceptions keep their stack trace.
+            'formatter_with' => env('LOG_STDERR_FORMATTER') ? ['includeStacktraces' => true] : [],
             'processors' => [PsrLogMessageProcessor::class],
         ],
 
