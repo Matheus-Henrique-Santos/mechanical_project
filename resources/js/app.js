@@ -2,3 +2,6 @@
 // Application-wide scripts go here.
 import './form-errors';
 import './form-focus';
+import { handleExpiredPages } from './session-expired';
+
+handleExpiredPages();
