@@ -165,7 +165,7 @@ class BaySchedule extends Component
                 $this->say("{$bay->name} reservado em {$start->format('d/m')}, das {$start->format('H:i')} às {$end->format('H:i')}.");
             }
         } catch (BookingRuleViolation $violation) {
-            $this->addError('startTime', $violation->getMessage());
+            $this->addError($violation->aboutTheOrder ? 'orderId' : 'startTime', $violation->getMessage());
             // A refused attempt booked nothing: the corrected one is a new request.
             $this->bookingKey = (string) Str::uuid();
 
@@ -306,6 +306,18 @@ class BaySchedule extends Component
     {
         [$this->showBooking, $this->showBays, $this->showHours] = [false, false, false];
         $this->resetErrorBag();
+    }
+
+    /**
+     * The rules of a slot (in the past, outside the hours, over another booking, ending before it
+     * starts) are told under the start, and any of its fields may fix them; the opening hours are
+     * told under the closing time.
+     *
+     * @return list<list<string>>
+     */
+    protected function relatedErrorFields(): array
+    {
+        return [['bayId', 'date', 'startTime', 'endTime'], ['opens', 'closes']];
     }
 
     public function render(): View

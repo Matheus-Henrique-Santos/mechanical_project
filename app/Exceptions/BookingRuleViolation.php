@@ -8,6 +8,9 @@ use DomainException;
 /** A reservation the agenda refuses; the message is shown to the person as is. */
 class BookingRuleViolation extends DomainException
 {
+    /** About the service order chosen, not the slot: screens tell it next to the order. */
+    public bool $aboutTheOrder = false;
+
     public static function overlap(?Booking $existing = null): self
     {
         if ($existing === null) {
@@ -43,12 +46,12 @@ class BookingRuleViolation extends DomainException
 
     public static function deliveredOrder(): self
     {
-        return new self('Esta ordem de serviço já foi entregue.');
+        return tap(new self('Esta ordem de serviço já foi entregue.'), fn (self $violation) => $violation->aboutTheOrder = true);
     }
 
     public static function cancelledOrder(): self
     {
-        return new self('Esta ordem de serviço foi cancelada.');
+        return tap(new self('Esta ordem de serviço foi cancelada.'), fn (self $violation) => $violation->aboutTheOrder = true);
     }
 
     public static function duplicateBayName(): self

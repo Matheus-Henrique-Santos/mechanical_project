@@ -36,7 +36,8 @@ enum ServiceOrderStatus: string
     {
         return match ($this) {
             self::Open => [self::InProgress],
-            self::InProgress => [self::WaitingParts, self::Ready],
+            // Finishing is the usual way out of the work; waiting for a part is the exception.
+            self::InProgress => [self::Ready, self::WaitingParts],
             self::WaitingParts => [self::InProgress],
             // The usual next step first; back to work when the final check finds something.
             self::Ready => [self::Delivered, self::InProgress],

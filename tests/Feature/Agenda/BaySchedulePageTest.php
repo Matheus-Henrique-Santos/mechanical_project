@@ -297,3 +297,59 @@ it('refuses a slot that is already over but takes a car that is in the bay', fun
 
     expect(Booking::query()->sole()->starts_at->format('Y-m-d H:i'))->toBe('2026-12-09 14:00');
 });
+
+it('forgets a slot message fixed through another field of the slot, but keeps an empty field\'s own', function () {
+    $this->agenda->book($this->lift, CarbonImmutable::parse('2026-12-09 14:00'), CarbonImmutable::parse('2026-12-09 15:00'));
+
+    Livewire::test(BaySchedule::class)
+        ->call('newBooking', $this->lift->id, '2026-12-09')
+        ->set('startTime', '14:30')
+        ->set('endTime', '16:00')
+        ->call('saveBooking')
+        ->assertHasErrors(['startTime'])
+        // The message sits under the start; moving the day fixes it.
+        ->set('date', '2026-12-10')
+        ->assertHasNoErrors('startTime')
+        ->call('$refresh')
+        ->assertHasNoErrors('startTime')
+        ->assertSeeHtml('data-error-group="slot"')
+        ->set('startTime', '')
+        ->set('endTime', '')
+        ->call('saveBooking')
+        ->assertHasErrors(['startTime', 'endTime'])
+        ->set('endTime', '16:00')
+        ->assertHasNoErrors('endTime')
+        ->assertHasErrors('startTime');
+});
+
+it('forgets the closing time message when the opening time is the one corrected', function () {
+    $this->actingAs($this->owner);
+
+    Livewire::test(BaySchedule::class)
+        ->call('editHours')
+        ->set('opens', '18:00')
+        ->set('closes', '17:00')
+        ->call('saveHours')
+        ->assertHasErrors(['closes'])
+        ->set('opens', '08:00')
+        ->assertHasNoErrors('closes')
+        ->call('saveHours')
+        ->assertHasNoErrors()
+        ->assertSee('Expediente atualizado: Segunda a sábado, 08:00–17:00.');
+});
+
+it('tells a refused order next to the order, where changing the slot does not hide it', function () {
+    app(ServiceOrderDesk::class)->cancel($this->order, 'Cliente desistiu', $this->advisor);
+
+    Livewire::test(BaySchedule::class)
+        ->call('newBooking', $this->lift->id, '2026-12-09')
+        ->set('orderId', $this->order->id)
+        ->call('saveBooking')
+        ->assertHasErrors(['orderId'])
+        ->assertHasNoErrors('startTime')
+        ->assertSee('Esta ordem de serviço foi cancelada.')
+        ->set('date', '2026-12-10')
+        ->assertHasErrors('orderId')
+        ->set('orderId', null)
+        ->assertHasNoErrors('orderId');
+});

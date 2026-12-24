@@ -394,6 +394,18 @@ test('every screen fits a phone without sideways scrolling', video('todas-as-tel
     const booking = page.getByRole('dialog');
     expect((await booking.getByLabel('Data').inputValue()) >= localDate(0, 'sv-SE')).toBe(true);
     await shot(page, '32-phone-new-booking');
+    // A slot that ends before it starts is told under the start; fixing the end takes the message away.
+    await booking.getByLabel('Box').selectOption({ index: 1 });
+    await booking.getByLabel('Início').fill('10:00');
+    await booking.getByLabel('Fim').fill('09:00');
+    await booking.getByRole('button', { name: 'Reservar' }).click();
+    await expect(booking.getByLabel('Início')).toHaveAttribute('aria-invalid', 'true');
+    await shot(page, '32b-phone-booking-refused');
+    await booking.getByLabel('Fim').fill('11:00');
+    await booking.getByLabel('Fim').press('Tab');
+    await expect(booking.getByLabel('Início')).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(booking.locator('.field-error:not([data-corrected])')).toHaveCount(0);
+    await booking.locator('form').getByRole('button', { name: 'Fechar' }).click();
     await page.goto('/equipe');
     await expect(page.locator('#mobile-nav [aria-current="page"]')).toBeInViewport();
 

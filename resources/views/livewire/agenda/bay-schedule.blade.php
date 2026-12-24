@@ -138,7 +138,7 @@
             <form wire:submit="saveBooking" class="space-y-5" novalidate>
                 <div>
                     <label for="booking-bay" class="field-label">Box</label>
-                    <select id="booking-bay" wire:model="bayId" class="field-input" @error('bayId') aria-invalid="true" aria-describedby="@errorId('bayId')" @enderror>
+                    <select id="booking-bay" wire:model="bayId" data-error-group="slot" class="field-input" @error('bayId') aria-invalid="true" aria-describedby="@errorId('bayId')" @enderror>
                         <option value="">Escolha…</option>
                         @foreach ($bays->where('active', true) as $bay)
                             <option value="{{ $bay->id }}">{{ $bay->name }} · {{ $bay->kind->label() }}</option>
@@ -150,16 +150,16 @@
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div>
                         <label for="booking-date" class="field-label">Data</label>
-                        <input id="booking-date" type="date" wire:model="date" class="field-input" @error('date') aria-invalid="true" aria-describedby="@errorId('date')" @enderror>
+                        <input id="booking-date" type="date" wire:model="date" data-error-group="slot" class="field-input" @error('date') aria-invalid="true" aria-describedby="@errorId('date')" @enderror>
                         @error('date') <p id="@errorId('date')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="booking-start" class="field-label">Início</label>
-                        <input id="booking-start" type="time" step="900" min="{{ $hours->opens }}" max="{{ $hours->closes }}" wire:model="startTime" class="field-input" @error('startTime') aria-invalid="true" aria-describedby="@errorId('startTime')" @enderror>
+                        <input id="booking-start" type="time" step="900" min="{{ $hours->opens }}" max="{{ $hours->closes }}" wire:model="startTime" data-error-group="slot" class="field-input" @error('startTime') aria-invalid="true" aria-describedby="@errorId('startTime')" @enderror>
                     </div>
                     <div>
                         <label for="booking-end" class="field-label">Fim</label>
-                        <input id="booking-end" type="time" step="900" min="{{ $hours->opens }}" max="{{ $hours->closes }}" wire:model="endTime" class="field-input" @error('endTime') aria-invalid="true" aria-describedby="@errorId('endTime')" @enderror>
+                        <input id="booking-end" type="time" step="900" min="{{ $hours->opens }}" max="{{ $hours->closes }}" wire:model="endTime" data-error-group="slot" class="field-input" @error('endTime') aria-invalid="true" aria-describedby="@errorId('endTime')" @enderror>
                     </div>
                 </div>
                 @error('startTime') <p id="@errorId('startTime')" class="field-error -mt-3">{{ $message }}</p> @enderror
@@ -169,12 +169,13 @@
                     <label for="booking-order" class="field-label">Ordem de serviço <span class="font-normal text-ink-500">(opcional)</span></label>
                     <label for="booking-order-search" class="sr-only">Buscar OS por número, cliente ou placa</label>
                     <input id="booking-order-search" type="search" wire:model.live.debounce.300ms="orderSearch" placeholder="Buscar por número, cliente ou placa" class="field-input mb-2" autocomplete="off">
-                    <select id="booking-order" wire:model="orderId" class="field-input">
+                    <select id="booking-order" wire:model="orderId" class="field-input" @error('orderId') aria-invalid="true" aria-describedby="@errorId('orderId')" @enderror>
                         <option value="">Sem ordem de serviço</option>
                         @foreach ($orders as $order)
                             <option value="{{ $order->id }}">OS {{ $order->formattedNumber() }} · {{ $order->vehicle->licensePlate()->formatted() }} · {{ $order->vehicle->brand }} {{ $order->vehicle->model }}</option>
                         @endforeach
                     </select>
+                    @error('orderId') <p id="@errorId('orderId')" class="field-error">{{ $message }}</p> @enderror
                     @if ($moreOrders)
                         <p class="mt-1 text-xs text-ink-500">Mostrando as {{ \App\Livewire\Agenda\BaySchedule::ORDER_OPTIONS }} mais recentes: busque para achar as demais.</p>
                     @endif
@@ -268,12 +269,12 @@
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="hours-opens" class="field-label">Abre às</label>
-                        <input id="hours-opens" type="time" step="900" wire:model="opens" class="field-input" @error('opens') aria-invalid="true" aria-describedby="@errorId('opens')" @enderror>
+                        <input id="hours-opens" type="time" step="900" wire:model="opens" data-error-group="hours" class="field-input" @error('opens') aria-invalid="true" aria-describedby="@errorId('opens')" @enderror>
                         @error('opens') <p id="@errorId('opens')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="hours-closes" class="field-label">Fecha às</label>
-                        <input id="hours-closes" type="time" step="900" wire:model="closes" class="field-input" @error('closes') aria-invalid="true" aria-describedby="@errorId('closes')" @enderror>
+                        <input id="hours-closes" type="time" step="900" wire:model="closes" data-error-group="hours" class="field-input" @error('closes') aria-invalid="true" aria-describedby="@errorId('closes')" @enderror>
                         @error('closes') <p id="@errorId('closes')" class="field-error">{{ $message }}</p> @enderror
                     </div>
                 </div>

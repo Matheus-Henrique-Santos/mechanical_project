@@ -32,3 +32,8 @@ it('lets only owners and advisors run the front desk of service orders', functio
         ->and(WorkshopRole::Advisor->canManageServiceOrders())->toBeTrue()
         ->and(WorkshopRole::Mechanic->canManageServiceOrders())->toBeFalse();
 });
+
+it('offers finishing before waiting for a part on an order in progress', function () {
+    expect(ServiceOrderStatus::InProgress->transitions())->toBe([ServiceOrderStatus::Ready, ServiceOrderStatus::WaitingParts])
+        ->and(ServiceOrderStatus::Ready->actionLabel(ServiceOrderStatus::InProgress))->toBe('Marcar como pronta');
+});
