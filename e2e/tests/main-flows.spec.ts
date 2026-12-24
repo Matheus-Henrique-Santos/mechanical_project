@@ -389,7 +389,7 @@ test('every screen fits a phone without sideways scrolling', video('todas-as-tel
     await booking.getByLabel('Fim').press('Tab');
     await expect(booking.getByLabel('Início')).not.toHaveAttribute('aria-invalid', 'true');
     await expect(booking.locator('.field-error:not([data-corrected])')).toHaveCount(0);
-    await booking.getByRole('button', { name: 'Fechar' }).click();
+    await booking.locator('form').getByRole('button', { name: 'Fechar' }).click();
     await page.goto('/equipe');
     await expect(page.locator('#mobile-nav [aria-current="page"]')).toBeInViewport();
 

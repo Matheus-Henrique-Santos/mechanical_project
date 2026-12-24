@@ -337,3 +337,19 @@ it('forgets the closing time message when the opening time is the one corrected'
         ->assertHasNoErrors()
         ->assertSee('Expediente atualizado: Segunda a sábado, 08:00–17:00.');
 });
+
+it('tells a refused order next to the order, where changing the slot does not hide it', function () {
+    app(ServiceOrderDesk::class)->cancel($this->order, 'Cliente desistiu', $this->advisor);
+
+    Livewire::test(BaySchedule::class)
+        ->call('newBooking', $this->lift->id, '2026-12-09')
+        ->set('orderId', $this->order->id)
+        ->call('saveBooking')
+        ->assertHasErrors(['orderId'])
+        ->assertHasNoErrors('startTime')
+        ->assertSee('Esta ordem de serviço foi cancelada.')
+        ->set('date', '2026-12-10')
+        ->assertHasErrors('orderId')
+        ->set('orderId', null)
+        ->assertHasNoErrors('orderId');
+});

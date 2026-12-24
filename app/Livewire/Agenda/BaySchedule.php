@@ -165,7 +165,7 @@ class BaySchedule extends Component
                 $this->say("{$bay->name} reservado em {$start->format('d/m')}, das {$start->format('H:i')} às {$end->format('H:i')}.");
             }
         } catch (BookingRuleViolation $violation) {
-            $this->addError('startTime', $violation->getMessage());
+            $this->addError($violation->aboutTheOrder ? 'orderId' : 'startTime', $violation->getMessage());
             // A refused attempt booked nothing: the corrected one is a new request.
             $this->bookingKey = (string) Str::uuid();
 

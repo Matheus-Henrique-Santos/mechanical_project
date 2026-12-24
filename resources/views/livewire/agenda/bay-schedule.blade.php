@@ -169,12 +169,13 @@
                     <label for="booking-order" class="field-label">Ordem de serviço <span class="font-normal text-ink-500">(opcional)</span></label>
                     <label for="booking-order-search" class="sr-only">Buscar OS por número, cliente ou placa</label>
                     <input id="booking-order-search" type="search" wire:model.live.debounce.300ms="orderSearch" placeholder="Buscar por número, cliente ou placa" class="field-input mb-2" autocomplete="off">
-                    <select id="booking-order" wire:model="orderId" class="field-input">
+                    <select id="booking-order" wire:model="orderId" class="field-input" @error('orderId') aria-invalid="true" aria-describedby="@errorId('orderId')" @enderror>
                         <option value="">Sem ordem de serviço</option>
                         @foreach ($orders as $order)
                             <option value="{{ $order->id }}">OS {{ $order->formattedNumber() }} · {{ $order->vehicle->licensePlate()->formatted() }} · {{ $order->vehicle->brand }} {{ $order->vehicle->model }}</option>
                         @endforeach
                     </select>
+                    @error('orderId') <p id="@errorId('orderId')" class="field-error">{{ $message }}</p> @enderror
                     @if ($moreOrders)
                         <p class="mt-1 text-xs text-ink-500">Mostrando as {{ \App\Livewire\Agenda\BaySchedule::ORDER_OPTIONS }} mais recentes: busque para achar as demais.</p>
                     @endif
