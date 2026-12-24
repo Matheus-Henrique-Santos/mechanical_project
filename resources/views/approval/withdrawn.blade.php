@@ -11,8 +11,11 @@
             </svg>
         </span>
         <h2 class="mt-5 text-lg font-semibold text-ink-900">A oficina está revisando este orçamento</h2>
-        <p class="mx-auto mt-2 max-w-md text-sm text-ink-500">
-            Os valores podem mudar. Assim que a revisão terminar, a oficina envia o orçamento de novo para você aprovar.
+        <p class="mx-auto mt-2 max-w-md text-sm text-ink-500" @if ($refusedAnswer ?? false) role="alert" @endif>
+            @if ($refusedAnswer ?? false)
+                Sua resposta não foi registrada.
+            @endif
+            Os valores podem mudar e, por enquanto, ele não aceita resposta. Se ainda precisar do serviço, fale com a oficina.
         </p>
         @if ($quote->workshop->formattedPhone())
             <x-button variant="secondary" :href="'tel:+55'.$quote->workshop->phone" class="mt-6">Ligar para {{ $quote->workshop->formattedPhone() }}</x-button>

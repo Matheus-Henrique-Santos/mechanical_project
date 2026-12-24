@@ -34,12 +34,21 @@ beforeEach(function () {
     $this->link = $this->quote->approvalUrl();
 });
 
-/** The customer, who has no account, opens the link. */
+/** The customer, who has no account, opens the link; the page tells it was seen. */
 function openAsCustomer(object $test): void
 {
     auth()->logout();
-    $test->get($test->link)->assertOk();
+    $page = $test->get($test->link)->assertOk();
+    $test->post(viewedUrlIn($page->getContent()))->assertNoContent();
     $test->actingAs($test->advisor);
+}
+
+function viewedUrlIn(string $html): string
+{
+    // @js writes a single-quoted string with JSON escapes inside.
+    preg_match("#fetch\\('(.*?)'#", $html, $match);
+
+    return json_decode('"'.($match[1] ?? '').'"') ?: throw new RuntimeException('The page has no view beacon.');
 }
 
 it('takes a sent quote back to draft, editable, with the validity counting again on the next send', function () {
@@ -74,7 +83,7 @@ it('does not withdraw a quote that was answered, is past its validity or was nev
     expect(fn () => $this->book->withdraw($draft))->toThrow(QuoteRuleViolation::class, 'Só dá para retirar um orçamento enviado');
 
     Carbon::setTestNow('2026-12-13 08:00');
-    expect(fn () => $this->book->withdraw($this->quote))->toThrow(QuoteRuleViolation::class, 'Vencido, use "Refazer orçamento".');
+    expect(fn () => $this->book->withdraw($this->quote))->toThrow(QuoteRuleViolation::class, 'Se ele já venceu, use "Refazer orçamento".');
 
     Carbon::setTestNow('2026-12-06 08:00');
     $this->book->answer($this->quote, [$this->quote->items->sole()->id => false], null, null);
@@ -83,9 +92,18 @@ it('does not withdraw a quote that was answered, is past its validity or was nev
     expect($this->quote->fresh()->status)->toBe(QuoteStatus::Rejected);
 });
 
-it('notes the first time the customer opens the link, not when someone of the shop does', function () {
+it('notes the first time the customer opens the link, not a preview nor someone of the shop', function () {
+    // Someone of the shop: the page has no beacon, and the beacon itself does not count them.
+    $this->get($this->link)->assertOk()->assertDontSee('X-CSRF-TOKEN', false);
+    auth()->logout();
+    $beacon = viewedUrlIn($this->get($this->link)->getContent());
+    $this->actingAs($this->advisor)->post($beacon)->assertNoContent();
+    // A link preview fetches the page and runs no script.
+    auth()->logout();
     $this->get($this->link)->assertOk();
     expect($this->quote->fresh()->customer_viewed_at)->toBeNull();
+    $this->post(str_replace('signature=', 'signature=0', $beacon))->assertForbidden();
+    $this->actingAs($this->advisor);
 
     $updatedAt = $this->quote->fresh()->updated_at;
     $logged = Activity::query()->count();
@@ -112,7 +130,7 @@ it('tells the customer behind the old link that the quote is being reviewed, and
 
     $this->post($this->link, ['items' => [$itemId => 'approve']])
         ->assertStatus(409)
-        ->assertSee('A oficina está revisando este orçamento');
+        ->assertSee(['A oficina está revisando este orçamento', 'Sua resposta não foi registrada.']);
 
     expect(Quote::withoutWorkshopScope()->findOrFail($this->quote->id))
         ->status->toBe(QuoteStatus::Draft)

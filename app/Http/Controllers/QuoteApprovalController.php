@@ -44,14 +44,31 @@ class QuoteApprovalController extends Controller
                 return response()->view('approval.expired', ['quote' => $model], 410);
             }
 
-            $this->noteFirstView($model);
-
             return response()->view('approval.show', [
                 'quote' => $model,
                 'totals' => $model->totals(),
                 'action' => $request->fullUrl(),
+                'viewedUrl' => auth()->check() ? null : URL::temporarySignedRoute(
+                    'quotes.approval.viewed',
+                    $model->valid_until->copy()->endOfDay(),
+                    ['quote' => $model->id],
+                ),
             ]);
         });
+    }
+
+    /** The page of a quote waiting for an answer was shown to someone without a login. */
+    public function viewed(Request $request, int $quote): Response
+    {
+        $model = $this->resolve($request, $quote);
+
+        $this->tenant->runAs($model->workshop, function () use ($request, $model): void {
+            if (! $model->isAnswered() && ! $this->expired($request, $model)) {
+                $this->noteFirstView($model);
+            }
+        });
+
+        return response()->noContent();
     }
 
     public function store(Request $request, int $quote, QuoteBook $book, QuoteAnswerNotifier $notifier, AuditContext $audit): RedirectResponse|Response
@@ -76,7 +93,7 @@ class QuoteApprovalController extends Controller
 
         return $this->tenant->runAs($model->workshop, function () use ($request, $model, $answers, $book, $notifier, $audit): RedirectResponse|Response {
             if ($model->isDraft()) {
-                return response()->view('approval.withdrawn', ['quote' => $model->load(['customer', 'vehicle'])], 409);
+                return response()->view('approval.withdrawn', ['quote' => $model->load(['customer', 'vehicle']), 'refusedAnswer' => true], 409);
             }
 
             if (! $model->isAnswered() && $this->expired($request, $model)) {
@@ -117,7 +134,8 @@ class QuoteApprovalController extends Controller
 
     /**
      * When the customer first saw the quote, which the shop is warned about before
-     * withdrawing it. Someone of the shop checking the link from their own session does not count.
+     * withdrawing it. Told by the page's own script, so a link preview does not count, nor
+     * does someone of the shop checking the link from their own session.
      */
     private function noteFirstView(Quote $quote): void
     {

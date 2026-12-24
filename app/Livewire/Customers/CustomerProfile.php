@@ -289,9 +289,6 @@ class CustomerProfile extends Component
     }
 
     /**
-     * Ids arrive from the browser: only vehicles of this customer (and so of this workshop) are found.
-     */
-    /**
      * The order or quote that keeps the car from changing owner, as a link for whoever may
      * open it (a quote is the front desk's; an order, of who may see it).
      *
@@ -310,6 +307,9 @@ class CustomerProfile extends Component
             : null;
     }
 
+    /**
+     * Ids arrive from the browser: only vehicles of this customer (and so of this workshop) are found.
+     */
     private function findVehicle(int $id): Vehicle
     {
         return $this->customer->vehicles()->findOrFail($id);

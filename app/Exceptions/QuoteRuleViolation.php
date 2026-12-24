@@ -79,6 +79,6 @@ class QuoteRuleViolation extends DomainException
 
     public static function notWithdrawable(): self
     {
-        return new self('Só dá para retirar um orçamento enviado que ainda aguarda resposta. Vencido, use "Refazer orçamento".');
+        return new self('Só dá para retirar um orçamento enviado que ainda aguarda resposta. Se ele já venceu, use "Refazer orçamento".');
     }
 }
