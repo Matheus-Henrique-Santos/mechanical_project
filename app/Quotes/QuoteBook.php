@@ -137,6 +137,35 @@ final class QuoteBook
     }
 
     /**
+     * Sent → draft, to fix something before the customer answers: lines and prices change
+     * again and the validity counts anew on the next send. The link already shared stops
+     * taking answers and tells the customer the quote is being reviewed. Not once answered,
+     * nor once past its validity (that one is redone at today's prices instead).
+     */
+    public function withdraw(Quote $quote): void
+    {
+        DB::transaction(function () use ($quote): void {
+            $locked = Quote::query()->whereKey($quote->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->isAnswered()) {
+                throw QuoteRuleViolation::alreadyAnswered();
+            }
+
+            if ($locked->effectiveStatus() !== QuoteStatus::Sent) {
+                throw QuoteRuleViolation::notWithdrawable();
+            }
+
+            $locked->status = QuoteStatus::Draft;
+            $locked->sent_at = null;
+            $locked->customer_viewed_at = null;
+            $locked->withdrawn_at = Carbon::now();
+            $locked->save();
+        });
+
+        $quote->refresh()->load('items');
+    }
+
+    /**
      * Records the customer's answer, line by line. Every line must be answered; the
      * quote becomes approved when at least one line is, rejected otherwise, and
      * keeps when and from where it was answered. Answering an answered quote again

@@ -1,0 +1,158 @@
+<?php
+
+use App\Audit\Activity;
+use App\Customers\VehicleTransfer;
+use App\Enums\AuditSubject;
+use App\Enums\QuoteStatus;
+use App\Exceptions\QuoteRuleViolation;
+use App\Livewire\Quotes\QuoteEditor;
+use App\Models\Customer;
+use App\Models\Quote;
+use App\Models\Service;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\Workshop;
+use App\Quotes\QuoteBook;
+use App\Support\Money;
+use App\Support\Quantity;
+use Illuminate\Support\Carbon;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    Carbon::setTestNow('2026-12-05 10:00');
+
+    $this->workshop = Workshop::factory()->create(['name' => 'Oficina Pistão']);
+    $this->advisor = User::factory()->for($this->workshop)->advisor()->create();
+    $this->customer = Customer::factory()->for($this->workshop)->create(['name' => 'Bruna Freitas']);
+    $this->vehicle = Vehicle::factory()->for($this->customer)->create(['plate' => 'ABC1D23', 'brand' => 'Fiat', 'model' => 'Argo']);
+    $this->actingAs($this->advisor);
+
+    $this->book = app(QuoteBook::class);
+    $this->quote = $this->book->open($this->customer, $this->vehicle, 7, $this->advisor);
+    $this->book->addService($this->quote, Service::factory()->for($this->workshop)->create(['name' => 'Troca de embreagem', 'price' => Money::parse('300,00')]), Quantity::fromMilli(1000), Money::zero());
+    $this->book->send($this->quote);
+    $this->link = $this->quote->approvalUrl();
+});
+
+/** The customer, who has no account, opens the link. */
+function openAsCustomer(object $test): void
+{
+    auth()->logout();
+    $test->get($test->link)->assertOk();
+    $test->actingAs($test->advisor);
+}
+
+it('takes a sent quote back to draft, editable, with the validity counting again on the next send', function () {
+    Carbon::setTestNow('2026-12-08 09:00');
+    $this->book->withdraw($this->quote);
+
+    expect($this->quote)
+        ->status->toBe(QuoteStatus::Draft)
+        ->sent_at->toBeNull()
+        ->and($this->quote->withdrawn_at->toDateTimeString())->toBe('2026-12-08 09:00:00');
+
+    $this->book->setDiscount($this->quote, Money::parse('30,00'));
+    $this->book->send($this->quote);
+
+    expect($this->quote->status)->toBe(QuoteStatus::Sent)
+        ->and($this->quote->valid_until->toDateString())->toBe('2026-12-15')
+        ->and($this->quote->totals()->total()->format())->toBe('R$ 270,00');
+});
+
+it('records the withdrawal in the activity log', function () {
+    $this->book->withdraw($this->quote);
+
+    $entry = Activity::query()->forSubject(AuditSubject::Quote, $this->quote->id)->latest('id')->firstOrFail();
+
+    expect($entry->user_id)->toBe($this->advisor->id)
+        ->and($entry->diff['before'])->toMatchArray(['status' => 'sent'])
+        ->and($entry->diff['after'])->toMatchArray(['status' => 'draft']);
+});
+
+it('does not withdraw a quote that was answered, is past its validity or was never sent', function () {
+    $draft = $this->book->open($this->customer, $this->vehicle, 7, $this->advisor);
+    expect(fn () => $this->book->withdraw($draft))->toThrow(QuoteRuleViolation::class, 'Só dá para retirar um orçamento enviado');
+
+    Carbon::setTestNow('2026-12-13 08:00');
+    expect(fn () => $this->book->withdraw($this->quote))->toThrow(QuoteRuleViolation::class, 'Vencido, use "Refazer orçamento".');
+
+    Carbon::setTestNow('2026-12-06 08:00');
+    $this->book->answer($this->quote, [$this->quote->items->sole()->id => false], null, null);
+    expect(fn () => $this->book->withdraw($this->quote))->toThrow(QuoteRuleViolation::class, 'O cliente já respondeu este orçamento');
+
+    expect($this->quote->fresh()->status)->toBe(QuoteStatus::Rejected);
+});
+
+it('notes the first time the customer opens the link, not when someone of the shop does', function () {
+    $this->get($this->link)->assertOk();
+    expect($this->quote->fresh()->customer_viewed_at)->toBeNull();
+
+    $updatedAt = $this->quote->fresh()->updated_at;
+    $logged = Activity::query()->count();
+    Carbon::setTestNow('2026-12-05 18:30');
+    openAsCustomer($this);
+    Carbon::setTestNow('2026-12-06 08:00');
+    openAsCustomer($this);
+
+    $stored = Quote::withoutWorkshopScope()->findOrFail($this->quote->id);
+    expect($stored->customer_viewed_at->toDateTimeString())->toBe('2026-12-05 18:30:00')
+        ->and($stored->updated_at->equalTo($updatedAt))->toBeTrue()
+        ->and(Activity::query()->count())->toBe($logged);
+});
+
+it('tells the customer behind the old link that the quote is being reviewed, and takes no answer', function () {
+    $this->book->withdraw($this->quote);
+    $itemId = $this->quote->items->sole()->id;
+    auth()->logout();
+
+    $this->get($this->link)
+        ->assertOk()
+        ->assertSee(['A oficina está revisando este orçamento', 'Em revisão', 'Fiat Argo'])
+        ->assertDontSee('Troca de embreagem');
+
+    $this->post($this->link, ['items' => [$itemId => 'approve']])
+        ->assertStatus(409)
+        ->assertSee('A oficina está revisando este orçamento');
+
+    expect(Quote::withoutWorkshopScope()->findOrFail($this->quote->id))
+        ->status->toBe(QuoteStatus::Draft)
+        ->decided_at->toBeNull()
+        ->customer_viewed_at->toBeNull();
+});
+
+it('lets the front desk withdraw from the quote screen, warning when the customer already opened it', function () {
+    Carbon::setTestNow('2026-12-05 18:30');
+    openAsCustomer($this);
+
+    Livewire::test(QuoteEditor::class, ['quote' => $this->quote->fresh()])
+        ->assertSee('O cliente abriu o link em 05/12/2026 às 18:30.')
+        ->assertSeeHtml('O cliente já abriu o orçamento em 05/12 às 18:30: avise-o de que os valores podem mudar.')
+        ->call('withdraw')
+        ->assertSee('Avise o cliente: ele já tinha aberto o orçamento em 05/12 às 18:30.')
+        ->assertSee('Rascunho')
+        ->assertDontSee('Retirar para revisão');
+
+    expect($this->quote->fresh())
+        ->status->toBe(QuoteStatus::Draft)
+        ->customer_viewed_at->toBeNull();
+});
+
+it('keeps the withdrawal to who manages quotes', function () {
+    $this->actingAs(User::factory()->for($this->workshop)->mechanic()->create());
+
+    Livewire::test(QuoteEditor::class, ['quote' => $this->quote])
+        ->call('withdraw')
+        ->assertForbidden();
+
+    expect($this->quote->fresh()->status)->toBe(QuoteStatus::Sent);
+});
+
+it('frees the car for a transfer once the quote is back to draft', function () {
+    $buyer = Customer::factory()->for($this->workshop)->create();
+    $this->book->withdraw($this->quote);
+
+    app(VehicleTransfer::class)->transfer($this->vehicle, $buyer);
+
+    expect($this->vehicle->customer_id)->toBe($buyer->id)
+        ->and(fn () => $this->book->send($this->quote))->toThrow(QuoteRuleViolation::class, 'Este carro foi transferido');
+});

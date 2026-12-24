@@ -12,7 +12,7 @@
                 PDF
             </x-button>
             @if ($quote->isDraft())
-                <x-button wire:click="send" wire:confirm="Enviar o orçamento? Depois disso os itens, os valores e a validade não mudam mais.">Marcar como enviado</x-button>
+                <x-button wire:click="send" wire:confirm="Enviar o orçamento? Depois disso os itens, os valores e a validade só mudam se você retirar o orçamento para revisão.">Marcar como enviado</x-button>
             @endif
         </x-slot:actions>
     </x-page-header>
@@ -203,6 +203,20 @@
                                 Enviar por e-mail
                             </x-button>
                         @endif
+                    </div>
+
+                    <div class="mt-4 border-t border-ink-100 pt-4">
+                        <p class="text-ink-500">
+                            @if ($quote->customer_viewed_at)
+                                O cliente abriu o link em {{ $quote->customer_viewed_at->format('d/m/Y \à\s H:i') }}.
+                            @else
+                                O cliente ainda não abriu o link.
+                            @endif
+                        </p>
+                        <x-button variant="ghost" class="mt-2 w-full" wire:click="withdraw" wire:loading.attr="disabled" wire:target="withdraw"
+                            wire:confirm="Retirar o orçamento para revisão? Ele volta a rascunho, o link do cliente deixa de aceitar resposta e a validade conta de novo no próximo envio.{{ $quote->customer_viewed_at ? ' O cliente já abriu o orçamento em '.$quote->customer_viewed_at->format('d/m \à\s H:i').': avise-o de que os valores podem mudar.' : '' }}">
+                            Retirar para revisão
+                        </x-button>
                     </div>
                 </section>
             @endif

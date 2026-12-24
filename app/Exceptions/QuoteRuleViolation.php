@@ -71,4 +71,14 @@ class QuoteRuleViolation extends DomainException
     {
         return new self('Só dá para refazer um orçamento vencido, recusado ou cuja ordem de serviço foi cancelada.');
     }
+
+    public static function alreadyAnswered(): self
+    {
+        return new self('O cliente já respondeu este orçamento: não dá mais para retirá-lo.');
+    }
+
+    public static function notWithdrawable(): self
+    {
+        return new self('Só dá para retirar um orçamento enviado que ainda aguarda resposta. Vencido, use "Refazer orçamento".');
+    }
 }

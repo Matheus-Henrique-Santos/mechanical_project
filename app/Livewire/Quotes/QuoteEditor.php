@@ -125,7 +125,7 @@ class QuoteEditor extends Component
     }
 
     /**
-     * There is no way back from sent, so the customer gets the discount and the validity on
+     * Sent is what the customer answers, so they get the discount and the validity on
      * screen, also when they were typed and not saved with their own button.
      */
     public function send(QuoteBook $book): void
@@ -143,7 +143,24 @@ class QuoteEditor extends Component
             }
         }
 
-        $this->attempt(fn () => $book->send($this->quote), 'Orçamento marcado como enviado. Os valores não mudam mais.');
+        $this->attempt(fn () => $book->send($this->quote), 'Orçamento marcado como enviado. Os valores ficam fixos enquanto ele aguarda a resposta.');
+    }
+
+    /** Sent → draft, to fix something before the customer answers. Whoever opened the link sees it is being reviewed. */
+    public function withdraw(QuoteBook $book): void
+    {
+        Gate::authorize('manage-quotes');
+
+        $viewedAt = $this->quote->customer_viewed_at;
+
+        $this->attempt(
+            fn () => $book->withdraw($this->quote),
+            'Orçamento de volta a rascunho. O link do cliente agora avisa que ele está em revisão; marque como enviado de novo quando terminar.'
+                .($viewedAt !== null ? ' Avise o cliente: ele já tinha aberto o orçamento em '.$viewedAt->format('d/m \à\s H:i').'.' : ''),
+        );
+
+        $this->validDays = (string) $this->quote->valid_days;
+        $this->discount = $this->savedDiscount();
     }
 
     /** Approved quote → service order with the approved lines. Opening twice lands on the same order. */
