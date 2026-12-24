@@ -42,6 +42,10 @@ Route::get('/orcamento/{quote}', [QuoteApprovalController::class, 'show'])->name
 Route::post('/orcamento/{quote}', [QuoteApprovalController::class, 'store'])
     ->middleware('throttle:quote-approval')
     ->name('quotes.approval.store');
+// Sent by the page itself once it is shown: link previews (WhatsApp, e-mail scanners) run no script.
+Route::post('/orcamento/{quote}/visto', [QuoteApprovalController::class, 'viewed'])
+    ->middleware('throttle:quote-approval')
+    ->name('quotes.approval.viewed');
 
 Route::middleware('auth')->group(function () {
     Route::post('/sair', [SessionController::class, 'destroy'])->name('logout');

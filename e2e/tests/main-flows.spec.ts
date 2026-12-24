@@ -109,15 +109,31 @@ test('quote → customer approves by link → service order → stock → paymen
 
     // The customer answers from a fresh browser, without signing in.
     const { page: publicPage, close: closePublicPage } = await openPhone(browser, info);
-    await publicPage.goto(new URL(approvalUrl).pathname + new URL(approvalUrl).search);
+    const approvalPath = new URL(approvalUrl).pathname + new URL(approvalUrl).search;
+    await publicPage.goto(approvalPath);
     await shot(publicPage, '08-approval-page-phone');
     await expectNoHorizontalScroll(publicPage);
+
+    // The shop sees the customer opened it, takes it back to fix something and sends it again.
+    await page.reload();
+    await expect(page.getByText(/O cliente abriu o link em/)).toBeVisible();
+    await page.getByRole('button', { name: 'Retirar para revisão' }).click();
+    await expect(page.getByText(/Avise o cliente: ele já tinha aberto o orçamento/)).toBeVisible();
+    await shot(page, '07b-quote-withdrawn');
+    await publicPage.reload();
+    await expect(publicPage.getByText('A oficina está revisando este orçamento')).toBeVisible();
+    await expect(publicPage.getByRole('button', { name: 'Enviar resposta' })).toHaveCount(0);
+    await shot(publicPage, '08b-approval-under-review-phone');
+    await page.getByRole('button', { name: 'Marcar como enviado' }).click();
+    await expect(page.locator('#approval-url')).toBeVisible();
+    await publicPage.reload();
+
     await publicPage.getByRole('button', { name: 'Enviar resposta' }).click();
     await expect(publicPage.getByText('Resposta recebida. A oficina já foi avisada.')).toBeVisible();
     await shot(publicPage, '09-approval-answered-phone');
 
     // A tampered link is refused.
-    const tampered = await publicPage.goto(new URL(approvalUrl).pathname + new URL(approvalUrl).search.replace(/signature=./, 'signature=0'));
+    const tampered = await publicPage.goto(approvalPath.replace(/signature=./, 'signature=0'));
     expect(tampered?.status()).toBe(403);
     await closePublicPage();
 

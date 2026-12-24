@@ -100,4 +100,14 @@
             update();
         })();
     </script>
+    @if ($viewedUrl)
+        <script>
+            fetch(@js($viewedUrl), {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': @js(csrf_token()), Accept: 'application/json' },
+                credentials: 'same-origin',
+                keepalive: true,
+            }).catch(() => {});
+        </script>
+    @endif
 </x-layouts.public>

@@ -11,6 +11,7 @@ use App\Livewire\Concerns\ShowsFeedback;
 use App\Livewire\Forms\CustomerForm;
 use App\Livewire\Forms\VehicleForm;
 use App\Models\Customer;
+use App\Models\Quote;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderItem;
 use App\Models\User;
@@ -49,6 +50,14 @@ class CustomerProfile extends Component
     public ?int $transferVehicleId = null;
 
     public ?string $transferProblem = null;
+
+    /**
+     * Where to deal with what holds the car, when this person may open it.
+     *
+     * @var array{0: string, 1: string}|null
+     */
+    #[Locked]
+    public ?array $transferProblemLink = null;
 
     #[Locked]
     public ?int $mileageVehicleId = null;
@@ -117,6 +126,7 @@ class CustomerProfile extends Component
 
         $this->transferVehicleId = null;
         $this->transferProblem = null;
+        $this->transferProblemLink = null;
 
         try {
             $vehicle = $this->vehicleForm->persist($this->customer);
@@ -144,6 +154,7 @@ class CustomerProfile extends Component
             $transfers->transfer($vehicle, $this->customer);
         } catch (VehicleTransferRefused $refused) {
             $this->transferProblem = $refused->getMessage();
+            $this->transferProblemLink = $this->linkTo($refused->holder);
 
             return;
         }
@@ -204,6 +215,7 @@ class CustomerProfile extends Component
         $this->modal = null;
         $this->transferVehicleId = null;
         $this->transferProblem = null;
+        $this->transferProblemLink = null;
         $this->mileageVehicleId = null;
         $this->mileageWarning = null;
         $this->confirmDecrease = false;
@@ -274,6 +286,25 @@ class CustomerProfile extends Component
         }
 
         return $warranties;
+    }
+
+    /**
+     * The order or quote that keeps the car from changing owner, as a link for whoever may
+     * open it (a quote is the front desk's; an order, of who may see it).
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private function linkTo(ServiceOrder|Quote $holder): ?array
+    {
+        if ($holder instanceof ServiceOrder) {
+            return Gate::allows('view-service-order', $holder)
+                ? [route('service-orders.show', $holder), "Abrir a OS {$holder->formattedNumber()}"]
+                : null;
+        }
+
+        return Gate::allows('manage-quotes')
+            ? [route('quotes.show', $holder), "Abrir o orçamento {$holder->formattedNumber()}"]
+            : null;
     }
 
     /**

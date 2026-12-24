@@ -40,6 +40,8 @@ use Illuminate\Support\Facades\URL;
  * @property Carbon|null $decided_at when the customer answered through the signed link
  * @property string|null $decided_ip
  * @property string|null $decided_user_agent
+ * @property Carbon|null $customer_viewed_at first time the customer opened the link of the quote as sent
+ * @property Carbon|null $withdrawn_at when the shop last took it back from sent to draft
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Customer $customer
@@ -200,6 +202,8 @@ class Quote extends Model
             'number' => 'integer',
             'sent_at' => 'datetime',
             'decided_at' => 'datetime',
+            'customer_viewed_at' => 'datetime',
+            'withdrawn_at' => 'datetime',
         ];
     }
 }

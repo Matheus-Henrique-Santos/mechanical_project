@@ -12,6 +12,7 @@ use App\Tenancy\CurrentWorkshop;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -31,6 +32,10 @@ class QuoteApprovalController extends Controller
         return $this->tenant->runAs($model->workshop, function () use ($request, $model): Response {
             $model->load(['items', 'customer', 'vehicle']);
 
+            if ($model->isDraft()) {
+                return response()->view('approval.withdrawn', ['quote' => $model]);
+            }
+
             if ($model->isAnswered()) {
                 return response()->view('approval.answered', ['quote' => $model, 'totals' => $model->approvedTotals()]);
             }
@@ -43,8 +48,27 @@ class QuoteApprovalController extends Controller
                 'quote' => $model,
                 'totals' => $model->totals(),
                 'action' => $request->fullUrl(),
+                'viewedUrl' => auth()->check() ? null : URL::temporarySignedRoute(
+                    'quotes.approval.viewed',
+                    $model->valid_until->copy()->endOfDay(),
+                    ['quote' => $model->id],
+                ),
             ]);
         });
+    }
+
+    /** The page of a quote waiting for an answer was shown to someone without a login. */
+    public function viewed(Request $request, int $quote): Response
+    {
+        $model = $this->resolve($request, $quote);
+
+        $this->tenant->runAs($model->workshop, function () use ($request, $model): void {
+            if (! $model->isAnswered() && ! $this->expired($request, $model)) {
+                $this->noteFirstView($model);
+            }
+        });
+
+        return response()->noContent();
     }
 
     public function store(Request $request, int $quote, QuoteBook $book, QuoteAnswerNotifier $notifier, AuditContext $audit): RedirectResponse|Response
@@ -68,6 +92,10 @@ class QuoteApprovalController extends Controller
         }
 
         return $this->tenant->runAs($model->workshop, function () use ($request, $model, $answers, $book, $notifier, $audit): RedirectResponse|Response {
+            if ($model->isDraft()) {
+                return response()->view('approval.withdrawn', ['quote' => $model->load(['customer', 'vehicle']), 'refusedAnswer' => true], 409);
+            }
+
             if (! $model->isAnswered() && $this->expired($request, $model)) {
                 return response()->view('approval.expired', ['quote' => $model->load(['customer', 'vehicle'])], 410);
             }
@@ -90,7 +118,8 @@ class QuoteApprovalController extends Controller
     }
 
     /**
-     * Only sent or answered quotes have a link; a draft is not the customer's business yet.
+     * Only sent or answered quotes have a link; a draft is not the customer's business yet,
+     * unless it was sent and the shop withdrew it to review: then the link says so.
      */
     private function resolve(Request $request, int $id): Quote
     {
@@ -98,9 +127,34 @@ class QuoteApprovalController extends Controller
 
         $quote = Quote::withoutWorkshopScope()->with('workshop')->findOrFail($id);
 
-        abort_if($quote->status === QuoteStatus::Draft, 404);
+        abort_if($quote->isDraft() && $quote->withdrawn_at === null, 404);
 
         return $quote;
+    }
+
+    /**
+     * When the customer first saw the quote, which the shop is warned about before
+     * withdrawing it. Told by the page's own script, so a link preview does not count, nor
+     * does someone of the shop checking the link from their own session.
+     */
+    private function noteFirstView(Quote $quote): void
+    {
+        if ($quote->customer_viewed_at !== null || auth()->check()) {
+            return;
+        }
+
+        // A plain update: opening a link is not a change to the quote for the activity log.
+        $now = Carbon::now();
+        $noted = Quote::withoutWorkshopScope()
+            ->whereKey($quote->id)
+            ->where('status', QuoteStatus::Sent)
+            ->whereNull('customer_viewed_at')
+            ->toBase()
+            ->update(['customer_viewed_at' => $now]);
+
+        if ($noted === 1) {
+            $quote->customer_viewed_at = $now;
+        }
     }
 
     private function expired(Request $request, Quote $quote): bool
