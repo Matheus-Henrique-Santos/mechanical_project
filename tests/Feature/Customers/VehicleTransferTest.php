@@ -121,10 +121,28 @@ it('keeps the car with its owner while there is an order in the shop', function 
         ->call('saveVehicle')
         ->call('transferVehicle')
         ->assertSet('modal', 'vehicle')
-        ->assertSee($refusal);
+        ->assertSee($refusal)
+        ->assertSet('transferProblemLink', [route('service-orders.show', $order), "Abrir a OS {$order->formattedNumber()}"])
+        ->assertSeeHtml('href="'.route('service-orders.show', $order).'"');
 
     expect($this->car->fresh()->customer_id)->toBe($this->seller->id);
 })->with([ServiceOrderStatus::Open, ServiceOrderStatus::InProgress, ServiceOrderStatus::Ready]);
+
+it('links the refusal to the quote that holds the car, and forgets it with the modal', function () {
+    $quote = quoteFor($this, $this->seller);
+    app(QuoteBook::class)->send($quote);
+
+    Livewire::test(CustomerProfile::class, ['customer' => $this->buyer])
+        ->set('vehicleForm.plate', 'RIT4A21')
+        ->set('modal', 'vehicle')
+        ->call('saveVehicle')
+        ->call('transferVehicle')
+        ->assertSee('retire o orçamento para revisão')
+        ->assertSeeHtml('href="'.route('quotes.show', $quote).'"')
+        ->assertSee('Abrir o orçamento 000001')
+        ->call('closeModal')
+        ->assertSet('transferProblemLink', null);
+});
 
 it('waits for a quote the previous owner may still approve or turn into an order', function () {
     $transfers = app(VehicleTransfer::class);
@@ -133,7 +151,7 @@ it('waits for a quote the previous owner may still approve or turn into an order
 
     $book->send($quote);
     expect(fn () => $transfers->transfer($this->car, $this->buyer))
-        ->toThrow(VehicleTransferRefused::class, 'O orçamento 000001 deste carro aguarda a resposta de Rita Lopes até 12/12/2026. Transfira depois da resposta ou do vencimento.');
+        ->toThrow(VehicleTransferRefused::class, 'O orçamento 000001 deste carro aguarda a resposta de Rita Lopes até 12/12/2026. Transfira depois da resposta ou do vencimento, ou retire o orçamento para revisão.');
 
     $book->answer($quote, [$quote->items->sole()->id => true], null, null);
     expect(fn () => $transfers->transfer($this->car, $this->buyer))->toThrow(VehicleTransferRefused::class, 'Rita Lopes aprovou o orçamento 000001');

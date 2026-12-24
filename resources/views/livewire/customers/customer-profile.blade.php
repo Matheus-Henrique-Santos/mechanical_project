@@ -181,7 +181,7 @@
                         <h3 id="transfer-title" class="font-semibold text-ink-900">O carro mudou de dono?</h3>
                         <p class="mt-1 text-ink-600">{{ $transferable->brand }} {{ $transferable->model }}, placa {{ $transferable->licensePlate()->formatted() }}, está com <a href="{{ route('customers.show', $transferable->customer) }}" class="font-medium text-brand-700 hover:underline">{{ $transferable->customer->name }}</a>. Ao transferir, a quilometragem, as garantias e os próximos lembretes vêm junto; os orçamentos e as ordens antigas continuam com quem pediu.</p>
                         @if ($transferProblem)
-                            <p role="alert" class="mt-3 font-medium text-danger-700">{{ $transferProblem }}</p>
+                            <p role="alert" class="mt-3 font-medium text-danger-700">{{ $transferProblem }}@if ($transferProblemLink) <a href="{{ $transferProblemLink[0] }}" class="whitespace-nowrap underline hover:text-danger-800">{{ $transferProblemLink[1] }}</a>@endif</p>
                         @endif
                         <x-button variant="secondary" class="mt-3 max-w-full" wire:click="transferVehicle" wire:loading.attr="disabled" wire:target="transferVehicle">
                             <span class="truncate">Transferir para {{ $customer->name }}</span>
