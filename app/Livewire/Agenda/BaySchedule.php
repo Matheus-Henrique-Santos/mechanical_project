@@ -308,6 +308,18 @@ class BaySchedule extends Component
         $this->resetErrorBag();
     }
 
+    /**
+     * The rules of a slot (in the past, outside the hours, over another booking, ending before it
+     * starts) are told under the start, and any of its fields may fix them; the opening hours are
+     * told under the closing time.
+     *
+     * @return list<list<string>>
+     */
+    protected function relatedErrorFields(): array
+    {
+        return [['bayId', 'date', 'startTime', 'endTime'], ['opens', 'closes']];
+    }
+
     public function render(): View
     {
         /** @var User $user */
