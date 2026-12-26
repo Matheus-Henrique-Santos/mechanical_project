@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Aftercare\ReminderDispatcher;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 
 /** Daily: marks due revision reminders of every workshop and e-mails the customers, once. */
 class SendServiceReminders extends Command
@@ -28,6 +29,8 @@ class SendServiceReminders extends Command
         $result = $dispatcher->run($today);
 
         $this->info("{$result['due']} lembrete(s) vencido(s), {$result['notified']} aviso(s) enfileirado(s) (e-mail ou WhatsApp).");
+        // In the log too: run by the scheduler, nothing else keeps it.
+        Log::info('reminders:send concluído', ['date' => $today->toDateString(), 'due' => $result['due'], 'notified' => $result['notified']]);
 
         return self::SUCCESS;
     }

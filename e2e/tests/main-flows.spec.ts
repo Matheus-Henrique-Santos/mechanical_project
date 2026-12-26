@@ -132,8 +132,8 @@ test('quote → customer approves by link → service order → stock → paymen
     await expect(publicPage.getByText('Resposta recebida. A oficina já foi avisada.')).toBeVisible();
     await shot(publicPage, '09-approval-answered-phone');
 
-    // A tampered link is refused.
-    const tampered = await publicPage.goto(approvalPath.replace(/signature=./, 'signature=0'));
+    // A tampered link is refused (a signature starting with 0 gets a 1, or the link would not change).
+    const tampered = await publicPage.goto(approvalPath.replace(/signature=(.)/, (_, first: string) => `signature=${first === '0' ? '1' : '0'}`));
     expect(tampered?.status()).toBe(403);
     await closePublicPage();
 

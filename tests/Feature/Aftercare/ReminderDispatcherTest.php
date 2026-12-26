@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
@@ -155,7 +156,31 @@ it('is scheduled daily without overlapping', function () {
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('10 8 * * *')
-        ->and($event->withoutOverlapping)->toBeTrue();
+        ->and($event->withoutOverlapping)->toBeTrue()
+        // Captured for the failure log, not thrown away.
+        ->and($event->output)->not->toBe($event->getDefaultOutput());
+});
+
+it('logs the result of each run, which the scheduler would otherwise drop', function () {
+    workshopWithRevision('Auto Center Lopes', 'rita@example.com');
+    Log::spy();
+
+    $this->artisan('reminders:send', ['--date' => '2027-06-05'])->assertSuccessful();
+
+    Log::shouldHaveReceived('info')->once()->with('reminders:send concluído', ['date' => '2027-06-05', 'due' => 1, 'notified' => 1]);
+});
+
+it('logs a failed scheduled run as an error, with what the command printed', function () {
+    $event = collect(app(Schedule::class)->events())
+        ->first(fn ($event) => str_contains((string) $event->command, 'reminders:send'));
+    file_put_contents($event->output, "  Falha ao enviar\n");
+    Log::spy();
+
+    $event->exitCode = 1;
+    $event->callAfterCallbacks(app());
+
+    Log::shouldHaveReceived('error')->once()->with('reminders:send falhou', ['output' => 'Falha ao enviar']);
+    @unlink($event->output);
 });
 
 it('e-mails a customer who prefers WhatsApp while notifica-api is not the driver', function () {
