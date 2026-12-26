@@ -38,12 +38,45 @@
             @endif
         </section>
     @else
-        <div class="card overflow-x-auto">
+        {{-- Phones get one card per service, desktops the table: no sideways scrolling to reach the actions. --}}
+        <ul class="card divide-y divide-ink-200/70 sm:hidden" aria-label="Serviços">
+            @foreach ($services as $service)
+                <li wire:key="service-card-{{ $service->id }}" @class(['p-4', 'bg-ink-50/60 text-ink-500' => ! $service->active]) data-catalog-card>
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p @class(['font-semibold break-words', 'text-ink-900' => $service->active])>{{ $service->name }}</p>
+                            <p class="text-xs text-ink-500">Tempo padrão {{ $service->formattedDuration() }}</p>
+                        </div>
+                        <p @class(['shrink-0 font-semibold tabular-nums', 'text-ink-900' => $service->active])>{{ $service->price->format() }}</p>
+                    </div>
+                    @if ($service->warrantyTerms() || $service->revisionTerms() || ! $service->active)
+                        <p class="mt-2 flex flex-wrap gap-1.5 text-xs">
+                            @if ($service->warrantyTerms())
+                                <span class="rounded-full bg-success-50 px-2 py-0.5 font-medium text-success-700">Garantia {{ $service->warrantyTerms() }}</span>
+                            @endif
+                            @if ($service->revisionTerms())
+                                <span class="rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700">Revisão a cada {{ $service->revisionTerms() }}</span>
+                            @endif
+                            @unless ($service->active)
+                                <span class="rounded-full bg-ink-200 px-2 py-0.5 font-medium text-ink-600">Desativado</span>
+                            @endunless
+                        </p>
+                    @endif
+                    @if ($canManage)
+                        <div class="-mx-3 mt-2 flex flex-wrap gap-1">
+                            @include('livewire.catalog.partials.item-actions', ['item' => $service])
+                        </div>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+
+        <div class="card hidden overflow-x-auto sm:block">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-ink-200/70 bg-ink-50 text-xs font-semibold tracking-wide text-ink-500 uppercase">
                     <tr>
                         <th scope="col" class="px-5 py-3">Serviço</th>
-                        <th scope="col" class="hidden px-5 py-3 sm:table-cell">Tempo padrão</th>
+                        <th scope="col" class="px-5 py-3">Tempo padrão</th>
                         <th scope="col" class="px-5 py-3 text-right">Preço</th>
                         @if ($canManage)
                             <th scope="col" class="px-5 py-3"><span class="sr-only">Ações</span></th>
@@ -55,7 +88,6 @@
                         <tr wire:key="service-{{ $service->id }}" @class(['bg-ink-50/60 text-ink-500' => ! $service->active])>
                             <td class="px-5 py-3.5">
                                 <p @class(['font-semibold', 'text-ink-900' => $service->active])>{{ $service->name }}</p>
-                                <p class="text-xs text-ink-500 sm:hidden">{{ $service->formattedDuration() }}</p>
                                 @if ($service->warrantyTerms() || $service->revisionTerms())
                                     <p class="mt-1 flex flex-wrap gap-1.5 text-xs">
                                         @if ($service->warrantyTerms())
@@ -70,12 +102,11 @@
                                     <span class="mt-1 inline-block rounded-full bg-ink-200 px-2 py-0.5 text-xs font-medium text-ink-600">Desativado</span>
                                 @endunless
                             </td>
-                            <td class="hidden px-5 py-3.5 text-ink-600 sm:table-cell">{{ $service->formattedDuration() }}</td>
+                            <td class="px-5 py-3.5 text-ink-600">{{ $service->formattedDuration() }}</td>
                             <td @class(['px-5 py-3.5 text-right font-semibold tabular-nums', 'text-ink-900' => $service->active])>{{ $service->price->format() }}</td>
                             @if ($canManage)
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    <x-button variant="ghost" wire:click="edit({{ $service->id }})" class="px-3 py-1.5">Editar</x-button>
-                                    <x-button :variant="$service->active ? 'danger-ghost' : 'ghost'" wire:click="toggleActive({{ $service->id }})" class="px-3 py-1.5">{{ $service->active ? 'Desativar' : 'Reativar' }}</x-button>
+                                    @include('livewire.catalog.partials.item-actions', ['item' => $service])
                                 </td>
                             @endif
                         </tr>

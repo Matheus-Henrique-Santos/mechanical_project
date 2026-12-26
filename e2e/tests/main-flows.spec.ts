@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { DEV_LOGIN, cpfFrom, ensureStock, expectAccessibleScreens, expectFocusedError, expectNoError, expectNoHorizontalScroll, localDate, openPhone, selectByText, shot, signIn, stockBalance, video } from './helpers';
 
 /**
@@ -409,11 +409,43 @@ test('every screen fits a phone without sideways scrolling', video('todas-as-tel
     await page.goto('/equipe');
     await expect(page.locator('#mobile-nav [aria-current="page"]')).toBeInViewport();
 
+    // Catalog and stock are lists of cards on a phone: nothing inside them scrolls sideways, and
+    // every action says which item it is for.
     await page.goto('/catalogo/servicos');
-    const deactivate = page.getByRole('button', { name: 'Desativar' }).first();
+    await expect(page.locator('table')).toBeHidden();
+    await expectCardsFit(page.getByRole('list', { name: 'Serviços' }));
+    const deactivate = page.getByRole('button', { name: 'Desativar Troca de óleo e filtro' });
     await deactivate.scrollIntoViewIfNeeded();
     await expect(deactivate).toBeInViewport();
     await shot(page, '31-phone-catalog-actions');
 
+    await page.goto('/catalogo/pecas');
+    await expect(page.locator('table')).toBeHidden();
+    await expectCardsFit(page.getByRole('list', { name: 'Peças' }));
+    await expect(page.getByRole('list', { name: 'Peças' }).getByRole('listitem').filter({ hasText: 'FO-001' })).toContainText('Margem');
+    await shot(page, '31b-phone-part-catalog');
+
+    await page.goto('/estoque');
+    await expect(page.locator('table')).toBeHidden();
+    await expectCardsFit(page.getByRole('list', { name: 'Saldos das peças' }));
+    const history = page.getByRole('button', { name: 'Histórico de FO-001' });
+    await history.scrollIntoViewIfNeeded();
+    await expect(history).toBeInViewport();
+    await expect(page.locator('[data-stock-card="FO-001"] [data-stock-balance]')).toHaveText(/\d+ un/);
+    await history.click();
+    await expect(page.getByRole('dialog')).toContainText('Histórico de FO-001');
+    await shot(page, '31c-phone-stock-history', { fullPage: false });
+    await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).first().click();
+    await shot(page, '31d-phone-stock');
+
     await close();
 });
+
+/** Each card of the list fits its width: nothing hidden to the right of a name, code or button. */
+async function expectCardsFit(list: Locator): Promise<void> {
+    await expect(list).toBeVisible();
+    const cards = list.getByRole('listitem');
+    expect(await cards.count()).toBeGreaterThan(0);
+    const cut = await cards.evaluateAll((items) => items.filter((item) => item.scrollWidth > item.clientWidth).map((item) => item.textContent?.trim().slice(0, 40)));
+    expect(cut, 'cards wider than the phone').toEqual([]);
+}

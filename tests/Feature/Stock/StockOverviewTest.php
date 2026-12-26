@@ -194,3 +194,20 @@ it('loads the list in a fixed number of queries', function () {
 it('requires authentication', function () {
     $this->get(route('stock.index'))->assertRedirect(route('login'));
 });
+
+it('gives phones a card per part with its balance and named movements', function () {
+    $this->actingAs($this->advisor);
+    stockIn($this->part, '3', '60,00');
+
+    Livewire::test(StockOverview::class)
+        ->assertSeeHtml(['aria-label="Saldos das peças"', 'data-stock-card="PSL-90"', 'wire:key="stock-card-'])
+        ->assertSeeText(['Entrada de PSL-90', 'Saída de PSL-90', 'Ajustar PSL-90', 'Histórico de PSL-90']);
+
+    $mechanic = User::factory()->for($this->workshop)->mechanic()->create();
+    $this->actingAs($mechanic);
+
+    Livewire::test(StockOverview::class)
+        ->assertSeeHtml('data-stock-card="PSL-90"')
+        ->assertSee('3 un')
+        ->assertDontSeeText(['Entrada de PSL-90', 'Histórico de PSL-90', 'Custo médio']);
+});
