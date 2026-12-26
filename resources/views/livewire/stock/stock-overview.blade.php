@@ -79,7 +79,7 @@
                         @endif
                     </dl>
                     @if ($canManage)
-                        <div class="-mx-3 mt-2 flex flex-wrap gap-2">
+                        <div class="-mx-3 mt-2 grid grid-cols-2 gap-1">
                             @include('livewire.stock.partials.stock-actions', ['part' => $part, 'size' => 'py-2.5'])
                         </div>
                     @endif
