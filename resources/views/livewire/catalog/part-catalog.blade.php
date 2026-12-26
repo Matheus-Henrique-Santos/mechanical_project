@@ -39,17 +39,17 @@
         </section>
     @else
         {{-- Phones get one card per part, desktops the table: no sideways scrolling to reach the actions. --}}
-        <ul class="card divide-y divide-ink-200/70 sm:hidden" aria-label="Peças">
+        <ul class="card divide-y divide-ink-200/70 overflow-hidden sm:hidden" role="list" aria-label="Peças">
             @foreach ($parts as $part)
                 @php($percent = $part->marginPercent())
-                <li wire:key="part-card-{{ $part->id }}" @class(['p-4', 'bg-ink-50/60 text-ink-500' => ! $part->active]) data-catalog-card>
+                <li wire:key="part-card-{{ $part->id }}" @class(['px-5 py-4', 'bg-ink-50/60 text-ink-500' => ! $part->active]) data-catalog-card>
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <span class="rounded-lg border border-ink-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
+                            <span class="rounded-lg border border-ink-300 bg-white inline-block max-w-full px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
                             <p @class(['mt-1 font-semibold break-words', 'text-ink-900' => $part->active])>{{ $part->name }}</p>
                         </div>
                         <p @class(['shrink-0 text-right font-semibold tabular-nums', 'text-ink-900' => $part->active])>
-                            {{ $part->price->format() }}<span class="font-normal text-ink-500">/{{ $part->unit->abbreviation() }}</span>
+                            <span class="sr-only">Preço </span>{{ $part->price->format() }}<span class="font-normal text-ink-500">/{{ $part->unit->abbreviation() }}</span>
                         </p>
                     </div>
                     <dl class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500">
@@ -71,8 +71,8 @@
                         <span class="mt-2 inline-block rounded-full bg-ink-200 px-2 py-0.5 text-xs font-medium text-ink-600">Desativada</span>
                     @endunless
                     @if ($canManage)
-                        <div class="-mx-3 mt-2 flex flex-wrap gap-1">
-                            @include('livewire.catalog.partials.item-actions', ['item' => $part])
+                        <div class="-mx-3 mt-2 flex flex-wrap gap-2">
+                            @include('livewire.catalog.partials.item-actions', ['item' => $part, 'label' => $part->sku.' '.$part->name, 'size' => 'py-2.5'])
                         </div>
                     @endif
                 </li>
@@ -127,7 +127,7 @@
                             @endif
                             @if ($canManage)
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    @include('livewire.catalog.partials.item-actions', ['item' => $part])
+                                    @include('livewire.catalog.partials.item-actions', ['item' => $part, 'label' => $part->sku.' '.$part->name, 'size' => 'py-1.5'])
                                 </td>
                             @endif
                         </tr>

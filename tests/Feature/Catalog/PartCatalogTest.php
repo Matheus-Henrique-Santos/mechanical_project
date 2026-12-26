@@ -176,5 +176,5 @@ it('gives phones a list of cards with the code, price, margin and named actions'
     Livewire::test(PartCatalog::class)
         ->assertSeeHtml(['aria-label="Peças"', 'data-catalog-card', 'wire:key="part-card-'])
         ->assertSee(['OC-1234', 'R$ 32,90', 'R$ 18,40', 'Margem'])
-        ->assertSeeText(['Editar Filtro de óleo', 'Desativar Filtro de óleo']);
+        ->assertSeeText(['Editar OC-1234 Filtro de óleo', 'Desativar OC-1234 Filtro de óleo']);
 });

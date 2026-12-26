@@ -335,6 +335,13 @@ test('every screen opens on desktop', video('todas-as-telas'), async ({ page }) 
         await shot(page, `20-desktop-${String(index).padStart(2, '0')}${path.replaceAll('/', '-')}`);
     }
 
+    // Desktops keep the tables; the phone cards stay out of sight (and out of the accessibility tree).
+    for (const [path, list] of [['/catalogo/servicos', 'Serviços'], ['/catalogo/pecas', 'Peças'], ['/estoque', 'Saldos das peças']]) {
+        await page.goto(path);
+        await expect(page.locator('table')).toBeVisible();
+        await expect(page.getByRole('list', { name: list })).toBeHidden();
+    }
+
     // A 419 (session gone, or the page older than a deploy): Portuguese, not Livewire's English dialog.
     // Laravel 13 lets a same-origin request without a session through, so the answer is simulated.
     await page.goto('/catalogo/servicos');
@@ -436,6 +443,7 @@ test('every screen fits a phone without sideways scrolling', video('todas-as-tel
     await expect(page.getByRole('dialog')).toContainText('Histórico de FO-001');
     await shot(page, '31c-phone-stock-history', { fullPage: false });
     await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await shot(page, '31d-phone-stock');
 
     await close();

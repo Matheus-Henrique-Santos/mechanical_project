@@ -57,18 +57,18 @@
         </section>
     @else
         {{-- Phones get one card per part, desktops the table: no sideways scrolling to reach the movements. --}}
-        <ul class="card divide-y divide-ink-200/70 sm:hidden" aria-label="Saldos das peças">
+        <ul class="card divide-y divide-ink-200/70 overflow-hidden sm:hidden" role="list" aria-label="Saldos das peças">
             @foreach ($parts as $part)
                 @php($level = $part->stockLevel())
                 @php($below = $part->isBelowMinimum($level))
-                <li wire:key="stock-card-{{ $part->id }}" class="p-4" data-stock-card="{{ $part->sku }}">
+                <li wire:key="stock-card-{{ $part->id }}" class="px-5 py-4" data-stock-card="{{ $part->sku }}">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <span class="rounded-lg border border-ink-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
+                            <span class="rounded-lg border border-ink-300 bg-white inline-block max-w-full px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
                             <p class="mt-1 font-semibold break-words text-ink-900">{{ $part->name }}</p>
                         </div>
                         <div class="shrink-0 text-right">
-                            <p class="font-semibold whitespace-nowrap text-ink-900 tabular-nums" data-stock-balance>{{ $level->balance->format() }} {{ $part->unit->abbreviation() }}</p>
+                            <p class="font-semibold whitespace-nowrap text-ink-900 tabular-nums" data-stock-balance><span class="sr-only">Saldo </span>{{ $level->balance->format() }} {{ $part->unit->abbreviation() }}</p>
                             @include('livewire.stock.partials.stock-badge', ['part' => $part, 'level' => $level, 'below' => $below])
                         </div>
                     </div>
@@ -79,8 +79,8 @@
                         @endif
                     </dl>
                     @if ($canManage)
-                        <div class="-mx-3 mt-2 flex flex-wrap gap-1">
-                            @include('livewire.stock.partials.stock-actions', ['part' => $part])
+                        <div class="-mx-3 mt-2 flex flex-wrap gap-2">
+                            @include('livewire.stock.partials.stock-actions', ['part' => $part, 'size' => 'py-2.5'])
                         </div>
                     @endif
                 </li>
@@ -117,7 +117,7 @@
                             @if ($canManage)
                                 <td class="hidden px-5 py-3.5 text-right text-ink-600 tabular-nums md:table-cell">{{ $level->averageCost->format() }}</td>
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    @include('livewire.stock.partials.stock-actions', ['part' => $part])
+                                    @include('livewire.stock.partials.stock-actions', ['part' => $part, 'size' => 'py-1.5'])
                                 </td>
                             @endif
                         </tr>

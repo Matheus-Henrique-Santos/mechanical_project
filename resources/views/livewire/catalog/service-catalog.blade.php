@@ -39,15 +39,15 @@
         </section>
     @else
         {{-- Phones get one card per service, desktops the table: no sideways scrolling to reach the actions. --}}
-        <ul class="card divide-y divide-ink-200/70 sm:hidden" aria-label="Serviços">
+        <ul class="card divide-y divide-ink-200/70 overflow-hidden sm:hidden" role="list" aria-label="Serviços">
             @foreach ($services as $service)
-                <li wire:key="service-card-{{ $service->id }}" @class(['p-4', 'bg-ink-50/60 text-ink-500' => ! $service->active]) data-catalog-card>
+                <li wire:key="service-card-{{ $service->id }}" @class(['px-5 py-4', 'bg-ink-50/60 text-ink-500' => ! $service->active]) data-catalog-card>
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <p @class(['font-semibold break-words', 'text-ink-900' => $service->active])>{{ $service->name }}</p>
                             <p class="text-xs text-ink-500">Tempo padrão {{ $service->formattedDuration() }}</p>
                         </div>
-                        <p @class(['shrink-0 font-semibold tabular-nums', 'text-ink-900' => $service->active])>{{ $service->price->format() }}</p>
+                        <p @class(['shrink-0 font-semibold tabular-nums', 'text-ink-900' => $service->active])><span class="sr-only">Preço </span>{{ $service->price->format() }}</p>
                     </div>
                     @if ($service->warrantyTerms() || $service->revisionTerms() || ! $service->active)
                         <p class="mt-2 flex flex-wrap gap-1.5 text-xs">
@@ -63,8 +63,8 @@
                         </p>
                     @endif
                     @if ($canManage)
-                        <div class="-mx-3 mt-2 flex flex-wrap gap-1">
-                            @include('livewire.catalog.partials.item-actions', ['item' => $service])
+                        <div class="-mx-3 mt-2 flex flex-wrap gap-2">
+                            @include('livewire.catalog.partials.item-actions', ['item' => $service, 'label' => $service->name, 'size' => 'py-2.5'])
                         </div>
                     @endif
                 </li>
@@ -106,7 +106,7 @@
                             <td @class(['px-5 py-3.5 text-right font-semibold tabular-nums', 'text-ink-900' => $service->active])>{{ $service->price->format() }}</td>
                             @if ($canManage)
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    @include('livewire.catalog.partials.item-actions', ['item' => $service])
+                                    @include('livewire.catalog.partials.item-actions', ['item' => $service, 'label' => $service->name, 'size' => 'py-1.5'])
                                 </td>
                             @endif
                         </tr>
