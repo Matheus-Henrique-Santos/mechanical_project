@@ -38,7 +38,48 @@
             @endif
         </section>
     @else
-        <div class="card overflow-x-auto">
+        {{-- Phones get one card per part, desktops the table: no sideways scrolling to reach the actions. --}}
+        <ul class="card divide-y divide-ink-200/70 overflow-hidden sm:hidden" role="list" aria-label="Peças">
+            @foreach ($parts as $part)
+                @php($percent = $part->marginPercent())
+                <li wire:key="part-card-{{ $part->id }}" @class(['px-5 py-4', 'bg-ink-50/60 text-ink-500' => ! $part->active]) data-catalog-card>
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="rounded-lg border border-ink-300 bg-white inline-block max-w-full px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
+                            <p @class(['mt-1 font-semibold break-words', 'text-ink-900' => $part->active])>{{ $part->name }}</p>
+                        </div>
+                        <p @class(['shrink-0 text-right font-semibold tabular-nums', 'text-ink-900' => $part->active])>
+                            <span class="sr-only">Preço </span>{{ $part->price->format() }}<span class="font-normal text-ink-500">/{{ $part->unit->abbreviation() }}</span>
+                        </p>
+                    </div>
+                    <dl class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500">
+                        <div class="flex gap-1"><dt>Mínimo</dt><dd class="font-medium text-ink-700 tabular-nums">{{ $part->formattedMinimumStock() }}</dd></div>
+                        @if ($showCosts)
+                            <div class="flex gap-1"><dt>Custo</dt><dd class="font-medium text-ink-700 tabular-nums">{{ $part->cost->format() }}</dd></div>
+                            <div class="flex items-center gap-1">
+                                <dt>Margem</dt>
+                                <dd @class([
+                                    'rounded-full px-2 py-0.5 font-semibold tabular-nums',
+                                    'bg-danger-50 text-danger-700' => $part->margin()->isNegative(),
+                                    'bg-accent-50 text-accent-700' => ! $part->margin()->isNegative() && ($percent ?? 0) < 20,
+                                    'bg-success-50 text-success-700' => ($percent ?? 0) >= 20,
+                                ])>{{ $percent === null ? '—' : number_format($percent, 1, ',', '.').'%' }}</dd>
+                            </div>
+                        @endif
+                    </dl>
+                    @unless ($part->active)
+                        <span class="mt-2 inline-block rounded-full bg-ink-200 px-2 py-0.5 text-xs font-medium text-ink-600">Desativada</span>
+                    @endunless
+                    @if ($canManage)
+                        <div class="-mx-3 mt-2 flex flex-wrap gap-2">
+                            @include('livewire.catalog.partials.item-actions', ['item' => $part, 'label' => $part->sku.' '.$part->name, 'size' => 'py-2.5'])
+                        </div>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+
+        <div class="card hidden overflow-x-auto sm:block">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-ink-200/70 bg-ink-50 text-xs font-semibold tracking-wide text-ink-500 uppercase">
                     <tr>
@@ -49,7 +90,7 @@
                         @endif
                         <th scope="col" class="px-5 py-3 text-right">Preço</th>
                         @if ($showCosts)
-                            <th scope="col" class="hidden px-5 py-3 text-right sm:table-cell">Margem</th>
+                            <th scope="col" class="px-5 py-3 text-right">Margem</th>
                         @endif
                         @if ($canManage)
                             <th scope="col" class="px-5 py-3"><span class="sr-only">Ações</span></th>
@@ -75,7 +116,7 @@
                                 {{ $part->price->format() }}<span class="font-normal text-ink-500">/{{ $part->unit->abbreviation() }}</span>
                             </td>
                             @if ($showCosts)
-                                <td class="hidden px-5 py-3.5 text-right sm:table-cell">
+                                <td class="px-5 py-3.5 text-right">
                                     <span @class([
                                         'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums',
                                         'bg-danger-50 text-danger-700' => $part->margin()->isNegative(),
@@ -86,8 +127,7 @@
                             @endif
                             @if ($canManage)
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    <x-button variant="ghost" wire:click="edit({{ $part->id }})" class="px-3 py-1.5">Editar</x-button>
-                                    <x-button :variant="$part->active ? 'danger-ghost' : 'ghost'" wire:click="toggleActive({{ $part->id }})" class="px-3 py-1.5">{{ $part->active ? 'Desativar' : 'Reativar' }}</x-button>
+                                    @include('livewire.catalog.partials.item-actions', ['item' => $part, 'label' => $part->sku.' '.$part->name, 'size' => 'py-1.5'])
                                 </td>
                             @endif
                         </tr>

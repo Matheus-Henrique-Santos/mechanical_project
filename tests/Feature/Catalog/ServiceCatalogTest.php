@@ -210,3 +210,21 @@ it('rejects aftercare terms out of range', function (string $field, string $valu
     ['revisionMonths', '121'],
     ['revisionKm', '-5'],
 ]);
+
+it('gives phones a list of cards whose actions name the service', function () {
+    Service::factory()->for($this->workshop)->create(['name' => 'Alinhamento', 'price' => Money::parse('120,00'), 'standard_minutes' => 90]);
+
+    $this->actingAs($this->advisor);
+
+    Livewire::test(ServiceCatalog::class)
+        ->assertSeeHtml(['aria-label="Serviços"', 'data-catalog-card', 'wire:key="service-card-'])
+        ->assertSee(['Tempo padrão 1 h 30 min', 'R$ 120,00'])
+        ->assertSeeText(['Editar Alinhamento', 'Desativar Alinhamento']);
+
+    $mechanic = User::factory()->for($this->workshop)->mechanic()->create();
+    $this->actingAs($mechanic);
+
+    Livewire::test(ServiceCatalog::class)
+        ->assertSeeHtml('data-catalog-card')
+        ->assertDontSeeText(['Editar Alinhamento', 'Desativar Alinhamento']);
+});

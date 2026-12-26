@@ -165,3 +165,16 @@ it('lets mechanics look parts up without costs, margins or editing', function ()
 
     expect(Part::count())->toBe(1);
 });
+
+it('gives phones a list of cards with the code, price, margin and named actions', function () {
+    Part::factory()->for($this->workshop)->create([
+        'sku' => 'OC-1234', 'name' => 'Filtro de óleo', 'cost' => Money::parse('18,40'), 'price' => Money::parse('32,90'), 'minimum_stock' => '4',
+    ]);
+
+    $this->actingAs($this->owner);
+
+    Livewire::test(PartCatalog::class)
+        ->assertSeeHtml(['aria-label="Peças"', 'data-catalog-card', 'wire:key="part-card-'])
+        ->assertSee(['OC-1234', 'R$ 32,90', 'R$ 18,40', 'Margem'])
+        ->assertSeeText(['Editar OC-1234 Filtro de óleo', 'Desativar OC-1234 Filtro de óleo']);
+});
