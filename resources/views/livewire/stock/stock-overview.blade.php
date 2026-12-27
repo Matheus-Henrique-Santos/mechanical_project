@@ -3,7 +3,7 @@
 
     <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <button type="button" wire:click="$toggle('belowMinimum')" @class([
             'card flex items-center gap-4 p-5 text-left transition hover:ring-4',
             'ring-4 ring-accent-100' => $belowMinimum,
