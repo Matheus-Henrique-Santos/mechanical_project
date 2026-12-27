@@ -342,6 +342,27 @@ test('every screen opens on desktop', video('todas-as-telas'), async ({ page }) 
         await expect(page.getByRole('list', { name: list })).toBeHidden();
     }
 
+    // Stock in between: a tablet (no sidebar) and a 1024px laptop (sidebar takes 16rem) get the cards, since the
+    // whole table does not fit their content area; from 1280px the table fits without scrolling inside its card.
+    const wide = page.viewportSize();
+    for (const width of [700, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/estoque');
+        await expect(page.locator('[data-stock-table]')).toBeHidden();
+        await expectCardsFit(page.getByRole('list', { name: 'Saldos das peças' }));
+        await expectNoHorizontalScroll(page);
+        await expect(page.getByRole('button', { name: 'Histórico de FO-001' })).toBeVisible();
+        await shot(page, `31e-stock-${width}px`);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/estoque');
+    const table = page.locator('[data-stock-table]');
+    await expect(table).toBeVisible();
+    expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth), 'stock table scrolls inside its card at 1280px').toBeLessThanOrEqual(1);
+    await expectNoHorizontalScroll(page);
+    await shot(page, '31f-stock-1280px');
+    if (wide) await page.setViewportSize(wide);
+
     // A 419 (session gone, or the page older than a deploy): Portuguese, not Livewire's English dialog.
     // Laravel 13 lets a same-origin request without a session through, so the answer is simulated.
     await page.goto('/catalogo/servicos');

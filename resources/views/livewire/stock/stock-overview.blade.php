@@ -56,74 +56,78 @@
             @endif
         </section>
     @else
-        {{-- Phones get one card per part, desktops the table: no sideways scrolling to reach the movements. --}}
-        <ul class="card divide-y divide-ink-200/70 overflow-hidden sm:hidden" role="list" aria-label="Saldos das peças">
-            @foreach ($parts as $part)
-                @php($level = $part->stockLevel())
-                @php($below = $part->isBelowMinimum($level))
-                <li wire:key="stock-card-{{ $part->id }}" class="px-5 py-4" data-stock-card="{{ $part->sku }}">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <span class="rounded-lg border border-ink-300 bg-white inline-block max-w-full px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
-                            <p class="mt-1 font-semibold break-words text-ink-900">{{ $part->name }}</p>
-                        </div>
-                        <div class="shrink-0 text-right">
-                            <p class="font-semibold whitespace-nowrap text-ink-900 tabular-nums" data-stock-balance><span class="sr-only">Saldo </span>{{ $level->balance->format() }} {{ $part->unit->abbreviation() }}</p>
-                            @include('livewire.stock.partials.stock-badge', ['part' => $part, 'level' => $level, 'below' => $below])
-                        </div>
-                    </div>
-                    <dl class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500">
-                        <div class="flex gap-1"><dt>Mínimo</dt><dd class="font-medium text-ink-700 tabular-nums">{{ $part->formattedMinimumStock() }}</dd></div>
-                        @if ($canManage)
-                            <div class="flex gap-1"><dt>Custo médio</dt><dd class="font-medium text-ink-700 tabular-nums">{{ $level->averageCost->format() }}</dd></div>
-                        @endif
-                    </dl>
-                    @if ($canManage)
-                        <div class="-mx-3 mt-2 grid grid-cols-2 gap-1">
-                            @include('livewire.stock.partials.stock-actions', ['part' => $part, 'size' => 'py-2.5'])
-                        </div>
-                    @endif
-                </li>
-            @endforeach
-        </ul>
-
-        <div class="card hidden overflow-x-auto sm:block">
-            <table class="w-full text-left text-sm">
-                <thead class="border-b border-ink-200/70 bg-ink-50 text-xs font-semibold tracking-wide text-ink-500 uppercase">
-                    <tr>
-                        <th scope="col" class="px-5 py-3">Peça</th>
-                        <th scope="col" class="px-5 py-3 text-right">Saldo</th>
-                        <th scope="col" class="px-5 py-3 text-right">Mínimo</th>
-                        @if ($canManage)
-                            <th scope="col" class="hidden px-5 py-3 text-right md:table-cell">Custo médio</th>
-                            <th scope="col" class="px-5 py-3"><span class="sr-only">Ações</span></th>
-                        @endif
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-ink-200/70">
-                    @foreach ($parts as $part)
-                        @php($level = $part->stockLevel())
-                        @php($below = $part->isBelowMinimum($level))
-                        <tr wire:key="stock-{{ $part->id }}">
-                            <td class="px-5 py-3.5">
-                                <span class="rounded-lg border border-ink-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-ink-800">{{ $part->sku }}</span>
-                                <p class="mt-1 font-semibold text-ink-900">{{ $part->name }}</p>
-                            </td>
-                            <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                <span class="font-semibold text-ink-900 tabular-nums">{{ $level->balance->format() }} {{ $part->unit->abbreviation() }}</span>
+        {{-- One card per part until the content area fits the whole table (56rem, measured on the container, not the
+             viewport, since the sidebar takes 16rem from 1024px up): phones, tablets and narrow laptop windows never
+             scroll sideways to reach the movements. --}}
+        <div class="@container">
+            <ul class="card divide-y divide-ink-200/70 overflow-hidden @4xl:hidden" role="list" aria-label="Saldos das peças">
+                @foreach ($parts as $part)
+                    @php($level = $part->stockLevel())
+                    @php($below = $part->isBelowMinimum($level))
+                    <li wire:key="stock-card-{{ $part->id }}" class="px-5 py-4" data-stock-card="{{ $part->sku }}">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <span class="rounded-lg border border-ink-300 bg-white inline-block max-w-full px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
+                                <p class="mt-1 font-semibold break-words text-ink-900">{{ $part->name }}</p>
+                            </div>
+                            <div class="shrink-0 text-right">
+                                <p class="font-semibold whitespace-nowrap text-ink-900 tabular-nums" data-stock-balance><span class="sr-only">Saldo </span>{{ $level->balance->format() }} {{ $part->unit->abbreviation() }}</p>
                                 @include('livewire.stock.partials.stock-badge', ['part' => $part, 'level' => $level, 'below' => $below])
-                            </td>
-                            <td class="px-5 py-3.5 text-right text-ink-600 tabular-nums">{{ $part->formattedMinimumStock() }}</td>
+                            </div>
+                        </div>
+                        <dl class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500">
+                            <div class="flex gap-1"><dt>Mínimo</dt><dd class="font-medium text-ink-700 tabular-nums">{{ $part->formattedMinimumStock() }}</dd></div>
                             @if ($canManage)
-                                <td class="hidden px-5 py-3.5 text-right text-ink-600 tabular-nums md:table-cell">{{ $level->averageCost->format() }}</td>
-                                <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    @include('livewire.stock.partials.stock-actions', ['part' => $part, 'size' => 'py-1.5'])
-                                </td>
+                                <div class="flex gap-1"><dt>Custo médio</dt><dd class="font-medium text-ink-700 tabular-nums">{{ $level->averageCost->format() }}</dd></div>
+                            @endif
+                        </dl>
+                        @if ($canManage)
+                            <div class="-mx-3 mt-2 grid grid-cols-2 gap-1">
+                                @include('livewire.stock.partials.stock-actions', ['part' => $part, 'size' => 'py-2.5'])
+                            </div>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+
+            <div class="card hidden overflow-x-auto @4xl:block" data-stock-table>
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-ink-200/70 bg-ink-50 text-xs font-semibold tracking-wide text-ink-500 uppercase">
+                        <tr>
+                            <th scope="col" class="px-5 py-3">Peça</th>
+                            <th scope="col" class="px-5 py-3 text-right">Saldo</th>
+                            <th scope="col" class="px-5 py-3 text-right">Mínimo</th>
+                            @if ($canManage)
+                                <th scope="col" class="px-5 py-3 text-right">Custo médio</th>
+                                <th scope="col" class="px-5 py-3"><span class="sr-only">Ações</span></th>
                             @endif
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="divide-y divide-ink-200/70">
+                        @foreach ($parts as $part)
+                            @php($level = $part->stockLevel())
+                            @php($below = $part->isBelowMinimum($level))
+                            <tr wire:key="stock-{{ $part->id }}">
+                                <td class="px-5 py-3.5">
+                                    <span class="rounded-lg border border-ink-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-ink-800">{{ $part->sku }}</span>
+                                    <p class="mt-1 font-semibold break-words text-ink-900">{{ $part->name }}</p>
+                                </td>
+                                <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                    <span class="font-semibold text-ink-900 tabular-nums">{{ $level->balance->format() }} {{ $part->unit->abbreviation() }}</span>
+                                    @include('livewire.stock.partials.stock-badge', ['part' => $part, 'level' => $level, 'below' => $below])
+                                </td>
+                                <td class="px-5 py-3.5 text-right text-ink-600 tabular-nums">{{ $part->formattedMinimumStock() }}</td>
+                                @if ($canManage)
+                                    <td class="px-5 py-3.5 text-right text-ink-600 tabular-nums">{{ $level->averageCost->format() }}</td>
+                                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                        @include('livewire.stock.partials.stock-actions', ['part' => $part, 'size' => 'py-1.5'])
+                                    </td>
+                                @endif
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <div class="mt-6">{{ $parts->links('pagination.torque') }}</div>
