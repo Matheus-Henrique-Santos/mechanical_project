@@ -124,10 +124,12 @@ e `php artisan schedule:work` (no Docker os dois já sobem sozinhos).
 
 ```bash
 ./dev.sh eco up       # WSL/Linux; também: ./dev.sh eco status e ./dev.sh eco down
+./dev.sh eco up obs   # idem, com o painel de métricas (Prometheus + Grafana)
 ```
 
 ```powershell
 .\dev.ps1 Eco        # Windows (PowerShell 5.1 ou 7); também: .\dev.ps1 Eco Status e .\dev.ps1 Eco Down
+.\dev.ps1 Eco -Obs   # idem, com o painel de métricas (Prometheus + Grafana)
 ```
 
 O script procura os serviços em pastas irmãs (`../agenda-api`, `../notifica-api`, `../doc-forge`, ou na pasta de `ECO_DIR`) e clona do GitHub a que faltar; sobe cada um pelo próprio `compose.yaml`, coloca os três na rede Docker `eco` com os apelidos que o `compose.eco.yaml` usa, cadastra na agenda-api o webhook de cancelamento (o segredo `whsec_…` vai para o `.env`) e no notifica-api o template do lembrete de revisão, e sobe o Torque por cima. Rodar de novo não duplica o webhook nem troca o segredo. No WSL precisa de `git` e `jq` (`sudo apt install git jq`); no Windows, só do `git` (`winget install Git.Git`) para clonar o que faltar — `$env:ECO_DIR` aponta outra pasta. Os dois scripts fazem o mesmo e usam o mesmo `.env`.
@@ -138,7 +140,9 @@ O script procura os serviços em pastas irmãs (`../agenda-api`, `../notifica-ap
 | notifica-api | <http://localhost:8090/docs> (e-mails em <http://localhost:8095>) | `nt_dev_matheus_123` |
 | doc-forge | <http://localhost:8100/docs> | `df_dev_matheus_123` |
 
-O job **Ecosystem e2e** do CI usa o mesmo `./dev.sh eco up` (com o código-fonte dos três serviços), confere que rodar de novo não muda nada, roda o `dev.ps1 Eco` com o segredo apagado do `.env` (ele troca o webhook e o Torque passa a usar o novo) e roda os fluxos principais e mais três provas com Playwright: a reserva de box feita na tela é confirmada na agenda-api, um horário ocupado direto na agenda é recusado aqui e o cancelamento feito lá some daqui pelo webhook assinado; o PDF do orçamento vem do doc-forge (sem fallback para o dompdf); e o lembrete de revisão chega ao Mailpit do notifica-api.
+**Painel de métricas (opcional):** `./dev.sh eco up obs` (Windows: `.\dev.ps1 Eco -Obs`) sobe também um Prometheus, que lê o `/metrics` de cada serviço dentro da rede `eco` (a porta 9464 deles não é publicada no PC), e um Grafana com o painel **Torque · ecossistema** já provisionado: serviços no ar, requisições por minuto e latência p95 da API (o primeiro pedido de cada tipo já aparece) (sem o `/health` do Docker), erros por minuto, filas e o que o Torque pediu (reservas de box, PDFs, envios). Use o Torque e veja os três serviços trabalhando em <http://localhost:3300/d/torque-eco> e os alvos em <http://localhost:9090/targets>. O Grafana abre sem login, só para ler (o login Matheus / 123 serve para explorar consultas). Os dois escutam só em 127.0.0.1; se 3300 ou 9090 já estiverem em uso no seu PC, troque `GRAFANA_PORT` ou `PROMETHEUS_PORT` no `.env`. Guardam 2 dias de dados e saem com `./dev.sh eco down` (`.\dev.ps1 Eco Down`); sem `obs`, nada muda. O painel é o arquivo `docker/obs/grafana/dashboards/ecossistema.json`: para mudá-lo, edite o JSON, e o Grafana recarrega sozinho em alguns segundos (a tela não salva mudanças).
+
+O job **Ecosystem e2e** do CI usa o mesmo `./dev.sh eco up obs` (com o código-fonte dos três serviços), confere que rodar de novo não muda nada, roda o `dev.ps1 Eco` com o segredo apagado do `.env` (ele troca o webhook e o Torque passa a usar o novo) e roda os fluxos principais e mais três provas com Playwright: a reserva de box feita na tela é confirmada na agenda-api, um horário ocupado direto na agenda é recusado aqui e o cancelamento feito lá some daqui pelo webhook assinado; o PDF do orçamento vem do doc-forge (sem fallback para o dompdf); e o lembrete de revisão chega ao Mailpit do notifica-api. Depois dos fluxos ele confere no Prometheus os 4 alvos no ar e o tráfego dos três serviços, valida cada consulta do painel, abre o painel como visitante (e confirma que ele não consegue alterá-lo) e tira um print.
 
 **Rastreio de ponta a ponta:** cada requisição continua o [`traceparent`](https://www.w3.org/TR/trace-context/) recebido (ou começa um rastreio), cada comando do artisan abre o seu, e o job leva o rastreio de quem o enfileirou. O `trace_id` e o `span_id` saem em toda linha de log (JSON no Docker, em `extra`) e o job do lembrete manda o `traceparent` ao notifica-api, que continua o mesmo rastreio até o envio. Para seguir um lembrete: `docker compose logs queue | grep 'Lembrete entregue'` mostra o `trace_id`, e o mesmo `grep` nos logs do notifica-api mostra o pedido e o envio. O CI confere que os dois lados têm o mesmo `trace_id`.
 

@@ -374,11 +374,12 @@ jobs:
 
       # Same script a developer runs on the PC: it finds the services in ECO_DIR (cloning
       # what is missing), joins them to the "eco" network, registers the agenda webhook and
-      # the reminder template, and starts Torque with the real drivers.
-      - name: Start the ecosystem with ./dev.sh eco up
+      # the reminder template, and starts Torque with the real drivers. "obs" adds Prometheus
+      # and Grafana; the later plain "eco up" leaves them running (checked after the flows).
+      - name: Start the ecosystem with ./dev.sh eco up obs
         env:
           ECO_DIR: .eco
-        run: ./dev.sh eco up
+        run: ./dev.sh eco up obs
 
       - name: Running it again changes nothing
         env:
@@ -429,6 +430,98 @@ jobs:
           ./dev.sh validate eco | tee validate.txt
           grep -q 'Validação: 12/12 fluxos ok' validate.txt
 
+      # The flows above went through the three services: Prometheus scraped them all and the
+      # provisioned dashboard answers a visitor, who cannot change it.
+      - name: Prometheus scrapes the services and Grafana shows the dashboard (obs profile)
+        run: |
+          set -euo pipefail
+          prom=http://127.0.0.1:9090 grafana=http://127.0.0.1:3300
+          query() { curl -fsS "$prom/api/v1/query" --data-urlencode "query=$1" | jq -r '.data.result[0].value[1] // "0"'; }
+          for _ in $(seq 1 30); do
+            [ "$(query 'count(up == 1)')" = 4 ] && break
+            sleep 2
+          done
+          curl -fsS "$prom/api/v1/targets" | jq -r '.data.activeTargets[] | "\(.labels.job) \(.health) \(.lastError)"'
+          test "$(query 'count(up == 1)')" = 4
+          # Traffic of the flows, one series per service. The last flow (the PDF) may end seconds
+          # before this step: wait up to 30 s for the next scrape (every 5 s) to bring it.
+          for expr in 'sum(agenda_bookings_total)' 'sum(docforge_http_request_duration_seconds_count{route=~"/v1/.+"})' \
+            'max(notifica_queue_scrape_ok)'; do
+            for _ in $(seq 1 15); do
+              value=$(query "$expr")
+              [ "$value" != 0 ] && break
+              sleep 2
+            done
+            echo "$expr = $value"
+            [ "$value" != 0 ] || { echo "no traffic seen: $expr"; exit 1; }
+          done
+          curl -fsS "$prom/api/v1/query" --data-urlencode 'query=notifica_send_attempts_total > 0' \
+            | jq -r '.data.result[] | "notifica \(.metric.channel) \(.metric.result) \(.value[1])"'
+          # Every query of the dashboard is valid PromQL and has data from the flows. The flows
+          # end minutes before this step, so the 1m/5m windows of the panels are widened to 15m
+          # (the dashboard's default range); only the "> 0" ones may be empty.
+          jq -r '.panels[].targets[].expr' docker/obs/grafana/dashboards/ecossistema.json | while read -r expr; do
+            answer=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$expr")
+            echo "$answer" | jq -e '.status == "success"' > /dev/null || { echo "invalid query: $expr"; exit 1; }
+            wide=$(printf '%s' "$expr" | sed -E 's/\[[15]m\]/[15m]/g; s/offset [15]m/offset 15m/g')
+            # Traffic and latency of agenda-api and doc-forge must be above zero, not just present:
+            # the flows made those requests (a series born at its first request must count).
+            positive=no
+            case "$expr" in *'5..'*) ;; *agenda_http_request*|*docforge_http_request*) positive=yes ;; esac
+            # A series born in the last flow has one sample: rate() needs a second scrape (5s).
+            for _ in $(seq 1 15); do
+              answer=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$wide")
+              series=$(echo "$answer" | jq '.data.result | length')
+              value=$(echo "$answer" | jq -r '.data.result[0].value[1] // "0"')
+              case "$expr" in *'> 0') break ;; esac
+              if [ "$series" -gt 0 ] && { [ "$positive" = no ] || awk -v v="$value" 'BEGIN { exit !(v + 0 > 0) }'; }; then break; fi
+              sleep 2
+            done
+            echo "$series series (first = $value): $wide"
+            if [ "$positive" = yes ] && ! awk -v v="$value" 'BEGIN { exit !(v + 0 > 0) }'; then
+              echo "zero or NaN after the flows: $wide"; exit 1
+            fi
+            case "$expr" in *'> 0') ;; *) [ "$series" -gt 0 ] || {
+              echo "no data: $wide"
+              for job in agenda-api notifica-api doc-forge; do
+                echo "$job scrapes ok in the last 15m: $(query "sum_over_time(up{job=\"$job\"}[15m])") of $(query "count_over_time(up{job=\"$job\"}[15m])")"
+              done
+              curl -fsS "$prom/api/v1/query" --data-urlencode 'query=count_over_time(docforge_http_request_duration_seconds_count[15m])' \
+                | jq -r '.data.result[] | "samples \(.value[1]): \(.metric | del(.__name__) | tostring)"'
+              exit 1; } ;; esac
+          done
+          echo "Grafana:"
+          curl -fsS "$grafana/api/health" | jq -e '.database == "ok"'
+          curl -fsS "$grafana/api/dashboards/uid/torque-eco" | jq -e '.dashboard.title == "Torque · ecossistema"'
+          curl -fsS -u Matheus:123 "$grafana/api/datasources/uid/prometheus/health" | jq -e '.status == "OK"'
+          curl -fsS -u Matheus:123 "$grafana/api/user" | jq -e '.login | ascii_downcase == "matheus"'
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$grafana/api/dashboards/db" \
+            -H 'Content-Type: application/json' -d '{"dashboard":{"title":"anon"},"overwrite":true}')
+          echo "anonymous write: $status"
+          [ "$status" = 401 ] || [ "$status" = 403 ]
+          # Only on 127.0.0.1.
+          docker compose -f compose.yaml -f compose.eco.yaml --profile obs port grafana 3000 | grep -q '^127\.0\.0\.1:'
+          docker compose -f compose.yaml -f compose.eco.yaml --profile obs port prometheus 9090 | grep -q '^127\.0\.0\.1:'
+
+      - name: Screenshot of the dashboard into the log (base64)
+        working-directory: e2e
+        run: |
+          node --input-type=module -e "
+            import { chromium } from '@playwright/test';
+            const browser = await chromium.launch();
+            // The whole dashboard in the viewport: a full-page capture leaves the charts' canvas blank.
+            const page = await browser.newPage({ viewport: { width: 1440, height: 1300 }, deviceScaleFactor: 2 });
+            await page.goto('http://127.0.0.1:3300/d/torque-eco?orgId=1&from=now-15m&to=now&kiosk');
+            await page.getByText('Serviços no ar').waitFor();
+            await page.locator('.u-over').nth(4).waitFor();
+            await page.waitForTimeout(3000);
+            await page.screenshot({ path: 'painel-eco.png' });
+            await browser.close();
+          "
+          echo "----- BEGIN OBS SCREENSHOT -----"
+          base64 -w 76 painel-eco.png
+          echo "----- END OBS SCREENSHOT -----"
+
       # The reminder sent above (reminders:send → queued job → notifica-api → worker → Mailpit)
       # is one trace: Torque's JSON log and notifica-api's show the same trace_id.
       - name: One trace_id from Torque to the notifica-api worker
@@ -461,7 +554,7 @@ jobs:
         if: failure()
         run: |
           ./dev.sh eco status || true
-          docker compose -f compose.yaml -f compose.eco.yaml logs --no-color --tail 200
+          docker compose -f compose.yaml -f compose.eco.yaml --profile obs logs --no-color --tail 200
           for service in agenda-api notifica-api doc-forge; do
             docker compose -f ".eco/$service/compose.yaml" logs --no-color --tail 100 api
           done
