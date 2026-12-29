@@ -500,8 +500,12 @@ jobs:
           echo "anonymous write: $status"
           [ "$status" = 401 ] || [ "$status" = 403 ]
           # Only on 127.0.0.1.
-          docker compose -f compose.yaml -f compose.eco.yaml --profile obs port grafana 3000 | grep -q '^127\.0\.0\.1:'
-          docker compose -f compose.yaml -f compose.eco.yaml --profile obs port prometheus 9090 | grep -q '^127\.0\.0\.1:'
+          # Captured, not piped into grep -q: with pipefail, grep leaving early sends SIGPIPE to compose.
+          for target in 'grafana 3000' 'prometheus 9090'; do
+            published=$(docker compose -f compose.yaml -f compose.eco.yaml --profile obs port $target)
+            echo "$target -> $published"
+            case "$published" in 127.0.0.1:*) ;; *) exit 1 ;; esac
+          done
 
       - name: Screenshot of the dashboard into the log (base64)
         working-directory: e2e
