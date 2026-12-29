@@ -444,14 +444,18 @@ jobs:
           curl -fsS "$prom/api/v1/targets" | jq -r '.data.activeTargets[] | "\(.labels.job) \(.health) \(.lastError)"'
           test "$(query 'count(up == 1)')" = 4
           # Traffic of the flows, one series per service.
-          test "$(query 'sum(agenda_bookings_total)')" != 0
-          test "$(query 'sum(docforge_http_request_duration_seconds_count{route=~"/v1/.+"})')" != 0
-          test "$(query 'sum(notifica_send_attempts_total{result="sent"})')" != 0
+          for expr in 'sum(agenda_bookings_total)' 'sum(docforge_http_request_duration_seconds_count{route=~"/v1/.+"})' \
+            'sum(notifica_send_attempts_total{result="sent"})'; do
+            value=$(query "$expr")
+            echo "$expr = $value"
+            [ "$value" != 0 ] || { echo "no traffic seen: $expr"; exit 1; }
+          done
           # Every query of the dashboard is valid PromQL.
           jq -r '.panels[].targets[].expr' docker/obs/grafana/dashboards/ecossistema.json | while read -r expr; do
             curl -fsS "$prom/api/v1/query" --data-urlencode "query=$expr" | jq -e '.status == "success"' > /dev/null \
               || { echo "invalid query: $expr"; exit 1; }
           done
+          echo "Grafana:"
           curl -fsS "$grafana/api/health" | jq -e '.database == "ok"'
           curl -fsS "$grafana/api/dashboards/uid/torque-eco" | jq -e '.dashboard.title == "Torque · ecossistema"'
           curl -fsS -u Matheus:123 "$grafana/api/datasources/uid/prometheus/health" | jq -e '.status == "OK"'
