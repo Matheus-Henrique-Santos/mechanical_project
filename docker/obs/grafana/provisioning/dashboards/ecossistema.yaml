@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: ecossistema
+    folder: Torque
+    type: file
+    # The file is the source: a change made in the screen does not survive a restart.
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards

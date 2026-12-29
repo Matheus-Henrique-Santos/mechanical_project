@@ -4,6 +4,10 @@
 # registers the agenda webhook (secret saved to .env) and the reminder template, then
 # runs "docker compose -f compose.yaml -f compose.eco.yaml up". The CI job uses it too.
 #
+# "./dev.sh eco up obs" (or ".\dev.ps1 Eco -Obs") also starts the "obs" profile below:
+# Prometheus scrapes each service's /metrics inside the eco network and Grafana shows the
+# provisioned dashboard. Both listen on 127.0.0.1 only; without the profile nothing changes.
+#
 # The keys below are the public development keys each service prints on "./dev.sh";
 # they are refused by the services in production.
 
@@ -41,7 +45,57 @@ services:
       <<: *eco-env
     networks: [default, eco]
 
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [obs]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./docker/obs/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    networks: [eco]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.2
+    profiles: [obs]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      # Development login, like the app's. A visitor only reads; editing asks for it.
+      GF_SECURITY_ADMIN_USER: Matheus
+      GF_SECURITY_ADMIN_PASSWORD: "123"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/ecossistema.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./docker/obs/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/obs/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3300}:3000"
+    networks: [eco]
+    restart: unless-stopped
+
 networks:
   eco:
     name: eco
     external: true
+
+volumes:
+  prometheus-data:
+  grafana-data:

@@ -6,6 +6,7 @@
 #   .\dev.ps1 -Acao Logs      acompanha os logs (ex.: -Acao Logs -Servico queue)
 #   .\dev.ps1 -Acao Status    mostra os containers e se o app responde
 #   .\dev.ps1 Eco [Up|Down|Status]  Torque ligado a agenda-api, notifica-api e doc-forge
+#   .\dev.ps1 Eco -Obs        idem, com Prometheus (127.0.0.1:9090) e o painel no Grafana (127.0.0.1:3300)
 #       (procura ..\agenda-api, ..\notifica-api e ..\doc-forge, ou $env:ECO_DIR; clona o que faltar)
 #   .\dev.ps1 Validate [Eco]  sobe se preciso e roda os fluxos e2e (prints e relatorio em validacao\)
 #   .\dev.ps1 Validate Video  idem, gravando um video por fluxo para assistir depois (com Eco: Validate Eco -Video)
@@ -25,7 +26,9 @@ param(
     [string] $SubAcao,
     [string] $Servico,
     [switch] $Sim,
-    [switch] $Video
+    [switch] $Video,
+    # Eco Up: sobe tambem o Prometheus e o Grafana (perfil obs do compose.eco.yaml).
+    [switch] $Obs
 )
 
 # Este arquivo fica so em ASCII (o 5.1 le script UTF-8 sem BOM como ANSI e quebra acentos e
@@ -254,7 +257,7 @@ function Register-EcoIntegration {
     }
 }
 
-function Start-Eco {
+function Start-Eco([bool] $WithObs = $false) {
     if (-not (Invoke-Sondagem { docker network inspect eco }).Ok) {
         docker network create eco | Out-Null
         if ($LASTEXITCODE -ne 0) { Fail 'Nao consegui criar a rede Docker "eco".' }
@@ -280,11 +283,31 @@ function Start-Eco {
 
     Register-EcoIntegration
 
-    Write-Host 'Subindo o Torque com os drivers dos servicos...'
-    docker compose -f compose.yaml -f compose.eco.yaml up -d --build --wait --wait-timeout 600
+    $profileArgs = @()
+    if ($WithObs) {
+        $profileArgs = @('--profile', 'obs')
+        Write-Host 'Subindo o Torque com os drivers dos servicos, o Prometheus e o Grafana...'
+    } else {
+        Write-Host 'Subindo o Torque com os drivers dos servicos...'
+    }
+    docker compose -f compose.yaml -f compose.eco.yaml @profileArgs up -d --build --wait --wait-timeout 600
     if ($LASTEXITCODE -ne 0) {
         docker compose -f compose.yaml -f compose.eco.yaml logs --tail=80 app
         Fail 'O Torque nao ficou saudavel. Veja os logs acima.'
+    }
+    $grafana = "http://localhost:$(Resolve-Port 'GRAFANA_PORT' '3300')"
+    $prometheus = "http://localhost:$(Resolve-Port 'PROMETHEUS_PORT' '9090')"
+    if ($WithObs) {
+        $answered = $false
+        for ($i = 0; $i -lt 60 -and -not $answered; $i++) {
+            try {
+                Invoke-WebRequest -Uri "$grafana/api/health" -UseBasicParsing -TimeoutSec 5 | Out-Null
+                $answered = $true
+            } catch {
+                Start-Sleep -Seconds 2
+            }
+        }
+        if (-not $answered) { Fail "O Grafana nao respondeu em $grafana. Veja: docker compose -f compose.yaml -f compose.eco.yaml logs grafana" }
     }
     for ($i = 0; $i -lt 60; $i++) {
         if (Test-AppAnswer) {
@@ -294,6 +317,10 @@ function Start-Eco {
             Write-Host '  notifica-api  http://localhost:8090/docs    chave nt_dev_matheus_123   e-mails: http://localhost:8095'
             Write-Host '  doc-forge     http://localhost:8100/docs    chave df_dev_matheus_123'
             Write-Host "  E-mails do proprio Torque: http://localhost:$MailPort"
+            if ($WithObs) {
+                Write-Host "  Painel (Grafana)  $grafana   so leitura; editar: login Matheus / 123"
+                Write-Host "  Prometheus        $prometheus/targets"
+            }
             Write-Host 'Parar tudo: .\dev.ps1 Eco Down'
             return
         }
@@ -304,7 +331,7 @@ function Start-Eco {
 }
 
 function Stop-Eco {
-    Invoke-TorqueEcoCompose @('down')
+    Invoke-TorqueEcoCompose @('--profile', 'obs', 'down')
     foreach ($service in $EcoServices.Keys) {
         $found = Find-EcoService $service (Get-EcoBase)
         if ($found.Status -eq 'Found') { Invoke-ServiceCompose (Join-Path $found.Dir 'compose.yaml') @('down') }
@@ -329,7 +356,7 @@ function Show-EcoStatus {
             $ok = $false
         }
     }
-    Invoke-TorqueEcoCompose @('ps') | Out-Host
+    Invoke-TorqueEcoCompose @('--profile', 'obs', 'ps') | Out-Host
     if (Test-AppAnswer) {
         Write-Host "Torque respondendo em $Url" -ForegroundColor Green
     } else {
@@ -420,10 +447,10 @@ switch ($Acao) {
     }
     'Eco' {
         switch ($SubAcao) {
-            { -not $_ -or $_ -eq 'Up' } { Start-Eco }
+            { -not $_ -or $_ -eq 'Up' } { Start-Eco ([bool] $Obs) }
             'Down' { Stop-Eco }
             'Status' { if (-not (Show-EcoStatus)) { exit 1 } }
-            default { Fail 'Use: .\dev.ps1 Eco [Up|Down|Status]' }
+            default { Fail 'Use: .\dev.ps1 Eco [Up|Down|Status] [-Obs]' }
         }
     }
     'Validate' {

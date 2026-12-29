@@ -374,11 +374,12 @@ jobs:
 
       # Same script a developer runs on the PC: it finds the services in ECO_DIR (cloning
       # what is missing), joins them to the "eco" network, registers the agenda webhook and
-      # the reminder template, and starts Torque with the real drivers.
-      - name: Start the ecosystem with ./dev.sh eco up
+      # the reminder template, and starts Torque with the real drivers. "obs" adds Prometheus
+      # and Grafana; the later plain "eco up" leaves them running (checked after the flows).
+      - name: Start the ecosystem with ./dev.sh eco up obs
         env:
           ECO_DIR: .eco
-        run: ./dev.sh eco up
+        run: ./dev.sh eco up obs
 
       - name: Running it again changes nothing
         env:
@@ -429,6 +430,57 @@ jobs:
           ./dev.sh validate eco | tee validate.txt
           grep -q 'Validação: 12/12 fluxos ok' validate.txt
 
+      # The flows above went through the three services: Prometheus scraped them all and the
+      # provisioned dashboard answers a visitor, who cannot change it.
+      - name: Prometheus scrapes the services and Grafana shows the dashboard (obs profile)
+        run: |
+          set -euo pipefail
+          prom=http://127.0.0.1:9090 grafana=http://127.0.0.1:3300
+          query() { curl -fsS "$prom/api/v1/query" --data-urlencode "query=$1" | jq -r '.data.result[0].value[1] // "0"'; }
+          for _ in $(seq 1 30); do
+            [ "$(query 'count(up == 1)')" = 4 ] && break
+            sleep 2
+          done
+          curl -fsS "$prom/api/v1/targets" | jq -r '.data.activeTargets[] | "\(.labels.job) \(.health) \(.lastError)"'
+          test "$(query 'count(up == 1)')" = 4
+          # Traffic of the flows, one series per service.
+          test "$(query 'sum(agenda_bookings_total)')" != 0
+          test "$(query 'sum(docforge_http_request_duration_seconds_count{route=~"/v1/.+"})')" != 0
+          test "$(query 'sum(notifica_send_attempts_total{result="sent"})')" != 0
+          # Every query of the dashboard is valid PromQL.
+          jq -r '.panels[].targets[].expr' docker/obs/grafana/dashboards/ecossistema.json | while read -r expr; do
+            curl -fsS "$prom/api/v1/query" --data-urlencode "query=$expr" | jq -e '.status == "success"' > /dev/null \
+              || { echo "invalid query: $expr"; exit 1; }
+          done
+          curl -fsS "$grafana/api/health" | jq -e '.database == "ok"'
+          curl -fsS "$grafana/api/dashboards/uid/torque-eco" | jq -e '.dashboard.title == "Torque · ecossistema"'
+          curl -fsS -u Matheus:123 "$grafana/api/datasources/uid/prometheus/health" | jq -e '.status == "OK"'
+          curl -fsS -u Matheus:123 "$grafana/api/user" | jq -e '.login == "Matheus"'
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$grafana/api/dashboards/db" \
+            -H 'Content-Type: application/json' -d '{"dashboard":{"title":"anon"},"overwrite":true}')
+          echo "anonymous write: $status"
+          [ "$status" = 401 ] || [ "$status" = 403 ]
+          # Only on 127.0.0.1.
+          docker compose -f compose.yaml -f compose.eco.yaml --profile obs port grafana 3000 | grep -q '^127\.0\.0\.1:'
+          docker compose -f compose.yaml -f compose.eco.yaml --profile obs port prometheus 9090 | grep -q '^127\.0\.0\.1:'
+
+      - name: Screenshot of the dashboard into the log (base64)
+        working-directory: e2e
+        run: |
+          node --input-type=module -e "
+            import { chromium } from '@playwright/test';
+            const browser = await chromium.launch();
+            const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+            await page.goto('http://127.0.0.1:3300/d/torque-eco?orgId=1&from=now-15m&to=now&kiosk');
+            await page.getByText('Serviços no ar').waitFor();
+            await page.waitForTimeout(4000);
+            await page.screenshot({ path: 'painel-eco.png', fullPage: true });
+            await browser.close();
+          "
+          echo "----- BEGIN OBS SCREENSHOT -----"
+          base64 -w 76 painel-eco.png
+          echo "----- END OBS SCREENSHOT -----"
+
       # The reminder sent above (reminders:send → queued job → notifica-api → worker → Mailpit)
       # is one trace: Torque's JSON log and notifica-api's show the same trace_id.
       - name: One trace_id from Torque to the notifica-api worker
@@ -461,7 +513,7 @@ jobs:
         if: failure()
         run: |
           ./dev.sh eco status || true
-          docker compose -f compose.yaml -f compose.eco.yaml logs --no-color --tail 200
+          docker compose -f compose.yaml -f compose.eco.yaml --profile obs logs --no-color --tail 200
           for service in agenda-api notifica-api doc-forge; do
             docker compose -f ".eco/$service/compose.yaml" logs --no-color --tail 100 api
           done

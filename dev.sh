@@ -6,6 +6,7 @@
 #   ./dev.sh logs       acompanha os logs (ex.: ./dev.sh logs queue)
 #   ./dev.sh status     mostra os containers e se o app responde
 #   ./dev.sh eco up|down|status   Torque ligado aos serviços agenda-api, notifica-api e doc-forge
+#   ./dev.sh eco up obs  idem, com Prometheus (127.0.0.1:9090) e o painel no Grafana (127.0.0.1:3300)
 #   ./dev.sh validate [eco] [video]   sobe se preciso e roda os fluxos e2e (prints e relatório em
 #                       validacao/); com video, grava um vídeo por fluxo para assistir depois
 # Pré-requisito: Docker com o plugin Compose v2 (Docker Desktop com WSL2 ou Docker Engine).
@@ -20,7 +21,7 @@ cd "$(dirname "$0")"
 fail() { echo "ERRO: $*" >&2; exit 1; }
 
 usage() {
-    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 ACTION="${1:-up}"
@@ -185,7 +186,14 @@ eco_register() {
         > /dev/null
 }
 
+# Prometheus e Grafana do perfil obs (compose.eco.yaml), só em 127.0.0.1.
+obs_port() {
+    local value="${!1:-$(env_file_value "$1")}"
+    echo "${value:-$2}"
+}
+
 eco_up() {
+    local obs="${1:-}"
     command -v jq > /dev/null 2>&1 || fail "jq não encontrado (o modo eco lê as respostas JSON dos serviços). Instale com 'sudo apt install jq'."
     local service dir container pids=() failed=0
     docker network inspect eco > /dev/null 2>&1 || docker network create eco > /dev/null
@@ -210,8 +218,24 @@ eco_up() {
 
     eco_register
 
-    echo "Subindo o Torque com os drivers dos serviços..."
-    "${ECO_COMPOSE[@]}" up -d --build --wait --wait-timeout 600
+    local -a profile=()
+    if [ -n "$obs" ]; then
+        profile=(--profile obs)
+        echo "Subindo o Torque com os drivers dos serviços, o Prometheus e o Grafana..."
+    else
+        echo "Subindo o Torque com os drivers dos serviços..."
+    fi
+    "${ECO_COMPOSE[@]}" ${profile[@]+"${profile[@]}"} up -d --build --wait --wait-timeout 600
+    if [ -n "$obs" ]; then
+        local grafana prometheus
+        grafana="http://localhost:$(obs_port GRAFANA_PORT 3300)"
+        prometheus="http://localhost:$(obs_port PROMETHEUS_PORT 9090)"
+        for _ in $(seq 1 60); do
+            curl -fsS "$grafana/api/health" > /dev/null 2>&1 && break
+            sleep 2
+        done
+        curl -fsS "$grafana/api/health" > /dev/null 2>&1 || fail "O Grafana não respondeu em $grafana. Veja: docker compose -f compose.yaml -f compose.eco.yaml logs grafana"
+    fi
     for _ in $(seq 1 60); do
         if app_answers; then
             echo
@@ -220,6 +244,10 @@ eco_up() {
             echo "  notifica-api  http://localhost:8090/docs    chave nt_dev_matheus_123   e-mails: http://localhost:8095"
             echo "  doc-forge     http://localhost:8100/docs    chave df_dev_matheus_123"
             echo "  E-mails do próprio Torque: http://localhost:$MAILPIT_PORT"
+            if [ -n "$obs" ]; then
+                echo "  Painel (Grafana)  $grafana   só leitura; editar: login Matheus / 123"
+                echo "  Prometheus        $prometheus/targets"
+            fi
             echo "Parar tudo: ./dev.sh eco down"
             return 0
         fi
@@ -231,7 +259,7 @@ eco_up() {
 
 eco_down() {
     local service dir
-    torque_eco_compose down
+    torque_eco_compose --profile obs down
     for service in $ECO_SERVICES; do
         dir=$(eco_dir "$service")
         [ -f "$dir/compose.yaml" ] && service_compose "$dir/compose.yaml" down
@@ -251,7 +279,7 @@ eco_status() {
             ok=1
         fi
     done
-    torque_eco_compose ps
+    torque_eco_compose --profile obs ps
     if app_answers; then echo "Torque respondendo em $URL"; else echo "Torque não está respondendo em $URL"; ok=1; fi
     return "$ok"
 }
@@ -303,11 +331,11 @@ case "$ACTION" in
         docker compose logs -f --tail=100 "$@"
         ;;
     eco)
-        case "${1:-up}" in
-            up) eco_up ;;
-            down) eco_down ;;
-            status) eco_status ;;
-            *) fail "Use: ./dev.sh eco up|down|status" ;;
+        case "${1:-up} ${2:-}" in
+            "up "| "up obs" | "obs ") eco_up "$([ "${1:-}" = obs ] || [ "${2:-}" = obs ] && echo obs)" ;;
+            "down ") eco_down ;;
+            "status ") eco_status ;;
+            *) fail "Use: ./dev.sh eco up [obs]|down|status" ;;
         esac
         ;;
     status)
