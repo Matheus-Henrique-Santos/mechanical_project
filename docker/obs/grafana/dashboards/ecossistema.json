@@ -13,7 +13,7 @@
   "schemaVersion": 39,
   "version": 2,
   "time": {
-    "from": "now-30m",
+    "from": "now-15m",
     "to": "now"
   },
   "timepicker": {},
@@ -88,7 +88,8 @@
           },
           "color": {
             "mode": "thresholds"
-          }
+          },
+          "noValue": "Sem dados"
         },
         "overrides": []
       },
@@ -114,8 +115,8 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Requisições por segundo",
-      "description": "Pedidos à API /v1 de agenda-api e doc-forge (sem o /health do Docker) e tentativas de envio do notifica-api (e-mail/WhatsApp).",
+      "title": "Requisições por minuto",
+      "description": "Pedidos à API /v1 de agenda-api e doc-forge (sem o /health do Docker) e tentativas de envio do notifica-api (e-mail/WhatsApp), a cada minuto. O primeiro pedido de cada tipo já conta.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -132,7 +133,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(agenda_http_request_duration_seconds_count{route=~\"/v1/.+\"}[1m]))",
+          "expr": "sum(((increase(agenda_http_request_duration_seconds_count{route=~\"/v1/.+\"}[1m]) and agenda_http_request_duration_seconds_count{route=~\"/v1/.+\"} offset 1m) or (agenda_http_request_duration_seconds_count{route=~\"/v1/.+\"} unless agenda_http_request_duration_seconds_count{route=~\"/v1/.+\"} offset 1m)))",
           "legendFormat": "agenda-api",
           "refId": "A",
           "range": true
@@ -142,7 +143,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(docforge_http_request_duration_seconds_count{route=~\"/v1/.+\"}[1m]))",
+          "expr": "sum(((increase(docforge_http_request_duration_seconds_count{route=~\"/v1/.+\"}[1m]) and docforge_http_request_duration_seconds_count{route=~\"/v1/.+\"} offset 1m) or (docforge_http_request_duration_seconds_count{route=~\"/v1/.+\"} unless docforge_http_request_duration_seconds_count{route=~\"/v1/.+\"} offset 1m)))",
           "legendFormat": "doc-forge",
           "refId": "B",
           "range": true
@@ -152,7 +153,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(notifica_send_attempts_total[1m]))",
+          "expr": "sum(increase(notifica_send_attempts_total[1m]))",
           "legendFormat": "notifica-api (envios)",
           "refId": "C",
           "range": true
@@ -160,7 +161,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "reqpm",
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
@@ -171,7 +172,8 @@
               "mode": "none",
               "group": "A"
             }
-          }
+          },
+          "noValue": "Sem dados"
         },
         "overrides": []
       },
@@ -186,13 +188,14 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "1m"
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "Latência p95",
-      "description": "95% dos pedidos à API /v1 responderam abaixo disto (o PDF do doc-forge inclui o render no Chromium). No notifica-api, o tempo do provedor (SMTP) por envio. Sem pedidos no intervalo, a linha some.",
+      "description": "Estimativa (pelos intervalos do histograma, nos últimos 5 min) do tempo abaixo do qual responderam 95% dos pedidos à API /v1 (o PDF do doc-forge inclui o render no Chromium). No notifica-api, o tempo do provedor (SMTP) por envio. Com pouco tráfego a linha fica no limite do intervalo; sem pedidos em 5 min, ela some.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -209,7 +212,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(agenda_http_request_duration_seconds_bucket{route=~\"/v1/.+\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (((increase(agenda_http_request_duration_seconds_bucket{route=~\"/v1/.+\"}[5m]) and agenda_http_request_duration_seconds_bucket{route=~\"/v1/.+\"} offset 5m) or (agenda_http_request_duration_seconds_bucket{route=~\"/v1/.+\"} unless agenda_http_request_duration_seconds_bucket{route=~\"/v1/.+\"} offset 5m))))",
           "legendFormat": "agenda-api",
           "refId": "A",
           "range": true
@@ -219,7 +222,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(docforge_http_request_duration_seconds_bucket{route=~\"/v1/.+\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (((increase(docforge_http_request_duration_seconds_bucket{route=~\"/v1/.+\"}[5m]) and docforge_http_request_duration_seconds_bucket{route=~\"/v1/.+\"} offset 5m) or (docforge_http_request_duration_seconds_bucket{route=~\"/v1/.+\"} unless docforge_http_request_duration_seconds_bucket{route=~\"/v1/.+\"} offset 5m))))",
           "legendFormat": "doc-forge",
           "refId": "B",
           "range": true
@@ -248,7 +251,8 @@
               "mode": "none",
               "group": "A"
             }
-          }
+          },
+          "noValue": "Sem dados"
         },
         "overrides": []
       },
@@ -286,7 +290,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(agenda_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"}[1m])) or vector(0)",
+          "expr": "sum(((increase(agenda_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"}[1m]) and agenda_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"} offset 1m) or (agenda_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"} unless agenda_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"} offset 1m))) or vector(0)",
           "legendFormat": "agenda-api 5xx",
           "refId": "A",
           "range": true
@@ -296,7 +300,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(docforge_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"}[1m])) or vector(0)",
+          "expr": "sum(((increase(docforge_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"}[1m]) and docforge_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"} offset 1m) or (docforge_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"} unless docforge_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"} offset 1m))) or vector(0)",
           "legendFormat": "doc-forge 5xx",
           "refId": "B",
           "range": true
@@ -325,8 +329,10 @@
             "stacking": {
               "mode": "normal",
               "group": "A"
-            }
-          }
+            },
+            "axisSoftMax": 5
+          },
+          "noValue": "Sem dados"
         },
         "overrides": []
       },
@@ -341,7 +347,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "1m"
     },
     {
       "id": 5,
@@ -394,7 +401,8 @@
               "mode": "none",
               "group": "A"
             }
-          }
+          },
+          "noValue": "Sem dados"
         },
         "overrides": []
       },
@@ -588,7 +596,8 @@
               "mode": "normal",
               "group": "A"
             }
-          }
+          },
+          "noValue": "Sem dados"
         },
         "overrides": []
       },
@@ -717,7 +726,8 @@
             "renamePattern": "$1incertos$2"
           }
         }
-      ]
+      ],
+      "interval": "1m"
     }
   ]
 }

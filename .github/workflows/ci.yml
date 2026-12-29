@@ -458,15 +458,24 @@ jobs:
           jq -r '.panels[].targets[].expr' docker/obs/grafana/dashboards/ecossistema.json | while read -r expr; do
             answer=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$expr")
             echo "$answer" | jq -e '.status == "success"' > /dev/null || { echo "invalid query: $expr"; exit 1; }
-            wide=$(printf '%s' "$expr" | sed -E 's/\[[15]m\]/[15m]/g; s/offset 1m/offset 15m/g')
+            wide=$(printf '%s' "$expr" | sed -E 's/\[[15]m\]/[15m]/g; s/offset [15]m/offset 15m/g')
+            # Traffic and latency of agenda-api and doc-forge must be above zero, not just present:
+            # the flows made those requests (a series born at its first request must count).
+            positive=no
+            case "$expr" in *'5..'*) ;; *agenda_http_request*|*docforge_http_request*) positive=yes ;; esac
             # A series born in the last flow has one sample: rate() needs a second scrape (5s).
             for _ in $(seq 1 15); do
-              series=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$wide" | jq '.data.result | length')
+              answer=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$wide")
+              series=$(echo "$answer" | jq '.data.result | length')
+              value=$(echo "$answer" | jq -r '.data.result[0].value[1] // "0"')
               case "$expr" in *'> 0') break ;; esac
-              [ "$series" -gt 0 ] && break
+              if [ "$series" -gt 0 ] && { [ "$positive" = no ] || awk -v v="$value" 'BEGIN { exit !(v + 0 > 0) }'; }; then break; fi
               sleep 2
             done
-            echo "$series series: $wide"
+            echo "$series series (first = $value): $wide"
+            if [ "$positive" = yes ] && ! awk -v v="$value" 'BEGIN { exit !(v + 0 > 0) }'; then
+              echo "zero or NaN after the flows: $wide"; exit 1
+            fi
             case "$expr" in *'> 0') ;; *) [ "$series" -gt 0 ] || {
               echo "no data: $wide"
               for job in agenda-api notifica-api doc-forge; do
