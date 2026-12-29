@@ -443,10 +443,15 @@ jobs:
           done
           curl -fsS "$prom/api/v1/targets" | jq -r '.data.activeTargets[] | "\(.labels.job) \(.health) \(.lastError)"'
           test "$(query 'count(up == 1)')" = 4
-          # Traffic of the flows, one series per service.
+          # Traffic of the flows, one series per service. The last flow (the PDF) may end seconds
+          # before this step: wait up to 30 s for the next scrape (every 5 s) to bring it.
           for expr in 'sum(agenda_bookings_total)' 'sum(docforge_http_request_duration_seconds_count{route=~"/v1/.+"})' \
             'max(notifica_queue_scrape_ok)'; do
-            value=$(query "$expr")
+            for _ in $(seq 1 15); do
+              value=$(query "$expr")
+              [ "$value" != 0 ] && break
+              sleep 2
+            done
             echo "$expr = $value"
             [ "$value" != 0 ] || { echo "no traffic seen: $expr"; exit 1; }
           done
