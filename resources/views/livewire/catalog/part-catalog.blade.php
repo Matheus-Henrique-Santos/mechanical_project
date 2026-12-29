@@ -110,9 +110,9 @@
                             </td>
                             <td class="hidden px-5 py-3.5 text-ink-600 tabular-nums md:table-cell">{{ $part->formattedMinimumStock() }}</td>
                             @if ($showCosts)
-                                <td class="hidden px-5 py-3.5 text-right text-ink-600 tabular-nums md:table-cell">{{ $part->cost->format() }}</td>
+                                <td class="hidden px-5 py-3.5 text-right whitespace-nowrap text-ink-600 tabular-nums md:table-cell">{{ $part->cost->format() }}</td>
                             @endif
-                            <td @class(['px-5 py-3.5 text-right font-semibold tabular-nums', 'text-ink-900' => $part->active])>
+                            <td @class(['px-5 py-3.5 text-right font-semibold whitespace-nowrap tabular-nums', 'text-ink-900' => $part->active])>
                                 {{ $part->price->format() }}<span class="font-normal text-ink-500">/{{ $part->unit->abbreviation() }}</span>
                             </td>
                             @if ($showCosts)
