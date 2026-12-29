@@ -514,7 +514,9 @@ test('every screen fits a phone without sideways scrolling', video('todas-as-tel
     await shot(page, '31h-phone-long-part');
     await page.goto(`/estoque?busca=${LONG_SKU}`);
     await expectCardsFit(page.getByRole('list', { name: 'Saldos das peças' }));
-    await expect(page.getByRole('button', { name: `Histórico de ${LONG_SKU}` })).toBeInViewport({ ratio: 1 });
+    const longHistory = page.getByRole('button', { name: `Histórico de ${LONG_SKU}` });
+    await longHistory.scrollIntoViewIfNeeded();
+    await expect(longHistory).toBeInViewport({ ratio: 1 });
     await expectNoHorizontalScroll(page);
 
     await close();
