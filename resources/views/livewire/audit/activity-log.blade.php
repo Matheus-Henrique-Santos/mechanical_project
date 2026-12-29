@@ -44,7 +44,8 @@
                 @php($fields = $activity->changedFields())
                 <li wire:key="activity-{{ $activity->id }}" class="card p-5">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
-                        <p class="text-sm text-ink-800">
+                        {{-- The record's label may be a 40-character code and a name with no space to break at. --}}
+                        <p class="min-w-0 text-sm wrap-anywhere text-ink-800">
                             <span class="font-semibold text-ink-900">{{ $activity->actorName() }}</span>
                             <span @class([
                                 'mx-1 rounded-full px-2 py-0.5 text-xs font-semibold',

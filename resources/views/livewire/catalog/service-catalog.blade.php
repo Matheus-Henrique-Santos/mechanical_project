@@ -87,7 +87,7 @@
                     @foreach ($services as $service)
                         <tr wire:key="service-{{ $service->id }}" @class(['bg-ink-50/60 text-ink-500' => ! $service->active])>
                             <td class="px-5 py-3.5">
-                                <p @class(['font-semibold', 'text-ink-900' => $service->active])>{{ $service->name }}</p>
+                                <p @class(['font-semibold wrap-anywhere', 'text-ink-900' => $service->active])>{{ $service->name }}</p>
                                 @if ($service->warrantyTerms() || $service->revisionTerms())
                                     <p class="mt-1 flex flex-wrap gap-1.5 text-xs">
                                         @if ($service->warrantyTerms())
@@ -102,8 +102,8 @@
                                     <span class="mt-1 inline-block rounded-full bg-ink-200 px-2 py-0.5 text-xs font-medium text-ink-600">Desativado</span>
                                 @endunless
                             </td>
-                            <td class="px-5 py-3.5 text-ink-600">{{ $service->formattedDuration() }}</td>
-                            <td @class(['px-5 py-3.5 text-right font-semibold tabular-nums', 'text-ink-900' => $service->active])>{{ $service->price->format() }}</td>
+                            <td class="px-5 py-3.5 whitespace-nowrap text-ink-600">{{ $service->formattedDuration() }}</td>
+                            <td @class(['px-5 py-3.5 text-right font-semibold whitespace-nowrap tabular-nums', 'text-ink-900' => $service->active])>{{ $service->price->format() }}</td>
                             @if ($canManage)
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                     @include('livewire.catalog.partials.item-actions', ['item' => $service, 'label' => $service->name, 'size' => 'py-1.5'])

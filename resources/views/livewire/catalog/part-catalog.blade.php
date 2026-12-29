@@ -102,17 +102,17 @@
                         @php($percent = $part->marginPercent())
                         <tr wire:key="part-{{ $part->id }}" @class(['bg-ink-50/60 text-ink-500' => ! $part->active])>
                             <td class="px-5 py-3.5">
-                                <span class="rounded-lg border border-ink-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-ink-800">{{ $part->sku }}</span>
-                                <p @class(['mt-1 font-semibold', 'text-ink-900' => $part->active])>{{ $part->name }}</p>
+                                <span class="rounded-lg border border-ink-300 bg-white inline-block max-w-full px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
+                                <p @class(['mt-1 font-semibold wrap-anywhere', 'text-ink-900' => $part->active])>{{ $part->name }}</p>
                                 @unless ($part->active)
                                     <span class="mt-1 inline-block rounded-full bg-ink-200 px-2 py-0.5 text-xs font-medium text-ink-600">Desativada</span>
                                 @endunless
                             </td>
                             <td class="hidden px-5 py-3.5 text-ink-600 tabular-nums md:table-cell">{{ $part->formattedMinimumStock() }}</td>
                             @if ($showCosts)
-                                <td class="hidden px-5 py-3.5 text-right text-ink-600 tabular-nums md:table-cell">{{ $part->cost->format() }}</td>
+                                <td class="hidden px-5 py-3.5 text-right whitespace-nowrap text-ink-600 tabular-nums md:table-cell">{{ $part->cost->format() }}</td>
                             @endif
-                            <td @class(['px-5 py-3.5 text-right font-semibold tabular-nums', 'text-ink-900' => $part->active])>
+                            <td @class(['px-5 py-3.5 text-right font-semibold whitespace-nowrap tabular-nums', 'text-ink-900' => $part->active])>
                                 {{ $part->price->format() }}<span class="font-normal text-ink-500">/{{ $part->unit->abbreviation() }}</span>
                             </td>
                             @if ($showCosts)

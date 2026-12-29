@@ -13,6 +13,10 @@ const SUFFIX = Date.now().toString().slice(-6);
 const CUSTOMER = `Cliente E2E ${SUFFIX}`;
 // A new valid CPF on each run: the CPF is unique per workshop and a PC keeps its database.
 const CUSTOMER_CPF = cpfFrom(Number(`529${SUFFIX}`));
+// The longest code and name a part may have, the name with a 60-character reference that has no
+// space to break at: lists and tables wrap them instead of pushing the actions out of sight.
+const LONG_SKU = `ZK${SUFFIX}-${'A1'.repeat(15)}Z`;
+const LONG_PART = `Zeta kit de embreagem completo com rolamento ${SUFFIX} REF-${'X9'.repeat(30)}`;
 
 test.afterAll(() => expectAccessibleScreens());
 
@@ -329,6 +333,16 @@ const SCREENS = [
 test('every screen opens on desktop', video('todas-as-telas'), async ({ page }) => {
     await signIn(page);
 
+    await page.goto('/catalogo/pecas');
+    await page.getByRole('button', { name: 'Nova peça' }).first().click();
+    const partForm = page.getByRole('dialog');
+    await partForm.getByLabel('Código (SKU)').fill(LONG_SKU);
+    await partForm.getByLabel('Nome').fill(LONG_PART);
+    await partForm.getByLabel('Custo').fill('100,00');
+    await partForm.getByLabel('Preço de venda').fill('150,00');
+    await partForm.getByRole('button', { name: 'Salvar' }).click();
+    await expect(partForm).toBeHidden();
+
     for (const [index, path] of SCREENS.entries()) {
         const response = await page.goto(path);
         expect(response?.status(), path).toBe(200);
@@ -361,6 +375,29 @@ test('every screen opens on desktop', video('todas-as-telas'), async ({ page }) 
     expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth), 'stock table scrolls inside its card at 1280px').toBeLessThanOrEqual(1);
     await expectNoHorizontalScroll(page);
     await shot(page, '31f-stock-1280px');
+
+    // The longest code and name wrap in the tables (and in the stock cards in between): nothing scrolls inside
+    // its card and the row's actions stay in view.
+    for (const width of [800, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/catalogo/pecas?busca=${LONG_SKU}`);
+        const catalog = page.locator('table').locator('xpath=..');
+        expect(await catalog.evaluate((el) => el.scrollWidth - el.clientWidth), `part table scrolls inside its card at ${width}px`).toBeLessThanOrEqual(1);
+        await expectNoHorizontalScroll(page);
+        await expect(page.locator('tr', { hasText: LONG_SKU }).getByRole('button', { name: /^Desativar/ })).toBeInViewport({ ratio: 1 });
+        if (width === 1280) await shot(page, '31g-long-part-catalog');
+
+        await page.goto(`/estoque?busca=${LONG_SKU}`);
+        if (width === 1280) {
+            const stock = page.locator('[data-stock-table]');
+            await expect(stock).toBeVisible();
+            expect(await stock.evaluate((el) => el.scrollWidth - el.clientWidth), 'stock table scrolls inside its card').toBeLessThanOrEqual(1);
+        } else {
+            await expectCardsFit(page.getByRole('list', { name: 'Saldos das peças' }));
+        }
+        await expectNoHorizontalScroll(page);
+        await expect(page.getByRole('button', { name: `Histórico de ${LONG_SKU}` })).toBeInViewport({ ratio: 1 });
+    }
     if (wide) await page.setViewportSize(wide);
 
     // A 419 (session gone, or the page older than a deploy): Portuguese, not Livewire's English dialog.
@@ -466,6 +503,21 @@ test('every screen fits a phone without sideways scrolling', video('todas-as-tel
     await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).first().click();
     await expect(page.getByRole('dialog')).toBeHidden();
     await shot(page, '31d-phone-stock');
+
+    // The longest code and name wrap inside their cards, and the buttons stay on screen.
+    await page.goto(`/catalogo/pecas?busca=${LONG_SKU}`);
+    await expectCardsFit(page.getByRole('list', { name: 'Peças' }));
+    const longCard = page.locator('[data-catalog-card]', { hasText: LONG_SKU });
+    await expect(longCard.getByRole('button', { name: /^Editar/ })).toBeInViewport({ ratio: 1 });
+    await expect(longCard.getByRole('button', { name: /^Desativar/ })).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalScroll(page);
+    await shot(page, '31h-phone-long-part');
+    await page.goto(`/estoque?busca=${LONG_SKU}`);
+    await expectCardsFit(page.getByRole('list', { name: 'Saldos das peças' }));
+    const longHistory = page.getByRole('button', { name: `Histórico de ${LONG_SKU}` });
+    await longHistory.scrollIntoViewIfNeeded();
+    await expect(longHistory).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalScroll(page);
 
     await close();
 });
