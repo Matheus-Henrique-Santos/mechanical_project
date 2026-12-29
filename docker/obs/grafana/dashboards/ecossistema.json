@@ -11,7 +11,7 @@
   "graphTooltip": 1,
   "refresh": "10s",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "time": {
     "from": "now-30m",
     "to": "now"
@@ -29,7 +29,7 @@
       "id": 1,
       "type": "stat",
       "title": "Serviços no ar",
-      "description": "1 = o Prometheus leu o /metrics do serviço na última coleta (a cada 5 s).",
+      "description": "No ar = o Prometheus leu o /metrics do serviço na última coleta (a cada 5 s). Fora do ar = a coleta falhou.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -38,7 +38,7 @@
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {
@@ -62,12 +62,12 @@
               "options": {
                 "0": {
                   "text": "Fora do ar",
-                  "color": "red",
+                  "color": "dark-red",
                   "index": 0
                 },
                 "1": {
                   "text": "No ar",
-                  "color": "green",
+                  "color": "dark-green",
                   "index": 1
                 }
               }
@@ -77,11 +77,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "dark-red",
                 "value": null
               },
               {
-                "color": "green",
+                "color": "dark-green",
                 "value": 1
               }
             ]
@@ -100,25 +100,29 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "background",
+        "colorMode": "background_solid",
         "graphMode": "none",
         "textMode": "value_and_name",
         "justifyMode": "center",
-        "orientation": "horizontal"
+        "orientation": "vertical",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 22
+        }
       }
     },
     {
       "id": 2,
       "type": "timeseries",
       "title": "Requisições por segundo",
-      "description": "Pedidos HTTP atendidos por agenda-api e doc-forge; no notifica-api, tentativas de envio (e-mail/WhatsApp).",
+      "description": "Pedidos à API /v1 de agenda-api e doc-forge (sem o /health do Docker) e tentativas de envio do notifica-api (e-mail/WhatsApp).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 3,
         "w": 12,
         "h": 8
       },
@@ -128,7 +132,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(agenda_http_request_duration_seconds_count[1m]))",
+          "expr": "sum(rate(agenda_http_request_duration_seconds_count{route=~\"/v1/.+\"}[1m]))",
           "legendFormat": "agenda-api",
           "refId": "A",
           "range": true
@@ -138,7 +142,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(docforge_http_request_duration_seconds_count[1m]))",
+          "expr": "sum(rate(docforge_http_request_duration_seconds_count{route=~\"/v1/.+\"}[1m]))",
           "legendFormat": "doc-forge",
           "refId": "B",
           "range": true
@@ -162,7 +166,11 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": true
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
           }
         },
         "overrides": []
@@ -171,7 +179,8 @@
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -183,14 +192,14 @@
       "id": 3,
       "type": "timeseries",
       "title": "Latência p95",
-      "description": "95% dos pedidos responderam abaixo disto. No notifica-api, o tempo do provedor (SMTP) por envio.",
+      "description": "95% dos pedidos à API /v1 responderam abaixo disto (o PDF do doc-forge inclui o render no Chromium). No notifica-api, o tempo do provedor (SMTP) por envio. Sem pedidos no intervalo, a linha some.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 3,
         "w": 12,
         "h": 8
       },
@@ -200,7 +209,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(agenda_http_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(agenda_http_request_duration_seconds_bucket{route=~\"/v1/.+\"}[5m])))",
           "legendFormat": "agenda-api",
           "refId": "A",
           "range": true
@@ -210,7 +219,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(docforge_http_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(docforge_http_request_duration_seconds_bucket{route=~\"/v1/.+\"}[5m])))",
           "legendFormat": "doc-forge",
           "refId": "B",
           "range": true
@@ -234,7 +243,11 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": true
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
           }
         },
         "overrides": []
@@ -243,7 +256,8 @@
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -254,15 +268,15 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Erros por segundo",
-      "description": "Respostas 5xx da agenda-api e do doc-forge, envios que falharam no notifica-api e trabalhos de PDF que terminaram em erro.",
+      "title": "Erros por minuto",
+      "description": "Respostas 5xx da API /v1 da agenda-api e do doc-forge (inclui PDF que falhou) e envios que falharam de vez no notifica-api. Zero = nenhum erro.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 11,
         "w": 12,
         "h": 8
       },
@@ -272,7 +286,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(agenda_http_request_duration_seconds_count{status_code=~\"5..\"}[5m]))",
+          "expr": "sum(increase(agenda_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"}[1m])) or vector(0)",
           "legendFormat": "agenda-api 5xx",
           "refId": "A",
           "range": true
@@ -282,7 +296,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(docforge_http_request_duration_seconds_count{status_code=~\"5..\"}[5m]))",
+          "expr": "sum(increase(docforge_http_request_duration_seconds_count{route=~\"/v1/.+\",status_code=~\"5..\"}[1m])) or vector(0)",
           "legendFormat": "doc-forge 5xx",
           "refId": "B",
           "range": true
@@ -292,31 +306,26 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(notifica_send_attempts_total{result=\"failed\"}[5m]))",
-          "legendFormat": "notifica-api envios com falha",
+          "expr": "sum(increase(notifica_send_attempts_total{result=\"failed\"}[1m])) or vector(0)",
+          "legendFormat": "notifica-api envios que falharam",
           "refId": "C",
-          "range": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(rate(docforge_jobs_total{result!~\"succeeded|retry|lease_lost|lease_expired\"}[5m]))",
-          "legendFormat": "doc-forge PDFs com erro",
-          "refId": "D",
           "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "short",
+          "decimals": 0,
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 2,
-            "fillOpacity": 10,
+            "fillOpacity": 80,
             "showPoints": "never",
-            "spanNulls": true
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
           }
         },
         "overrides": []
@@ -325,7 +334,8 @@
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -337,14 +347,14 @@
       "id": 5,
       "type": "timeseries",
       "title": "Filas",
-      "description": "Trabalho esperando no banco de cada serviço. Toda réplica informa o mesmo valor: o painel usa max.",
+      "description": "Trabalho esperando no banco: entregas de webhook da agenda-api e mensagens do notifica-api. Toda réplica informa o mesmo valor: o painel usa max.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 11,
         "w": 12,
         "h": 8
       },
@@ -364,61 +374,173 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (state) (docforge_job_queue)",
-          "legendFormat": "doc-forge PDFs · {{state}}",
-          "refId": "B",
-          "range": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
           "expr": "sum by (state) (max by (kind, state) (notifica_queue_jobs))",
           "legendFormat": "notifica-api mensagens · {{state}}",
-          "refId": "C",
+          "refId": "B",
           "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "decimals": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": true
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bdue\\b(.*)$",
+            "renamePattern": "$1vencidas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bscheduled\\b(.*)$",
+            "renamePattern": "$1agendadas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\brunning\\b(.*)$",
+            "renamePattern": "$1em andamento$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bavailable\\b(.*)$",
+            "renamePattern": "$1prontas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bretryable\\b(.*)$",
+            "renamePattern": "$1para tentar de novo$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bcreate\\b(.*)$",
+            "renamePattern": "$1criadas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bupdate\\b(.*)$",
+            "renamePattern": "$1mudadas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bcancel\\b(.*)$",
+            "renamePattern": "$1canceladas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\breplayed\\b(.*)$",
+            "renamePattern": "$1repetidas (idempotência)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\balready_cancelled\\b(.*)$",
+            "renamePattern": "$1já canceladas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bslot_unavailable\\b(.*)$",
+            "renamePattern": "$1horário ocupado$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bsent\\b(.*)$",
+            "renamePattern": "$1enviados$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bretry\\b(.*)$",
+            "renamePattern": "$1nova tentativa$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bfailed\\b(.*)$",
+            "renamePattern": "$1falharam$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bsuppressed\\b(.*)$",
+            "renamePattern": "$1desligados pelo destinatário$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\buncertain\\b(.*)$",
+            "renamePattern": "$1incertos$2"
+          }
+        }
+      ]
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "O que o Torque pediu",
-      "description": "Resultado de cada pedido de negócio: reservas de box na agenda-api, PDFs no doc-forge e envios no notifica-api (por minuto).",
+      "title": "O que o Torque pediu (por minuto)",
+      "description": "Reservas de box na agenda-api por operação e resultado, PDFs gerados pelo doc-forge (POST /v1/renders, por status HTTP) e envios do notifica-api por resultado.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 19,
         "w": 24,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -426,8 +548,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (increase(agenda_bookings_total[1m]))",
-          "legendFormat": "reservas · {{result}}",
+          "expr": "sum by (operation, result) ((increase(agenda_bookings_total[1m]) and agenda_bookings_total offset 1m) or (agenda_bookings_total unless agenda_bookings_total offset 1m))",
+          "legendFormat": "reservas {{operation}} · {{result}}",
           "refId": "A",
           "range": true
         },
@@ -436,8 +558,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (increase(docforge_jobs_total[1m]))",
-          "legendFormat": "PDFs · {{result}}",
+          "expr": "sum by (status_code) ((increase(docforge_http_request_duration_seconds_count{method=\"POST\",route=\"/v1/renders\"}[1m]) and docforge_http_request_duration_seconds_count{method=\"POST\",route=\"/v1/renders\"} offset 1m) or (docforge_http_request_duration_seconds_count{method=\"POST\",route=\"/v1/renders\"} unless docforge_http_request_duration_seconds_count{method=\"POST\",route=\"/v1/renders\"} offset 1m))",
+          "legendFormat": "PDFs · HTTP {{status_code}}",
           "refId": "B",
           "range": true
         },
@@ -446,7 +568,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (increase(notifica_send_attempts_total[1m]))",
+          "expr": "sum by (result) (increase(notifica_send_attempts_total[1m])) > 0",
           "legendFormat": "envios · {{result}}",
           "refId": "C",
           "range": true
@@ -455,12 +577,17 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "decimals": 0,
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 2,
-            "fillOpacity": 10,
+            "fillOpacity": 80,
             "showPoints": "never",
-            "spanNulls": true
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
           }
         },
         "overrides": []
@@ -469,13 +596,128 @@
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bdue\\b(.*)$",
+            "renamePattern": "$1vencidas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bscheduled\\b(.*)$",
+            "renamePattern": "$1agendadas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\brunning\\b(.*)$",
+            "renamePattern": "$1em andamento$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bavailable\\b(.*)$",
+            "renamePattern": "$1prontas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bretryable\\b(.*)$",
+            "renamePattern": "$1para tentar de novo$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bcreate\\b(.*)$",
+            "renamePattern": "$1criadas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bupdate\\b(.*)$",
+            "renamePattern": "$1mudadas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bcancel\\b(.*)$",
+            "renamePattern": "$1canceladas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\breplayed\\b(.*)$",
+            "renamePattern": "$1repetidas (idempotência)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\balready_cancelled\\b(.*)$",
+            "renamePattern": "$1já canceladas$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bslot_unavailable\\b(.*)$",
+            "renamePattern": "$1horário ocupado$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bsent\\b(.*)$",
+            "renamePattern": "$1enviados$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bretry\\b(.*)$",
+            "renamePattern": "$1nova tentativa$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bfailed\\b(.*)$",
+            "renamePattern": "$1falharam$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bsuppressed\\b(.*)$",
+            "renamePattern": "$1desligados pelo destinatário$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\buncertain\\b(.*)$",
+            "renamePattern": "$1incertos$2"
+          }
+        }
+      ]
     }
   ]
 }

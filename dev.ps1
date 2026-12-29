@@ -6,7 +6,7 @@
 #   .\dev.ps1 -Acao Logs      acompanha os logs (ex.: -Acao Logs -Servico queue)
 #   .\dev.ps1 -Acao Status    mostra os containers e se o app responde
 #   .\dev.ps1 Eco [Up|Down|Status]  Torque ligado a agenda-api, notifica-api e doc-forge
-#   .\dev.ps1 Eco -Obs        idem, com Prometheus (127.0.0.1:9090) e o painel no Grafana (127.0.0.1:3300)
+#   .\dev.ps1 Eco -Obs        (ou Eco Obs) idem, com Prometheus (127.0.0.1:9090) e o painel no Grafana (127.0.0.1:3300)
 #       (procura ..\agenda-api, ..\notifica-api e ..\doc-forge, ou $env:ECO_DIR; clona o que faltar)
 #   .\dev.ps1 Validate [Eco]  sobe se preciso e roda os fluxos e2e (prints e relatorio em validacao\)
 #   .\dev.ps1 Validate Video  idem, gravando um video por fluxo para assistir depois (com Eco: Validate Eco -Video)
@@ -22,7 +22,7 @@ param(
     # Eco: Up (padrao), Down ou Status. Validate: vazio (so o Torque), Eco ou Video.
     [Parameter(Position = 1)]
     [Alias('EcoAcao')]
-    [ValidateSet('Up', 'Down', 'Status', 'Eco', 'Video')]
+    [ValidateSet('Up', 'Down', 'Status', 'Eco', 'Video', 'Obs')]
     [string] $SubAcao,
     [string] $Servico,
     [switch] $Sim,
@@ -448,6 +448,7 @@ switch ($Acao) {
     'Eco' {
         switch ($SubAcao) {
             { -not $_ -or $_ -eq 'Up' } { Start-Eco ([bool] $Obs) }
+            'Obs' { Start-Eco $true }
             'Down' { Stop-Eco }
             'Status' { if (-not (Show-EcoStatus)) { exit 1 } }
             default { Fail 'Use: .\dev.ps1 Eco [Up|Down|Status] [-Obs]' }

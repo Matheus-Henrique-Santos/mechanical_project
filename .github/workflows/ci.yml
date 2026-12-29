@@ -452,10 +452,14 @@ jobs:
           done
           curl -fsS "$prom/api/v1/query" --data-urlencode 'query=notifica_send_attempts_total > 0' \
             | jq -r '.data.result[] | "notifica \(.metric.channel) \(.metric.result) \(.value[1])"'
-          # Every query of the dashboard is valid PromQL.
+          # Every query of the dashboard is valid PromQL and, after the flows, has data (only the
+          # "> 0" ones may be empty: nothing of that kind in the last minute).
           jq -r '.panels[].targets[].expr' docker/obs/grafana/dashboards/ecossistema.json | while read -r expr; do
-            curl -fsS "$prom/api/v1/query" --data-urlencode "query=$expr" | jq -e '.status == "success"' > /dev/null \
-              || { echo "invalid query: $expr"; exit 1; }
+            answer=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$expr")
+            echo "$answer" | jq -e '.status == "success"' > /dev/null || { echo "invalid query: $expr"; exit 1; }
+            series=$(echo "$answer" | jq '.data.result | length')
+            echo "$series series: $expr"
+            case "$expr" in *'> 0') ;; *) [ "$series" -gt 0 ] || { echo "no data: $expr"; exit 1; } ;; esac
           done
           echo "Grafana:"
           curl -fsS "$grafana/api/health" | jq -e '.database == "ok"'
@@ -476,11 +480,13 @@ jobs:
           node --input-type=module -e "
             import { chromium } from '@playwright/test';
             const browser = await chromium.launch();
-            const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+            // The whole dashboard in the viewport: a full-page capture leaves the charts' canvas blank.
+            const page = await browser.newPage({ viewport: { width: 1440, height: 1300 }, deviceScaleFactor: 2 });
             await page.goto('http://127.0.0.1:3300/d/torque-eco?orgId=1&from=now-15m&to=now&kiosk');
             await page.getByText('Serviços no ar').waitFor();
-            await page.waitForTimeout(4000);
-            await page.screenshot({ path: 'painel-eco.png', fullPage: true });
+            await page.locator('.u-over').nth(4).waitFor();
+            await page.waitForTimeout(3000);
+            await page.screenshot({ path: 'painel-eco.png' });
             await browser.close();
           "
           echo "----- BEGIN OBS SCREENSHOT -----"
