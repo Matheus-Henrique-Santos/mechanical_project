@@ -109,8 +109,8 @@
                             @php($below = $part->isBelowMinimum($level))
                             <tr wire:key="stock-{{ $part->id }}">
                                 <td class="px-5 py-3.5">
-                                    <span class="rounded-lg border border-ink-300 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-ink-800">{{ $part->sku }}</span>
-                                    <p class="mt-1 font-semibold break-words text-ink-900">{{ $part->name }}</p>
+                                    <span class="rounded-lg border border-ink-300 bg-white inline-block max-w-full px-2 py-0.5 font-mono text-xs font-semibold tracking-wider break-all text-ink-800">{{ $part->sku }}</span>
+                                    <p class="mt-1 font-semibold wrap-anywhere text-ink-900">{{ $part->name }}</p>
                                 </td>
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                     <span class="font-semibold text-ink-900 tabular-nums">{{ $level->balance->format() }} {{ $part->unit->abbreviation() }}</span>
