@@ -459,13 +459,21 @@ jobs:
             answer=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$expr")
             echo "$answer" | jq -e '.status == "success"' > /dev/null || { echo "invalid query: $expr"; exit 1; }
             wide=$(printf '%s' "$expr" | sed -E 's/\[[15]m\]/[15m]/g; s/offset 1m/offset 15m/g')
-            series=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$wide" | jq '.data.result | length')
+            # A series born in the last flow has one sample: rate() needs a second scrape (5s).
+            for _ in $(seq 1 15); do
+              series=$(curl -fsS "$prom/api/v1/query" --data-urlencode "query=$wide" | jq '.data.result | length')
+              case "$expr" in *'> 0') break ;; esac
+              [ "$series" -gt 0 ] && break
+              sleep 2
+            done
             echo "$series series: $wide"
             case "$expr" in *'> 0') ;; *) [ "$series" -gt 0 ] || {
               echo "no data: $wide"
               for job in agenda-api notifica-api doc-forge; do
                 echo "$job scrapes ok in the last 15m: $(query "sum_over_time(up{job=\"$job\"}[15m])") of $(query "count_over_time(up{job=\"$job\"}[15m])")"
               done
+              curl -fsS "$prom/api/v1/query" --data-urlencode 'query=count_over_time(docforge_http_request_duration_seconds_count[15m])' \
+                | jq -r '.data.result[] | "samples \(.value[1]): \(.metric | del(.__name__) | tostring)"'
               exit 1; } ;; esac
           done
           echo "Grafana:"
