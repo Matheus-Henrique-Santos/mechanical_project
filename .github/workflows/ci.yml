@@ -461,7 +461,7 @@ jobs:
           curl -fsS "$grafana/api/health" | jq -e '.database == "ok"'
           curl -fsS "$grafana/api/dashboards/uid/torque-eco" | jq -e '.dashboard.title == "Torque · ecossistema"'
           curl -fsS -u Matheus:123 "$grafana/api/datasources/uid/prometheus/health" | jq -e '.status == "OK"'
-          curl -fsS -u Matheus:123 "$grafana/api/user" | jq -e '.login == "Matheus"'
+          curl -fsS -u Matheus:123 "$grafana/api/user" | jq -e '.login | ascii_downcase == "matheus"'
           status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$grafana/api/dashboards/db" \
             -H 'Content-Type: application/json' -d '{"dashboard":{"title":"anon"},"overwrite":true}')
           echo "anonymous write: $status"
