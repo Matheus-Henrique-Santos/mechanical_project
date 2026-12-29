@@ -195,7 +195,7 @@ obs_port() {
 eco_up() {
     local obs="${1:-}"
     command -v jq > /dev/null 2>&1 || fail "jq não encontrado (o modo eco lê as respostas JSON dos serviços). Instale com 'sudo apt install jq'."
-    local service dir container pids=() failed=0
+    local service dir container networks pids=() failed=0
     docker network inspect eco > /dev/null 2>&1 || docker network create eco > /dev/null
 
     echo "Subindo agenda-api, notifica-api e doc-forge (a primeira vez demora alguns minutos)..."
@@ -211,9 +211,12 @@ eco_up() {
         dir=$(eco_dir "$service")
         container=$(service_compose "$dir/compose.yaml" ps -q api)
         [ -n "$container" ] || fail "O container 'api' de $service não está rodando."
-        if ! docker inspect -f '{{json .NetworkSettings.Networks}}' "$container" | grep -q '"eco"'; then
-            docker network connect --alias "$(eco_alias "$service")" eco "$container"
-        fi
+        # Captured first: with pipefail, grep -q leaving early would make an attached container look detached.
+        networks=$(docker inspect -f '{{json .NetworkSettings.Networks}}' "$container")
+        case "$networks" in
+            *'"eco"'*) ;;
+            *) docker network connect --alias "$(eco_alias "$service")" eco "$container" ;;
+        esac
     done
 
     eco_register
