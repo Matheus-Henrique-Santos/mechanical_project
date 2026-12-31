@@ -51,6 +51,27 @@ function viewedUrlIn(string $html): string
     return json_decode('"'.($match[1] ?? '').'"') ?: throw new RuntimeException('The page has no view beacon.');
 }
 
+it('keeps the first time when two beacons cross: the one that read the quote before the other wrote changes nothing', function () {
+    auth()->logout();
+    $beacon = viewedUrlIn($this->get($this->link)->getContent());
+
+    // The other beacon writes between this one reading the quote and writing to it.
+    $crossed = false;
+    Quote::retrieved(function (Quote $quote) use (&$crossed): void {
+        if (! $crossed && $quote->id === $this->quote->id) {
+            $crossed = true;
+            Quote::withoutWorkshopScope()->whereKey($quote->id)->toBase()->update(['customer_viewed_at' => '2026-12-05 18:29:00']);
+        }
+    });
+
+    Carbon::setTestNow('2026-12-05 18:30');
+    $this->post($beacon)->assertNoContent();
+    $this->post($beacon)->assertNoContent();
+
+    expect($crossed)->toBeTrue()
+        ->and(Quote::withoutWorkshopScope()->findOrFail($this->quote->id)->customer_viewed_at->toDateTimeString())->toBe('2026-12-05 18:29:00');
+});
+
 it('takes a sent quote back to draft, editable, with the validity counting again on the next send', function () {
     Carbon::setTestNow('2026-12-08 09:00');
     $this->book->withdraw($this->quote);
