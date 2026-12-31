@@ -114,7 +114,11 @@ test('quote → customer approves by link → service order → stock → paymen
     // The customer answers from a fresh browser, without signing in.
     const { page: publicPage, close: closePublicPage } = await openPhone(browser, info);
     const approvalPath = new URL(approvalUrl).pathname + new URL(approvalUrl).search;
+    // The page tells the shop it was opened with a request of its own: wait for its answer,
+    // or the shop may look before it landed.
+    const viewed = publicPage.waitForResponse((response) => response.url().includes('/visto') && response.request().method() === 'POST');
     await publicPage.goto(approvalPath);
+    expect((await viewed).status()).toBe(204);
     await shot(publicPage, '08-approval-page-phone');
     await expectNoHorizontalScroll(publicPage);
 
