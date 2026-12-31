@@ -4,10 +4,12 @@
     // Livewire screens pass $feedbackTurn: a new message is a new element, so it is announced
     // even when the text repeats, and a refusal comes into view on a long page.
     'turn' => null,
+    // A notice that asks for something (ShowsFeedback::$noticeAsks) comes into view as well.
+    'asks' => false,
 ])
 
 @if ($status)
-    <div role="status" @if ($turn !== null) wire:key="flash-{{ $turn }}" @endif class="mb-6 rounded-xl border border-success-100 bg-success-50 px-4 py-3 text-sm font-medium text-success-700">
+    <div role="status" @if ($turn !== null) wire:key="flash-{{ $turn }}" @endif @if ($turn !== null && $asks) data-asks x-data x-init="$nextTick(() => $el.scrollIntoView({ block: 'nearest' }))" @endif class="mb-6 scroll-mt-4 rounded-xl border border-success-100 bg-success-50 px-4 py-3 text-sm font-medium text-success-700">
         {{ $status }}
     </div>
 @endif

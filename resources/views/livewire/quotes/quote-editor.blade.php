@@ -17,7 +17,7 @@
         </x-slot:actions>
     </x-page-header>
 
-    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" />
+    <x-flash :status="$notice" :error="$problem" :turn="$feedbackTurn" :asks="$noticeAsks" />
 
     <div class="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div class="space-y-6">

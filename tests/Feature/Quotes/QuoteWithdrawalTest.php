@@ -168,12 +168,27 @@ it('lets the front desk withdraw from the quote screen, warning when the custome
         ->assertSeeHtml('O cliente já abriu o orçamento em 05/12 às 18:30: avise-o de que os valores podem mudar.')
         ->call('withdraw')
         ->assertSee('Avise o cliente: ele já tinha aberto o orçamento em 05/12 às 18:30.')
+        // On a phone the notice is far above the button: it is brought into view.
+        ->assertSet('noticeAsks', true)
+        ->assertSeeHtml('data-asks')
         ->assertSee('Rascunho')
-        ->assertDontSee('Retirar para revisão');
+        ->assertDontSee('Retirar para revisão')
+        // The next answer is an ordinary one again.
+        ->call('send')
+        ->assertSet('noticeAsks', false)
+        ->assertDontSeeHtml('data-asks');
 
-    expect($this->quote->fresh())
-        ->status->toBe(QuoteStatus::Draft)
-        ->customer_viewed_at->toBeNull();
+    expect($this->quote->fresh()->customer_viewed_at)->toBeNull();
+});
+
+it('does not pull the notice into view when the customer had not opened the quote', function () {
+    Livewire::test(QuoteEditor::class, ['quote' => $this->quote->fresh()])
+        ->call('withdraw')
+        ->assertSet('problem', null)
+        ->assertSee('Orçamento de volta a rascunho.')
+        ->assertDontSee('Avise o cliente')
+        ->assertSet('noticeAsks', false)
+        ->assertDontSeeHtml('data-asks');
 });
 
 it('keeps the withdrawal to who manages quotes', function () {

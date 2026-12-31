@@ -159,6 +159,9 @@ class QuoteEditor extends Component
                 .($viewedAt !== null ? ' Avise o cliente: ele já tinha aberto o orçamento em '.$viewedAt->format('d/m \à\s H:i').'.' : ''),
         );
 
+        // On a phone the notice is far above the button: telling the customer is the point of it.
+        $this->noticeAsks = $viewedAt !== null && $this->problem === null;
+
         $this->validDays = (string) $this->quote->valid_days;
         $this->discount = $this->savedDiscount();
     }
