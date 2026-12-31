@@ -15,15 +15,18 @@ trait ShowsFeedback
     /** Counts the messages: the same text twice is still a new answer, to be shown and announced again. */
     public int $feedbackTurn = 0;
 
+    /** The notice asks the person to do something (tell the customer, say): brought into view, as a refusal is. */
+    public bool $noticeAsks = false;
+
     protected function say(string $message): void
     {
         $this->feedbackTurn++;
-        [$this->notice, $this->problem] = [$message, null];
+        [$this->notice, $this->problem, $this->noticeAsks] = [$message, null, false];
     }
 
     protected function complain(string $message): void
     {
         $this->feedbackTurn++;
-        [$this->notice, $this->problem] = [null, $message];
+        [$this->notice, $this->problem, $this->noticeAsks] = [null, $message, false];
     }
 }

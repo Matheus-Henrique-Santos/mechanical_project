@@ -125,8 +125,15 @@ test('quote → customer approves by link → service order → stock → paymen
     // The shop sees the customer opened it, takes it back to fix something and sends it again.
     await page.reload();
     await expect(page.getByText(/O cliente abriu o link em/)).toBeVisible();
+    // On a phone the button is far below the notice: the notice comes into view by itself.
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Retirar para revisão' }).click();
-    await expect(page.getByText(/Avise o cliente: ele já tinha aberto o orçamento/)).toBeVisible();
+    const warning = page.getByText(/Avise o cliente: ele já tinha aberto o orçamento/);
+    await expect(warning).toBeInViewport();
+    await shot(page, '07b-quote-withdrawn-phone');
+    if (desktop) await page.setViewportSize(desktop);
+    await expect(warning).toBeVisible();
     await shot(page, '07b-quote-withdrawn');
     await publicPage.reload();
     await expect(publicPage.getByText('A oficina está revisando este orçamento')).toBeVisible();
